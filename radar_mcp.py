@@ -1,0 +1,39 @@
+"""Stdio MCP server for one DeepSeek Harness turn."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+from mcp.server.fastmcp import FastMCP
+from research_tools import Category, DESCRIPTIONS, ResearchTools
+from store import Store
+
+
+def make_server(ledger_path: Path):
+    inputs = json.loads(ledger_path.read_text(encoding="utf-8"))
+    provider = ResearchTools(Store(Path(inputs["database"]), read_only=True), inputs["demo"], inputs["evidence"])
+    server = FastMCP("Frontier Radar")
+
+    def call(name, query, category, days):
+        result = provider.call(name, {"query": query, "category": category, "days": days})
+        inputs.update(evidence=provider.evidence, trace=provider.trace)
+        # Commit the citation IDs before the tool result is returned to the model.
+        replacement = ledger_path.with_suffix(".tmp")
+        replacement.write_text(json.dumps(inputs, ensure_ascii=False), encoding="utf-8")
+        replacement.replace(ledger_path)
+        return result
+
+    @server.tool(description=DESCRIPTIONS["search_news"])
+    async def search_news(query: str = "", category: Category = "", days: int = 7) -> dict:
+        return call("search_news", query, category, days)
+
+    @server.tool(description=DESCRIPTIONS["list_saved"])
+    async def list_saved(query: str = "", category: Category = "", days: int = 0) -> dict:
+        return call("list_saved", query, category, days)
+
+    return server
+
+
+if __name__ == "__main__":
+    make_server(Path(sys.argv[1])).run(transport="stdio")

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="前沿雷达 · 个人 AI 情报工作台">
+  <title>前沿雷达 · 个人 AI 情报工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#brief" aria-label="前沿雷达首页">
+        <span class="brand-icon" data-icon="radar"></span>
+        <span><strong>前沿雷达</strong><small>FRONTIER RADAR</small></span>
+      </a>
+      <nav class="nav" aria-label="工作区">
+        <a href="#brief" data-route="brief"><i data-icon="grid"></i> 每日简报</a>
+        <a href="#feed" data-route="feed"><i data-icon="stack"></i> 资讯库</a>
+        <a href="#saved" data-route="saved"><i data-icon="bookmark"></i> 我的收藏</a>
+        <a href="#assistant" data-route="assistant"><i data-icon="spark"></i> Agent 助手</a>
+        <div class="nav-break"></div>
+        <a href="#sources" data-route="sources"><i data-icon="activity"></i> 来源与运行记录</a>
+        <a href="#settings" data-route="settings"><i data-icon="settings"></i> 偏好设置</a>
+      </nav>
+      <div class="sidebar-footer"><span class="local-icon" data-icon="disk"></span><div><b>个人工作区</b><small>本地存储 · Asia/Shanghai</small></div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb">工作台 <span>/</span> <strong id="page-name">每日简报</strong></div>
+        <div class="top-actions">
+          <span class="status" id="data-mode"><i></i> 正在连接</span>
+          <button id="refresh" class="button primary" type="button"><i data-icon="refresh"></i><span>采集资讯</span></button>
+        </div>
+      </header>
+      <div class="stage">
+        <div class="view" data-view="brief">
+          <section class="hero">
+            <div class="hero-copy">
+              <p class="dateline"><i data-icon="calendar"></i> <span id="edition-date">每日简报</span></p>
+              <h1>AI 前沿简报<span>.</span></h1>
+              <p class="hero-summary">追踪模型发布、研究论文和 Agent 工程动态。</p>
+              <a class="button hero-button" href="/api/digest.md"><i data-icon="download"></i> 导出简报</a>
+            </div>
+            <div class="radar-art" aria-hidden="true">
+              <span class="orbit outer"></span><span class="orbit mid"></span><span class="orbit inner"></span>
+              <span class="cross-x"></span><span class="cross-y"></span><span class="sweep"></span><span class="sweep-edge"></span>
+              <span class="ping ping-one"></span><span class="ping ping-two"></span><span class="ping ping-three"></span>
+              <span class="center-dot"></span>
+            </div>
+          </section>
+          <div class="metrics" aria-label="简报概况">
+            <div><span class="metric-icon" data-icon="stack"></span><section><p>简报覆盖</p><strong id="article-count">—</strong> <span>条资讯</span></section></div>
+            <div><span class="metric-icon" data-icon="activity"></span><section><p>来源覆盖</p><strong id="source-count">—</strong> <span id="source-unit">个来源</span></section></div>
+            <div><span class="metric-icon" data-icon="clock"></span><section><p>每日采集</p><strong id="schedule-time">—</strong> <span id="schedule-unit">北京时间</span></section></div>
+          </div>
+          <div class="split">
+            <section class="section">
+              <div class="section-header">
+                <div><h2>值得关注</h2><p id="coverage">读取简报中</p></div>
+                <a class="more" href="#feed">全部资讯 <i data-icon="chevron"></i></a>
+              </div>
+              <div id="highlights" class="articles" aria-live="polite"></div>
+            </section>
+            <section class="quick-agent">
+              <div class="agent-heading"><span data-icon="spark"></span><div><h2>Agent 助手</h2><p id="quick-model">资讯研究</p></div></div>
+              <p class="agent-intro">针对感兴趣的动态继续追问，回答附有原文出处。</p>
+              <div class="suggestions">
+                <button type="button" data-ask="本周有哪些新论文"><i data-icon="file"></i> 本周有哪些新论文 <b data-icon="chevron"></b></button>
+                <button type="button" data-ask="今天的模型发布"><i data-icon="cube"></i> 今天有哪些模型发布 <b data-icon="chevron"></b></button>
+                <button type="button" data-ask="最近的工程动态"><i data-icon="stack"></i> 有哪些 Agent 工程动态 <b data-icon="chevron"></b></button>
+              </div>
+              <form id="quick-form" class="quick-input">
+                <input name="question" aria-label="向 Agent 提问" placeholder="问一问前沿雷达…" maxlength="600" required>
+                <button type="submit" aria-label="发送问题" data-icon="send"></button>
+              </form>
+            </section>
+          </div>
+        </div>
+        <div class="view" data-view="feed" hidden>
+          <div class="page-title"><h1>资讯库</h1><p>检索已采集的模型、论文和工程动态。</p></div>
+          <form id="search-form" class="search-form">
+            <span data-icon="search"></span><input name="query" placeholder="搜索模型、论文或技术关键词" aria-label="搜索资讯" maxlength="200">
+            <button type="submit" class="button primary">搜索</button>
+          </form>
+          <div class="filterbar" aria-label="资讯类别">
+            <button type="button" data-category="" aria-pressed="true">全部</button>
+            <button type="button" data-category="models" aria-pressed="false">模型发布</button>
+            <button type="button" data-category="papers" aria-pressed="false">研究论文</button>
+            <button type="button" data-category="engineering" aria-pressed="false">Agent 与工程</button>
+          </div>
+          <div id="feed-list" class="articles" aria-live="polite"></div>
+          <button type="button" id="load-more" class="button outline" hidden>显示更多</button>
+        </div>
+        <div class="view" data-view="saved" hidden>
+          <div class="page-title"><h1>我的收藏</h1><p>回看已保存的论文、模型发布与实践文章。</p></div>
+          <div id="saved-list" class="articles" aria-live="polite"></div>
+          <button type="button" id="saved-more" class="button outline" hidden>显示更多</button>
+        </div>
+        <div class="view" data-view="assistant" hidden>
+          <div class="page-title"><h1>Agent 助手</h1><p>研究资讯、追问出处，也可以打开通用问答。</p></div>
+          <section class="chat-panel">
+            <header class="chat-top">
+              <strong><i data-icon="spark"></i> 前沿雷达</strong>
+              <label>对话模式 <select id="chat-mode"><option value="research">资讯研究</option><option value="general">通用问答</option></select></label>
+            </header>
+            <div class="messages" id="messages" aria-live="polite">
+              <p class="chat-placeholder">可以从「本周有哪些新论文」或「整理我收藏的 Agent 动态」开始。</p>
+            </div>
+            <form id="chat-form" class="chat-form">
+              <input name="question" placeholder="输入问题" aria-label="输入问题" maxlength="600" required>
+              <button type="submit" class="button primary"><i data-icon="send"></i> 发送</button>
+            </form>
+          </section>
+        </div>
+        <div class="view" data-view="sources" hidden>
+          <div class="page-title"><h1>来源与运行记录</h1><p>查看最近一次采集的来源状态，以及 Agent 的检索和引用步骤。</p></div>
+          <section class="panel"><h2>资讯来源</h2><div id="sources-list"></div></section>
+          <section class="panel runs-panel"><h2>最近运行</h2><div id="run-list"></div></section>
+        </div>
+        <div class="view" data-view="settings" hidden>
+          <div class="page-title"><h1>偏好设置</h1><p>关注主题会影响简报中的优先排序。</p></div>
+          <form id="prefs-form" class="panel settings-panel">
+            <fieldset><legend>关注主题</legend><div id="topic-options" class="topic-options"></div></fieldset>
+            <fieldset>
+              <legend>每日采集</legend>
+              <label class="check-setting"><input type="checkbox" name="schedule"> 启用每日自动采集</label>
+              <label class="time-setting">北京时间 <input name="time" type="time" required></label>
+              <p>服务运行期间按设定时间采集。失败来源会自动补采，补采时间可在来源页查看。</p>
+            </fieldset>
+            <button class="button primary" type="submit">保存设置</button>
+          </form>
+          <section class="panel runs-panel"><h2>模型连接</h2><p id="model-info"></p><p>在项目 <code>.env</code> 中配置 DeepSeek Harness 或兼容模型。使用 Harness 时，安装 <code>requirements-harness.txt</code> 并设置 <code>DEEPSEEK_API_KEY</code> 后重启。</p></section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
