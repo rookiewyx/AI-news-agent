@@ -207,7 +207,8 @@ async function renderSources() {
     if (workspace.preferences.schedule && source.retry_at?.startsWith(workspace.digest.date)) {
       copy.append(node("small", "", "预计补采 " + timeFormat.format(new Date(source.retry_at))));
     }
-    const message = source.state === "ok" ? "成功 · " + source.count + " 条" : (source.state === "error" ? "失败" : "待采集");
+    const message = source.not_modified ? "内容未变化"
+      : (source.state === "ok" ? "成功 · " + source.count + " 条" : (source.state === "error" ? "失败" : "待采集"));
     row.append(copy, node("span", "state " + source.state, message));
     return row;
   });
@@ -298,6 +299,43 @@ function message(role, content, detail = "", evidence = []) {
   return item;
 }
 
+async function streamAnswer(payload, onEvent) {
+  const response = await fetch("/api/assistant", {
+    method: "POST",
+    headers: {"Accept": "text/event-stream", "Content-Type": "application/json"},
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(typeof error.detail === "string" ? error.detail : "请求失败，请稍后重试");
+  }
+  if (!response.headers.get("content-type")?.includes("text/event-stream")) return response.json();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "", answer;
+  try {
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += value;
+      let boundary;
+      while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const data = frame.split("\n").find((line) => line.startsWith("data: "));
+        if (!data) continue;
+        const event = JSON.parse(data.slice(6));
+        if (event.event === "done") answer = event.result;
+        else onEvent(event);
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  if (!answer) throw new Error("问答连接中断，请稍后重试");
+  return answer;
+}
+
 async function ask(question, quick = false) {
   question = question.trim();
   if (!question || chatPending) return false;
@@ -311,8 +349,18 @@ async function ask(question, quick = false) {
   mode.disabled = true;
   message("user", question);
   const pending = message("assistant", "正在检索与整理…");
+  const status = pending.querySelector("p");
+  const phases = {retrieving: "正在检索资讯…", tool_calling: "正在查询更多资料…", verifying: "正在核验证据…"};
+  let streamed = "";
   try {
-    const data = await api("assistant", "POST", {question, mode: mode.value, history});
+    const data = await streamAnswer({question, mode: mode.value, history}, (event) => {
+      if (event.event === "token") {
+        streamed += event.text;
+        status.textContent = streamed;
+      } else if (phases[event.event]) {
+        status.textContent = phases[event.event];
+      }
+    });
     pending.remove();
     const runtime = data.runtime === "deepseek-harness" && data.mode === "模型回答" ? "DeepSeek Harness" : data.mode;
     const meta = [runtime, data.demo && mode.value === "research" ? "历史样例" : "", data.reason].filter(Boolean);

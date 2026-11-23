@@ -204,12 +204,19 @@ def parse_papers(content: bytes, source: Source) -> list[dict]:
 RETRY_CODES = {429, 502, 503, 504}
 
 
-async def fetch_source(client: httpx.AsyncClient, source: Source) -> tuple[dict, list[dict]]:
+async def fetch_source(client: httpx.AsyncClient, source: Source, validators=None) -> tuple[dict, list[dict]]:
     status = asdict(source)
+    validators = validators or {}
+    headers = {name: validators[key] for name, key in (("If-None-Match", "etag"), ("If-Modified-Since", "last_modified"))
+               if validators.get(key)}
     for attempt in range(2):
         try:
             async with asyncio.timeout(9):
-                async with client.stream("GET", source.url) as response:
+                async with client.stream("GET", source.url, headers=headers) as response:
+                    current = {"etag": response.headers.get("etag"), "last_modified": response.headers.get("last-modified")}
+                    if response.status_code == 304 and headers:
+                        known = validators | {key: value for key, value in current.items() if value}
+                        return dict(status, state="ok", count=0, detail="内容未变化", not_modified=True, **known), []
                     response.raise_for_status()
                     payload = bytearray()
                     async for chunk in response.aiter_bytes(chunk_size=65536):
@@ -217,8 +224,8 @@ async def fetch_source(client: httpx.AsyncClient, source: Source) -> tuple[dict,
                         if len(payload) > 4_000_000:
                             raise ValueError("Feed exceeds byte limit")
             parser = parse_papers if source.parser == "papers" else parse_feed
-            items = parser(bytes(payload), source)
-            return dict(status, state="ok", count=len(items), detail=""), items
+            items = await asyncio.to_thread(parser, bytes(payload), source)
+            return dict(status, state="ok", count=len(items), detail="", **current), items
         except httpx.HTTPStatusError as error:
             retry = error.response.status_code in RETRY_CODES
             detail = f"HTTP {error.response.status_code}"

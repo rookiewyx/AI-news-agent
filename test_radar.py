@@ -276,7 +276,10 @@ class RadarTests(unittest.TestCase):
                 self.assertEqual(len(audit["sources"]), 1)
                 self.assertTrue(audit["sources"][0]["demo"])
                 answer = {"content": '{"supported":[true,false]}'}
-            elif len(requests) == 4:
+            elif len(requests) in {4, 6}:
+                self.assertEqual(body["response_format"]["json_schema"]["name"], "radar_repair")
+                answer = {"content": '{"claims":[]}'}
+            elif len(requests) == 5:
                 answer = {"content": json.dumps({"claims": [
                     {"text": "引用了不存在的资料", "references": [{"number": 99, "quote": "伪造的引文"}]},
                 ]})}
@@ -287,8 +290,8 @@ class RadarTests(unittest.TestCase):
         with patch.dict("os.environ", {"AI_MODEL": "compatible-test", "AI_BASE_URL": "https://llm.example/v1"}), self.client(handler) as client:
             result = client.post("/api/assistant", json={"question": "找一篇资料"}).json()
             self.assertEqual(result["mode"], "模型回答")
-            self.assertEqual(result["tokens"], 150)
-            self.assertEqual(result["model_requests"], 3)
+            self.assertEqual(result["tokens"], 200)
+            self.assertEqual(result["model_requests"], 4)
             self.assertIn("证据 [1]（历史样例）「", result["answer"])
             self.assertNotIn("99.9%", result["answer"])
             self.assertIn("工具调用", [entry["node"] for entry in result["trace"]])
@@ -298,7 +301,7 @@ class RadarTests(unittest.TestCase):
             general = client.post("/api/assistant", json={"question": "制定学习计划", "mode": "general"}).json()
             self.assertEqual(general["mode"], "模型回答")
             self.assertEqual(general["evidence"], [])
-            self.assertEqual(len(requests), 5)
+            self.assertEqual(len(requests), 7)
 
     def test_research_falls_back_on_fabricated_quotes_and_rejected_or_invalid_verdicts(self):
         for condition, verdict in (
@@ -321,7 +324,8 @@ class RadarTests(unittest.TestCase):
                         ]})
                     else:
                         self.assertNotIn("tools", body)
-                        content = verdict
+                        schema = body["response_format"]["json_schema"]["name"]
+                        content = '{"claims":[]}' if schema == "radar_repair" else verdict
                     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
                 config = {"AI_MODEL": "compatible-test", "AI_BASE_URL": "https://llm.example/v1"}
@@ -329,7 +333,7 @@ class RadarTests(unittest.TestCase):
                     result = client.post("/api/assistant", json={"question": "DeepSeek-R1 论文"}).json()
                     self.assertEqual(result["mode"], "本地检索")
                     self.assertNotIn("99.9%", result["answer"])
-                    self.assertEqual(len(requests), 1 if verdict is None else 2)
+                    self.assertEqual(len(requests), 3 if condition == "unsupported_claim" else 2)
 
 
 if __name__ == "__main__":

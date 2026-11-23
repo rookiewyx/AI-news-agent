@@ -41,8 +41,11 @@ def local_model(next_reply):
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             data = next_reply(self.path, payload)
+            is_json = isinstance(data, dict)
+            if is_json:
+                data = json.dumps(data).encode()
             self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Type", "application/json" if is_json else "text/event-stream")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -96,8 +99,10 @@ class HarnessChecks(unittest.TestCase):
                         {"number": 1, "quote": "涉及强化学习、冷启动数据和推理基准"},
                     ]},
                 ]}, ensure_ascii=False)
-            elif len(requests) == 3:
-                text = '{"supported":[true]}'
+            elif len(requests) in {3, 5}:
+                text = '{"supported":[true]}' if len(requests) == 3 else '{"claims":[]}'
+                return {"content": [{"type": "text", "text": text}], "stop_reason": "end_turn",
+                        "usage": {"input_tokens": 50, "output_tokens": 16, "cache_read_input_tokens": 10}}
             else:
                 text = '{"claims":[{"text":"编造的引用","references":[{"number":99,"quote":"无效来源"}]}]}'
             return model_stream({"type": "text", "text": text}, "end_turn")
@@ -111,16 +116,17 @@ class HarnessChecks(unittest.TestCase):
                     self.assertEqual(first["mode"], "模型回答", first)
                     self.assertEqual(first["runtime"], "deepseek-harness")
                     self.assertEqual(first["model_requests"], 3)
+                    self.assertEqual(first["tokens"], 208)
                     self.assertIn("证据 [1]", first["answer"])
                     self.assertEqual(first["evidence"][0]["url"], "https://arxiv.org/abs/2501.12948")
                     rejected = client.post("/api/assistant", json={"question": "DeepSeek 论文"}).json()
                     self.assertEqual(rejected["mode"], "本地检索", rejected)
                     self.assertNotIn("[99]", rejected["answer"])
 
-        self.assertEqual(len(requests), 4)
+        self.assertEqual(len(requests), 5)
         for index, (path, payload) in enumerate(requests):
             self.assertTrue(path.endswith("/v1/messages"))
-            expected = set() if index == 2 else {"mcp__radar__search_news", "mcp__radar__list_saved"}
+            expected = set() if index in {2, 4} else {"mcp__radar__search_news", "mcp__radar__list_saved"}
             self.assertEqual({tool["name"] for tool in payload.get("tools", [])}, expected)
         self.assertIn("tool_result", json.dumps(requests[1][1]["messages"]))
 

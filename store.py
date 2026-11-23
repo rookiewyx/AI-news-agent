@@ -3,11 +3,14 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
+import logging
 import re
 import sqlite3
 
 from catalog import ARXIV_SOURCE, SHANGHAI, SOURCES, TOPICS, Source, make_article
 from collection_schedule import advance, is_due
+from retrieval import chinese_terms, reciprocal_rank, segmented
+from vector_index import DENSE_CANDIDATES, SCHEMA as VECTOR_SCHEMA, VectorIndex
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -57,6 +60,7 @@ INTENT_TERMS = {
     "工程": ("architecture", "tool", "工程"),
 }
 STOP = {"what", "the", "which", "with", "news", "latest", "today", "about", "and", "for", "ai", "how", "have"}
+logger = logging.getLogger(__name__)
 
 
 def terms(query: str) -> list[str]:
@@ -67,19 +71,20 @@ def terms(query: str) -> list[str]:
         if (name.lower() in words or (not name.isascii() and name.lower() in lowered)
                 or any(alias in words if alias.isascii() else alias in lowered for alias in aliases)):
             expanded.extend((name, *aliases[:5]))
-    chunks = re.findall(r"[\u3400-\u9fff]+", lowered)
+    chunks = chinese_terms(lowered)
     return list(dict.fromkeys([*sorted(words - STOP), *expanded, *chunks]))[:28]
 
 
 class Store:
-    def __init__(self, path: Path, *, read_only=False):
+    def __init__(self, path: Path, *, read_only=False, vector_index: VectorIndex | None = None):
         self.path = path
         self.read_only = read_only
+        self.vector_index = vector_index
         if read_only:
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + VECTOR_SCHEMA)
             db.execute("BEGIN IMMEDIATE")
             self._migrate(db)
             records = []
@@ -105,6 +110,11 @@ class Store:
             db.execute("ALTER TABLE articles ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
         if "updated_at" not in columns:
             db.execute("ALTER TABLE articles ADD COLUMN updated_at TEXT")
+        if self._read(db, "search_tokenizer") != "jieba-v1":
+            db.execute("DELETE FROM article_search")
+            for row in db.execute("SELECT id, title, summary, topics FROM articles"):
+                self._index_article(db, row["id"], row["title"], row["summary"], json.loads(row["topics"]))
+            self._set(db, "search_tokenizer", "jieba-v1")
         if db.execute("SELECT 1 FROM source_progress LIMIT 1").fetchone():
             return
         report = self._read(db, "refresh")
@@ -117,7 +127,11 @@ class Store:
         inserted, updated = set(), set()
         for article in records:
             article_id = ("demo-" if demo else "") + article["id"]
-            existing = db.execute("SELECT * FROM articles WHERE id=?", (article_id,)).fetchone()
+            existing = db.execute(
+                """SELECT * FROM articles WHERE id=? OR (demo=? AND title_key=?)
+                   ORDER BY id=? DESC LIMIT 1""",
+                (article_id, demo, article["title_key"], article_id),
+            ).fetchone()
             if existing:
                 if self._update_article(db, existing, article) and article_id not in inserted:
                     updated.add(article_id)
@@ -138,13 +152,17 @@ class Store:
 
     @staticmethod
     def _index_article(db, article_id, title, summary, topics):
-        db.execute("INSERT INTO article_search VALUES (?, ?, ?, ?)", (article_id, title, summary, " ".join(topics)))
+        db.execute("INSERT INTO article_search VALUES (?, ?, ?, ?)",
+                   (article_id, segmented(title), segmented(summary), segmented(" ".join(topics))))
 
     def _update_article(self, db, existing, article):
+        preferred = prefer_content(existing, article)
+        if existing["url"] != article["url"]:
+            return False
         # A paper's publication date and stable ID survive revisions and source changes.
         dates = [date for date in (existing["published_at"], article["published_at"]) if date]
         published_at = min(dates, default=None)
-        if not prefer_content(existing, article):
+        if not preferred:
             if published_at == existing["published_at"]:
                 return False
             db.execute("UPDATE articles SET published_at=? WHERE id=?", (published_at, existing["id"]))
@@ -223,7 +241,10 @@ class Store:
         previous = db.execute("SELECT * FROM source_progress WHERE key=?", (source["key"],)).fetchone()
         day, attempts, last_success, retry_at = advance(previous, checked_at, success=source["state"] == "ok",
                                                         scheduled=scheduled)
-        status = dict(source, last_checked_at=checked_at.isoformat(timespec="seconds"),
+        old_status = json.loads(previous["status"]) if previous else {}
+        validators = {key: source.get(key, old_status.get(key)) for key in ("etag", "last_modified")}
+        status = dict(source, **{key: value for key, value in validators.items() if key not in source},
+                      last_checked_at=checked_at.isoformat(timespec="seconds"),
                       last_success_at=last_success, retry_at=retry_at)
         db.execute("""INSERT INTO source_progress VALUES (?, ?, ?, ?, ?, ?)
                       ON CONFLICT(key) DO UPDATE SET day=excluded.day, attempts=excluded.attempts,
@@ -236,7 +257,13 @@ class Store:
             previous = {row["key"]: row for row in db.execute("SELECT * FROM source_progress")}
         return [source for source in SOURCES if is_due(previous.get(source.key), now.astimezone(SHANGHAI))]
 
-    def refresh_report(self, results, elapsed, trigger, *, checked_at=None):
+    def validators(self):
+        with self.connection() as db:
+            snapshots = {row["key"]: json.loads(row["status"]) for row in db.execute("SELECT key, status FROM source_progress")}
+        return {key: {name: status[name] for name in ("etag", "last_modified") if status.get(name)}
+                for key, status in snapshots.items()}
+
+    def refresh_report(self, results, elapsed, trigger, *, checked_at=None, trace=None):
         records = [row for _, rows in results for row in rows]
         now = (checked_at or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
         with self.connection() as db:
@@ -247,13 +274,14 @@ class Store:
             status = {
                 "time": now.isoformat(timespec="seconds"), "sources": sources, "added": added, "updated": updated,
                 "successful": sum(source["state"] == "ok" for source in sources),
-                "duration_ms": elapsed, "trigger": trigger,
+                "duration_ms": elapsed, "trigger": trigger, **(trace or {}),
             }
             self._set(db, "refresh", status)
             self._log(db, "refresh", status)
         return status
 
-    def find(self, *, demo, query="", category="", days=0, saved=False, limit=30, offset=0, after=""):
+    def find(self, *, demo, query="", category="", days=0, saved=False, limit=30, offset=0,
+             after="", before="", hybrid=True):
         where = [] if saved and demo is None else ["a.demo = ?"]
         args = [] if not where else [int(demo)]
         order = "COALESCE(a.updated_at, a.published_at) DESC"
@@ -262,30 +290,47 @@ class Store:
             filters.append(("a.category = ?", category))
         if after:
             filters.append(("a.published_at >= ?", after))
+        if before:
+            filters.append(("a.published_at < ?", before))
         if days and not demo:
             cutoff = datetime.now(timezone.utc) - timedelta(days=days)
             filters.append(("a.published_at >= ?", cutoff.isoformat(timespec="seconds")))
-        join = ""
-        keys = terms(query)
-        if query.strip():
-            if not keys:
-                return []
-            join = "JOIN article_search ON article_search.id = a.id"
-            filters.append(("article_search MATCH ?", " OR ".join(f'"{term}"' for term in keys)))
-            order = "bm25(article_search, 0, 7, 1, 4), " + order
         for sql, value in filters:
             where.append(sql)
             args.append(value)
         if saved:
             where.append("b.article_id IS NOT NULL")
-        condition = " AND ".join(where)
+        select = """SELECT a.*, b.article_id IS NOT NULL AS saved FROM articles a
+                    LEFT JOIN bookmarks b ON b.article_id=a.id"""
+        scope = " AND ".join(where)
+        keys = terms(query) if query.strip() else []
+        if query.strip() and not keys:
+            return []
+        use_vectors = bool(keys and hybrid and self.vector_index and not self.read_only)
+        page_limit = max(limit + offset, 40) if use_vectors else limit
+        page_offset = 0 if use_vectors else offset
+        if keys:
+            lexical_query = " OR ".join(f'"{term}"' for term in keys)
+            lexical_sql = f"""{select} JOIN article_search ON article_search.id=a.id
+                WHERE {scope} AND article_search MATCH ?
+                ORDER BY bm25(article_search, 0, 7, 1, 4), {order}, a.id LIMIT ? OFFSET ?"""
+            lexical_args = (*args, lexical_query, page_limit, page_offset)
+        else:
+            lexical_sql = f"{select} WHERE {scope} ORDER BY {order}, a.id LIMIT ? OFFSET ?"
+            lexical_args = (*args, page_limit, page_offset)
         with self.connection() as db:
-            rows = db.execute(
-                f"""SELECT a.*, b.article_id IS NOT NULL AS saved FROM articles a {join}
-                    LEFT JOIN bookmarks b ON b.article_id=a.id
-                    WHERE {condition} ORDER BY {order}, a.id LIMIT ? OFFSET ?""",
-                (*args, limit, offset),
-            ).fetchall()
+            rows = list(db.execute(lexical_sql, lexical_args))
+        if use_vectors:
+            with self.connection() as db:
+                candidates = list(db.execute(f"{select} WHERE {scope} ORDER BY {order}, a.id LIMIT ?",
+                                             (*args, DENSE_CANDIDATES)))
+                try:
+                    dense = self.vector_index.rank(db, query, candidates, limit=page_limit)
+                except (ImportError, OSError, RuntimeError, ValueError, sqlite3.Error):
+                    db.rollback()
+                    dense = []
+                    logger.info("Dense retrieval unavailable; using BM25")
+            rows = reciprocal_rank(rows, dense)[offset:offset + limit]
         return [dict(row) | {"topics": json.loads(row["topics"]), "saved": bool(row["saved"]),
                              "demo": bool(row["demo"])} for row in rows]
 
@@ -317,6 +362,9 @@ class Store:
 
 def prefer_content(existing, candidate):
     """Newer explicit paper versions win, even when feeds list an older version later."""
+    if existing["url"] != candidate["url"]:
+        # A title conflict alone does not establish that two URLs name the same paper.
+        return False
     if candidate["revision"] != existing["revision"]:
         return candidate["revision"] > existing["revision"]
     if candidate["source"] != existing["source"]:

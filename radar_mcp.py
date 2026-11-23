@@ -1,9 +1,11 @@
 """Stdio MCP server for one DeepSeek Harness turn."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 import sys
+import anyio
 
 from mcp.server.fastmcp import FastMCP
 from research_tools import Category, DESCRIPTIONS, ResearchTools
@@ -14,6 +16,7 @@ def make_server(ledger_path: Path):
     inputs = json.loads(ledger_path.read_text(encoding="utf-8"))
     provider = ResearchTools(Store(Path(inputs["database"]), read_only=True), inputs["demo"], inputs["evidence"])
     server = FastMCP("Frontier Radar")
+    ledger_lock = asyncio.Lock()
 
     def call(name, query, category, days):
         result = provider.call(name, {"query": query, "category": category, "days": days})
@@ -26,11 +29,13 @@ def make_server(ledger_path: Path):
 
     @server.tool(description=DESCRIPTIONS["search_news"])
     async def search_news(query: str = "", category: Category = "", days: int = 7) -> dict:
-        return call("search_news", query, category, days)
+        async with ledger_lock:
+            return await anyio.to_thread.run_sync(call, "search_news", query, category, days)
 
     @server.tool(description=DESCRIPTIONS["list_saved"])
     async def list_saved(query: str = "", category: Category = "", days: int = 0) -> dict:
-        return call("list_saved", query, category, days)
+        async with ledger_lock:
+            return await anyio.to_thread.run_sync(call, "list_saved", query, category, days)
 
     return server
 

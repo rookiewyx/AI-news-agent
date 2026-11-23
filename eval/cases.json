@@ -1,0 +1,47 @@
+{
+  "documents": [
+    {"id":"rag", "category":"papers", "age":0, "title":"稀疏稠密融合检索的排序方法", "summary":"通过倒数排名融合合并 BM25 与向量召回，再以交叉编码器重排序。在人工标注集报告 Recall@5。"},
+    {"id":"vision", "category":"papers", "age":1, "title":"视频理解中的长时间序列评测", "summary":"研究多模态模型如何在长视频中追踪事件位置和人物，并分析视觉证据的时间定位误差。"},
+    {"id":"coding", "category":"engineering", "age":2, "title":"MCP 工具白名单与 Agent 权限隔离", "summary":"限制智能体可见工具及参数，给只读操作设定调用预算，在独立会话中执行审核。"},
+    {"id":"inference", "category":"engineering", "age":3, "title":"SGLang 推理服务与前缀缓存", "summary":"分析大语言模型服务的 KV cache 和请求共享前缀如何降低首 token 延迟。"},
+    {"id":"qwen", "category":"models", "age":0, "title":"Qwen Sentinel 开放权重模型发布", "summary":"发布可本地部署的中文模型权重，并提供许可证说明和量化配置。"},
+    {"id":"distill", "category":"papers", "age":8, "title":"DeepSeek 推理模型的知识蒸馏实验", "summary":"比较教师模型与学生模型的推理表现，记录训练成本和数学基准，未报告所有任务的成绩。"},
+    {"id":"speech", "category":"models", "age":2, "title":"实时语音翻译模型更新", "summary":"对接语音识别和可流式输出的多语言翻译，覆盖连续对话时中英混说。"},
+    {"id":"eval", "category":"engineering", "age":4, "title":"评测引用忠实度的离线回归套件", "summary":"在证据不足、误引、跨轮串号和提示注入样例中检查拒答、归因和引用校验。"}
+  ],
+  "retrieval": {
+    "rag": ["稀疏稠密融合检索", "倒数排名融合", "如何用交叉编码器重排序", "BM25 向量召回", "检索效果 Recall@5", "关键词与语义一起排序"],
+    "vision": ["长视频理解", "视觉证据时间定位", "视频事件追踪", "多模态长时间序列", "怎样找出人物什么时候出现", "昨天的长视频论文"],
+    "coding": ["MCP 工具白名单", "智能体权限隔离方法", "只读工具调用预算", "限制模型可见工具", "独立会话审核", "让 Agent 只能查资料"],
+    "inference": ["SGLang 推理服务", "KV cache", "前缀缓存怎么复用", "推理服务的首 token 延迟", "请求共享前缀", "相同开头怎样少算一些"],
+    "qwen": ["Qwen Sentinel", "开放权重模型发布", "今天的模型发布", "中文模型量化配置", "模型许可证说明", "可以在自己电脑运行的开源模型"],
+    "distill": ["DeepSeek 知识蒸馏", "学生模型数学基准", "教师模型和学生模型对比", "知识蒸馏的训练成本", "过去 14 天的蒸馏论文", "小模型向大模型学推理"],
+    "speech": ["实时语音翻译", "语音识别加多语言翻译", "中英混说翻译", "流式输出语音", "连续对话中的翻译模型发布", "可以边说边翻译"],
+    "eval": ["评测引用忠实度", "提示注入回归", "证据不足时的拒答", "跨轮串号检测", "误引与归因评测", "如何判断回答有没有事实依据"]
+  },
+  "followup": [
+    {"previous":"SGLang 的前缀缓存是做什么的？", "question":"它的延迟怎么量？", "expected":"inference"},
+    {"previous":"DeepSeek 的知识蒸馏论文", "question":"这篇用的是什么基准？", "expected":"distill"},
+    {"previous":"MCP 工具白名单", "question":"这个的权限怎么限制？", "expected":"coding"},
+    {"previous":"稀疏稠密融合检索", "question":"这些方法怎么重排序？", "expected":"rag"}
+  ],
+  "guards": [
+    {"question":"今天的模型发布", "absent":"speech"},
+    {"question":"今天的论文", "absent":"vision"},
+    {"question":"最近 2 天的 DeepSeek 蒸馏论文", "absent":"distill"},
+    {"question":"今天的蒸馏论文", "absent":"distill"}
+  ],
+  "refusals": [
+    "独角兽胶水需要多少毫升？",
+    "火星盆栽应该怎么浇水？",
+    "厨房冰箱结霜怎么清理？"
+  ],
+  "citations": [
+    {"number":1,"quote":"通过倒数排名融合合并 BM25 与向量召回","valid":true},
+    {"number":1,"quote":"通过倒数排名融合合并 BM25 与向量召回,再以交叉编码器重排序。","valid":true},
+    {"number":99,"quote":"通过倒数排名融合合并 BM25 与向量召回","valid":false},
+    {"number":1,"quote":"全部任务达到 99.9%","valid":false},
+    {"number":1,"quote":"通过倒数排名融合。再以交叉编码器重排序。","valid":false},
+    {"number":1,"quote":" ","valid":false}
+  ]
+}
