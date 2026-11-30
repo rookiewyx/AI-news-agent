@@ -20,41 +20,18 @@ python -m venv .venv
 
 ### 接入模型
 
-本地全文检索、自动采集、重点新闻和 Markdown 导出无需模型。要启用自然语言综合分析、工具调用或通用问答，可以选择官方 DeepSeek Harness 或已有的 Chat Completions 兼容服务。将 `.env.example` 复制为 `.env`，填入一组对应配置并重启。
-
-#### 官方 DeepSeek Harness
-
-在同一个虚拟环境安装 SDK 和匹配的原生运行时。当前集成锁定已验证的预览版 SDK。
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-harness.txt
-```
+本地全文检索、自动采集、重点新闻和 Markdown 导出无需模型。资讯研究和通用问答通过官方 DeepSeek Harness 运行。`requirements.txt` 会安装项目锁定的预览版 SDK 和匹配的原生运行时。将 `.env.example` 复制为 `.env`，填入以下配置并重启。
 
 ```dotenv
-RADAR_AGENT_RUNTIME=deepseek-harness
 DEEPSEEK_API_KEY=填写你的 DeepSeek API 密钥
 DSH_MODEL=deepseek-v4-flash
 ```
 
-启动后，在「偏好设置」的模型连接确认运行时。资讯研究和通用问答都可使用 Harness。生成阶段使用独立临时目录和 SDK 会话，通过标准输入输出连接本地 MCP 工具。模型能调用资讯搜索、收藏查询两项工具，最多执行 6 次查询，最多保留 12 条可引用证据。Harness 生成阶段的活动期限为 45 秒。会话文件与引用登记表随该阶段结束清理，运行记录保存状态、耗时、工具名和引用数量等统计。
+启动后，在「偏好设置」的模型连接查看配置状态。生成阶段使用独立临时目录和 SDK 会话，通过标准输入输出连接本地 MCP 工具。模型能调用资讯搜索、收藏查询两项工具，最多执行 6 次查询，最多保留 12 条可引用证据。生成阶段限时 45 秒，整个问答流程限时 90 秒。会话文件与引用登记表随该阶段结束清理，运行记录保存状态、耗时、工具名和引用数量等统计。
 
-Harness 会把问题、近期对话和调用所需证据发送给配置的模型服务。追问改写、证据核验及一次必要的修复使用同一服务的无工具 Messages 请求。它们无需额外启动 Harness/MCP 进程。生成和审核接收的 Token 用量会合并入运行记录。自建服务可通过 `DEEPSEEK_BASE_URL` 指向兼容 Anthropic Messages API 的 Base URL，并需支持普通 JSON 响应。
+Harness 会把问题、近期对话和调用所需证据发送给配置的模型服务。追问改写、证据核验及一次必要的修复各自使用未加载工具的 Harness 会话。各阶段返回的 Token 用量合并到运行记录。自建服务可通过 `DEEPSEEK_BASE_URL` 指定兼容 Anthropic Messages API 的地址，并需支持流式响应。缺少密钥、生成失败或证据未通过核验时，资讯研究返回可用的本地资料。
 
 官方参考 [DeepSeek Harness](https://www.deepseek.com/harness/en/) · [Python SDK](https://github.com/deepseek-ai/deepseek-harness/blob/master/python/sdk/README.md) · [MCP 工具接入](https://deepseekdocs.com/en/docs/features/mcp)
-
-#### Chat Completions 兼容模型
-
-将 `RADAR_AGENT_RUNTIME` 留空，使用以下配置。
-
-```dotenv
-AI_BASE_URL=https://api.openai.com/v1
-AI_MODEL=填写服务商提供的工具调用模型名
-AI_API_KEY=填写服务密钥
-```
-
-模型服务应兼容 `POST /chat/completions` 和 function calling。自建兼容服务使用其实际地址。启用模型后，提问、近期对话和必要证据会随请求发给所配置的服务。密钥只在后端加载。模型配置缺失、调用失败或证据核验失败时，资讯研究降级为本地资料摘录。
-
-研究和审核优先请求 JSON Schema Structured Outputs。服务明确不支持时，使用 JSON 提示和本地校验。兼容模型链路设置 45 秒总时限。
 
 ### 启用本地混合检索
 
@@ -77,11 +54,12 @@ flowchart LR
     B --> C["清洗 · URL / 标题去重 · 版本更新"]
     C --> D["SQLite · BM25 + 可选向量 RRF"]
     D --> E["当天简报 · 关注主题排序 · Markdown"]
-    D --> F["LangGraph · 检索和上下文构建"]
-    F --> G["兼容模型函数调用 / DeepSeek Harness SDK"]
-    G <--> H["只读工具 · 搜索与收藏 · Harness 通过 MCP"]
-    G --> I["逐条核验 · 无工具审核 · 一次修复"]
-    F --> J
+    D --> F["本地检索 · 上下文构建"]
+    F --> G["DeepSeek Harness SDK · 生成"]
+    G <--> H["MCP · 只读资讯搜索与收藏查询"]
+    G -->|资讯研究| I["本地引用核对 · Harness 无工具审核与修复"]
+    G -->|通用问答| J
+    F -->|本地降级| J
     I --> J["回答 · 原文 · 运行记录"]
 ```
 
@@ -89,7 +67,7 @@ flowchart LR
 | --- | --- |
 | 数据采集 | 六个公开来源，采用条件请求和三个并发槽。HTTP 304 更新来源成功状态，保留已有条目。单源失败仍提交其他来源。arXiv 按 GUID 版本更新正文和全文索引，保留原条目及收藏。 |
 | 检索 | 中文分词、加权 BM25、双语技术词扩展、按需追问改写及可选本地向量 RRF。 |
-| Agent | LangGraph 运行检索、后端选择和证据核验。兼容模型路径最多 3 次生成调用。DeepSeek Harness 路径由官方 SDK 驱动内部循环。研究模式的有效草稿再走一次无工具核验。两条路径共享只读工具、6 次查询预算和本地降级逻辑。 |
+| Agent | DeepSeek Harness SDK 执行模型请求及工具调用循环。应用准备检索上下文、校验引用原文，通过 Harness 审核结论并在需要时修复一次。 |
 | 记忆 | SQLite 保存主题偏好、收藏和采集记录。浏览器当前会话携带最近 6 条对话消息。 |
 | 可观测性 | 逐阶段耗时、合并模型用量和降级原因。可选 OpenTelemetry 关联本地运行记录与导出的 Trace。 |
 | 调度 | 单进程按北京时间轮询。采集互斥，SQLite 事务同批提交索引、逐源状态和采集报告。 |
@@ -107,11 +85,11 @@ flowchart LR
 | 官方 JD | 需求与对应实现 |
 | --- | --- |
 | [TikTok LIVE · AI Agent Engineer](https://lifeattiktok.com/search/7623706245396252981) | RAG、函数调用、记忆和评测。用全文索引、证据编号、函数工具、主题偏好和回归测试落地。 |
-| [TikTok Shop · AI Agent Engineer](https://lifeattiktok.com/search/7667057616217311541) | Context Engineering、Agent Harness、工作流。用有界 LangGraph 循环、上下文窗口和固定采集流程落地。 |
+| [TikTok Shop · AI Agent Engineer](https://lifeattiktok.com/search/7667057616217311541) | Context Engineering、Agent Harness、工作流。用 DeepSeek Harness 会话、上下文窗口和固定采集流程落地。 |
 | [OpenAI · Software Engineer, Agent Platform](https://openai.com/careers/software-engineer-agent-platform-san-francisco/) | 编排、重试、状态与可观测性。用并发采集、增量幂等、事务状态和可查看的运行轨迹落地。 |
-| [Anthropic · Applied AI Engineer, Enterprise](https://job-boards.greenhouse.io/anthropic/jobs/5390795008) | 上下文工程、评测和部署。用证据上下文、引用回归与兼容模型接口落地。 |
+| [Anthropic · Applied AI Engineer, Enterprise](https://job-boards.greenhouse.io/anthropic/jobs/5390795008) | 上下文工程、评测和部署。用证据上下文、引用回归与可复现的 SDK 配置落地。 |
 
-技术参考包括 [LangGraph 概览](https://docs.langchain.com/oss/python/langgraph/overview)、[函数调用文档](https://developers.openai.com/api/docs/guides/function-calling)、[SQLite FTS5](https://sqlite.org/fts5.html) 与 [FastAPI 官方教程](https://fastapi.tiangolo.com/tutorial/)。
+技术参考包括 [DeepSeek Harness Python SDK](https://github.com/deepseek-ai/deepseek-harness/blob/master/python/sdk/README.md)、[SQLite FTS5](https://sqlite.org/fts5.html) 与 [FastAPI 官方教程](https://fastapi.tiangolo.com/tutorial/)。
 
 ## 验证
 
@@ -121,7 +99,7 @@ flowchart LR
 .\.venv\Scripts\python.exe evaluate.py --hybrid
 ```
 
-测试覆盖旧库迁移、失败补采、条件请求、修订入库、SSE 事件、跨轮旧编号、逐条核验和降级。安装可选 Harness 依赖后，集成测试使用真实 Windows SDK 与本机模型模拟服务。自动评测基于合成资料和人工标注用例，覆盖中文检索、指代、时效陷阱、引文和无证据拒答。GitHub Actions 运行基础回归与离线 BM25 门槛，预先准备模型后可在本机对照混合检索。离线评测结果以该数据集为准，真实模型的语义核验准确率需单独建立人工基线。 [arXiv RSS 规范](https://info.arxiv.org/help/rss_specifications.html)
+测试覆盖旧库迁移、失败补采、条件请求、修订入库、SSE 事件、跨轮旧编号、逐条核验和降级。集成测试使用真实 Harness SDK、MCP 进程与本机模型模拟服务，无需 API 密钥。自动评测基于合成资料和人工标注用例，覆盖中文检索、指代、时效陷阱、引文和无证据拒答。GitHub Actions 运行回归测试与离线 BM25 门槛，预先准备模型后可在本机对照混合检索。离线评测结果以该数据集为准，真实模型的语义核验准确率需单独建立人工基线。 [arXiv RSS 规范](https://info.arxiv.org/help/rss_specifications.html)
 
 ## 多用户阶段的迁移顺序
 

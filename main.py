@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import asynccontextmanager, suppress
+from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import datetime
 import json
 import logging
@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.background import BackgroundTask
 
-from assistant import Assistant, Model, Question
+from assistant import Assistant, Question
 from catalog import SHANGHAI, SOURCES, TOPICS, fetch_source
 from harness_runtime import HarnessRuntime
 from store import Store
@@ -110,15 +110,10 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         vector_index = VectorIndex(cache) if hybrid == "1" or (hybrid == "auto" and (cache / ".ready").is_file()) else None
         store = await asyncio.to_thread(Store, db_path, vector_index=vector_index)
         tracer = tracing if tracing is not None else Tracing.from_env()
-        use_harness = os.getenv("RADAR_AGENT_RUNTIME", "").strip().lower() == "deepseek-harness"
-        harness = HarnessRuntime.from_env() if use_harness else None
-        model = None if use_harness else Model.from_env()
-        async with (
-            httpx.AsyncClient(transport=transport, follow_redirects=True, max_redirects=3,
-                              headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}) as feeds,
-            httpx.AsyncClient(transport=transport, follow_redirects=False) as model_client,
-        ):
-            workspace = Workspace(store, feeds, Assistant(store, model, model_client, harness, tracing=tracer))
+        harness = HarnessRuntime.from_env()
+        async with httpx.AsyncClient(transport=transport, follow_redirects=True, max_redirects=3,
+                                     headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}) as feeds:
+            workspace = Workspace(store, feeds, Assistant(store, harness, tracing=tracer))
             app.state.workspace = workspace
             task = asyncio.create_task(workspace.scheduler()) if scheduler else None
             try:
@@ -200,9 +195,10 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
 
             async def events():
                 try:
-                    async for event in workspace.assistant.stream(body):
-                        data = json.dumps(event, ensure_ascii=False)
-                        yield f"event: {event['event']}\ndata: {data}\n\n"
+                    async with aclosing(workspace.assistant.stream(body)) as events:
+                        async for event in events:
+                            data = json.dumps(event, ensure_ascii=False)
+                            yield f"event: {event['event']}\ndata: {data}\n\n"
                 finally:
                     await release()
 

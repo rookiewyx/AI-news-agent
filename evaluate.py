@@ -32,7 +32,7 @@ def run(cache_dir=None):
             for entry in cases["documents"]
         }
         store.refresh_report([(source, list(records.values()))], 0, "eval")
-        assistant = Assistant(store, None, None)
+        assistant = Assistant(store)
         comparisons = [(Question(question=q), expected) for expected, queries in cases["retrieval"].items() for q in queries]
         comparisons.extend(
             (Question(question=case["question"], history=[{"role": "user", "content": case["previous"]}]), case["expected"])
@@ -69,7 +69,7 @@ def run(cache_dir=None):
             ]}]}
             accepted, _ = bind_claims(json.dumps(answer), evidence)
             guards.append(bool(accepted) == case["valid"])
-        lexical_assistant = Assistant(Store(store.path), None, None)
+        lexical_assistant = Assistant(Store(store.path))
         for query in cases["refusals"]:
             reply = asyncio.run(lexical_assistant.run(Question(question=query)))
             guards.append(not reply["evidence"] and "没有检索到相关证据" in reply["answer"])

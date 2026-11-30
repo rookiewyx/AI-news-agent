@@ -14,6 +14,7 @@ import httpx
 from main import create_app
 from catalog import ARXIV_SOURCE, FEED_ITEM_LIMIT, SHANGHAI, SOURCES, make_article
 from store import Store
+from test_harness import local_model, request_prompt, text_reply
 
 
 class RadarTests(unittest.TestCase):
@@ -21,7 +22,7 @@ class RadarTests(unittest.TestCase):
         self.files = tempfile.TemporaryDirectory()
         self.addCleanup(self.files.cleanup)
         self.db = Path(self.files.name) / "test.sqlite3"
-        self.config = patch.dict("os.environ", {"RADAR_AGENT_RUNTIME": "", "AI_MODEL": "", "AI_BASE_URL": "", "AI_API_KEY": ""})
+        self.config = patch.dict("os.environ", {"DEEPSEEK_API_KEY": ""})
         self.config.start()
         self.addCleanup(self.config.stop)
 
@@ -99,7 +100,7 @@ class RadarTests(unittest.TestCase):
             unknown = client.post("/api/assistant", json={"question": "独角兽收藏测试材料"}).json()
             self.assertEqual(unknown["evidence"], [])
             general = client.post("/api/assistant", json={"question": "制定学习计划", "mode": "general"}).json()
-            self.assertIn("需要可用的模型", general["answer"])
+            self.assertIn("DEEPSEEK_API_KEY", general["answer"])
 
     def test_schedule_retries_only_failed_sources_across_restart(self):
         attempts = []
@@ -247,62 +248,6 @@ class RadarTests(unittest.TestCase):
             answer = client.post("/api/assistant", json={"question": "今天的模型发布"}).json()
             self.assertEqual(answer["evidence"], [])
 
-    def test_model_tool_round_trip_and_bad_citation_fallback(self):
-        requests = []
-
-        def handler(request):
-            self.assertEqual(request.url.path, "/v1/chat/completions")
-            body = json.loads(request.content)
-            requests.append(body)
-            if len(requests) == 1:
-                self.assertIn("tools", body)
-                answer = {"tool_calls": [{"id": "call_1", "type": "function",
-                          "function": {"name": "search_news", "arguments": '{"query":"DeepSeek","days":0}'}}]}
-            elif len(requests) == 2:
-                tool = body["messages"][-1]
-                self.assertEqual(tool["role"], "tool")
-                evidence = json.loads(tool["content"])["evidence"]
-                self.assertEqual(evidence[0]["url"], "https://arxiv.org/abs/2501.12948")
-                reference = {"number": evidence[0]["number"], "quote": evidence[0]["summary"]}
-                answer = {"content": json.dumps({"claims": [
-                    {"text": "这篇历史论文研究了用强化学习改进模型推理。", "references": [reference]},
-                    {"text": "这篇论文在所有基准上都取得了 99.9%。", "references": [reference]},
-                ]})}
-            elif len(requests) == 3:
-                self.assertNotIn("tools", body)
-                self.assertEqual([item["role"] for item in body["messages"]], ["system", "user"])
-                audit = json.loads(body["messages"][-1]["content"])
-                self.assertEqual(len(audit["claims"]), 2)
-                self.assertEqual(len(audit["sources"]), 1)
-                self.assertTrue(audit["sources"][0]["demo"])
-                answer = {"content": '{"supported":[true,false]}'}
-            elif len(requests) in {4, 6}:
-                self.assertEqual(body["response_format"]["json_schema"]["name"], "radar_repair")
-                answer = {"content": '{"claims":[]}'}
-            elif len(requests) == 5:
-                answer = {"content": json.dumps({"claims": [
-                    {"text": "引用了不存在的资料", "references": [{"number": 99, "quote": "伪造的引文"}]},
-                ]})}
-            else:
-                answer = {"content": "可以先学习 Python，再练习构建一个小型工具。"}
-            return httpx.Response(200, json={"choices": [{"message": answer}], "usage": {"total_tokens": 50}})
-
-        with patch.dict("os.environ", {"AI_MODEL": "compatible-test", "AI_BASE_URL": "https://llm.example/v1"}), self.client(handler) as client:
-            result = client.post("/api/assistant", json={"question": "找一篇资料"}).json()
-            self.assertEqual(result["mode"], "模型回答")
-            self.assertEqual(result["tokens"], 200)
-            self.assertEqual(result["model_requests"], 4)
-            self.assertIn("证据 [1]（历史样例）「", result["answer"])
-            self.assertNotIn("99.9%", result["answer"])
-            self.assertIn("工具调用", [entry["node"] for entry in result["trace"]])
-            output = client.post("/api/assistant", json={"question": "DeepSeek 论文"}).json()
-            self.assertEqual(output["mode"], "本地检索")
-            self.assertNotIn("[99]", output["answer"])
-            general = client.post("/api/assistant", json={"question": "制定学习计划", "mode": "general"}).json()
-            self.assertEqual(general["mode"], "模型回答")
-            self.assertEqual(general["evidence"], [])
-            self.assertEqual(len(requests), 7)
-
     def test_research_falls_back_on_fabricated_quotes_and_rejected_or_invalid_verdicts(self):
         for condition, verdict in (
             ("fabricated_quote", None),
@@ -312,24 +257,27 @@ class RadarTests(unittest.TestCase):
             with self.subTest(condition=condition):
                 requests = []
 
-                def handler(request):
-                    body = json.loads(request.content)
+                def handler(_path, body):
                     requests.append(body)
-                    if len(requests) == 1:
-                        evidence = json.loads(body["messages"][-1]["content"])["local_evidence"][0]
+                    prompt = request_prompt(body)
+                    if "request" in prompt:
+                        evidence = prompt["request"]["local_evidence"][0]
                         quote = "一段不存在于资料中的虚构摘要" if verdict is None else evidence["summary"]
                         content = json.dumps({"claims": [
                             {"text": "实验的所有基准都达到了 99.9%。",
                              "references": [{"number": evidence["number"], "quote": quote}]},
                         ]})
                     else:
-                        self.assertNotIn("tools", body)
-                        schema = body["response_format"]["json_schema"]["name"]
-                        content = '{"claims":[]}' if schema == "radar_repair" else verdict
-                    return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+                        self.assertFalse(body.get("tools"))
+                        content = '{"claims":[]}' if "accepted_claims" in prompt else verdict
+                    return text_reply(content)
 
-                config = {"AI_MODEL": "compatible-test", "AI_BASE_URL": "https://llm.example/v1"}
-                with patch.dict("os.environ", config), self.client(handler) as client:
+                with (
+                    local_model(handler) as endpoint,
+                    patch.dict("os.environ", {"DEEPSEEK_API_KEY": "fixture-key", "DEEPSEEK_BASE_URL": endpoint,
+                                              "DSH_MODEL": "deepseek-v4-flash"}),
+                    self.client() as client,
+                ):
                     result = client.post("/api/assistant", json={"question": "DeepSeek-R1 论文"}).json()
                     self.assertEqual(result["mode"], "本地检索")
                     self.assertNotIn("99.9%", result["answer"])

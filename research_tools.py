@@ -1,4 +1,4 @@
-"""Shared tools and citation numbering for both assistant runtimes."""
+"""Read-only Harness tools and citation numbering."""
 from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Literal
@@ -21,14 +21,6 @@ class SearchArgs(BaseModel):
     query: str = Field(default="", max_length=300)
     category: Category = ""
     days: int = Field(default=7, ge=0, le=365)
-
-
-TOOLS = [
-    {"type": "function", "function": {
-        "name": name, "description": description, "parameters": SearchArgs.model_json_schema()
-    }}
-    for name, description in DESCRIPTIONS.items()
-]
 
 
 def cite(articles):
@@ -55,8 +47,7 @@ class ResearchTools:
         try:
             if name not in DESCRIPTIONS:
                 raise ValueError("Unknown tool")
-            args = (SearchArgs.model_validate_json(arguments) if isinstance(arguments, str)
-                    else SearchArgs.model_validate(arguments))
+            args = SearchArgs.model_validate(arguments)
         except (ValueError, TypeError, ValidationError):
             return {"error": "工具参数无效或工具未注册"}
         saved = name == "list_saved"
