@@ -142,11 +142,9 @@ function renderBrief() {
     : digest.period + " · 按关注主题优先排序";
   const cards = digest.highlights.map(articleCard);
   $("#highlights").replaceChildren(...(cards.length ? cards : [node("p", "empty", "当前简报范围没有可用资讯。可以查看资讯库，或重新采集。")]));
-  const harness = workspace.agent_runtime === "deepseek-harness";
-  const modelLabel = harness ? "DeepSeek Harness" : "兼容模型";
-  $("#quick-model").textContent = workspace.model_enabled ? modelLabel : "本地检索模式";
+  $("#quick-model").textContent = workspace.model_enabled ? "DeepSeek Harness" : "本地检索模式";
   $("#model-info").textContent = workspace.model_enabled
-    ? "已配置 " + modelLabel + "。运行记录会显示调用和证据校验结果。"
+    ? "已配置 DeepSeek Harness。运行记录会显示调用和证据校验结果。"
     : (workspace.agent_configuration_error || "当前使用本地全文检索。接入模型后可使用工具调用和通用问答。");
 }
 

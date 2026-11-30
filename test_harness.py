@@ -1,7 +1,6 @@
 """End-to-end checks with the real SDK/runtime and a local model fixture."""
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib.util import find_spec
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,6 +29,19 @@ def model_stream(content, stop):
         ("message_stop", {}),
     ]
     return "".join(f"event: {name}\ndata: {json.dumps({'type': name, **body})}\n\n" for name, body in frames).encode()
+
+
+def text_reply(text):
+    return model_stream({"type": "text", "text": text}, "end_turn")
+
+
+def request_prompt(payload):
+    content = payload["messages"][-1]["content"]
+    if isinstance(content, list):
+        content = next(block["text"] for block in content if block["type"] == "text")
+    # Harness can append its own context after the application prompt.
+    prompt, _ = json.JSONDecoder().raw_decode(content.lstrip())
+    return prompt
 
 
 @contextmanager
@@ -62,7 +74,7 @@ def local_model(next_reply):
 
 class HarnessChecks(unittest.TestCase):
     def test_missing_key_degrades_to_local_retrieval(self):
-        config = {"RADAR_AGENT_RUNTIME": "deepseek-harness", "DEEPSEEK_API_KEY": ""}
+        config = {"DEEPSEEK_API_KEY": ""}
         with patch.dict("os.environ", config), TemporaryDirectory() as folder:
             with TestClient(create_app(database=Path(folder) / "radar.sqlite3", scheduler=False)) as client:
                 state = client.get("/api/state").json()
@@ -73,7 +85,7 @@ class HarnessChecks(unittest.TestCase):
                 self.assertEqual(answer["mode"], "本地检索")
                 self.assertTrue(answer["evidence"])
 
-    def test_shared_tool_budget(self):
+    def test_mcp_tool_budget(self):
         class TestStore:
             def find(self, **_kwargs):
                 return []
@@ -84,7 +96,6 @@ class HarnessChecks(unittest.TestCase):
         self.assertIn("error", tools.call("search_news", {}))
         self.assertEqual(tools.calls, MAX_CALLS)
 
-    @unittest.skipUnless(find_spec("deepseek_harness") and find_spec("mcp"), "requires optional Harness SDK")
     def test_real_runtime_calls_only_radar_tools_and_validates_result(self):
         requests = []
 
@@ -99,35 +110,48 @@ class HarnessChecks(unittest.TestCase):
                         {"number": 1, "quote": "涉及强化学习、冷启动数据和推理基准"},
                     ]},
                 ]}, ensure_ascii=False)
-            elif len(requests) in {3, 5}:
-                text = '{"supported":[true]}' if len(requests) == 3 else '{"claims":[]}'
-                return {"content": [{"type": "text", "text": text}], "stop_reason": "end_turn",
-                        "usage": {"input_tokens": 50, "output_tokens": 16, "cache_read_input_tokens": 10}}
+            elif len(requests) == 3:
+                text = '{"supported":[true]}'
+            elif len(requests) == 5:
+                text = '{"claims":[]}'
+            elif len(requests) == 6:
+                text = "可以先学习 Python，再练习构建一个小型工具。"
             else:
                 text = '{"claims":[{"text":"编造的引用","references":[{"number":99,"quote":"无效来源"}]}]}'
-            return model_stream({"type": "text", "text": text}, "end_turn")
+            return text_reply(text)
 
         with local_model(reply) as endpoint, TemporaryDirectory() as folder:
-            config = {"RADAR_AGENT_RUNTIME": "deepseek-harness", "DEEPSEEK_API_KEY": "fixture-key",
+            config = {"DEEPSEEK_API_KEY": "fixture-key",
                       "DEEPSEEK_BASE_URL": endpoint, "DSH_MODEL": "deepseek-v4-flash"}
             with patch.dict("os.environ", config):
                 with TestClient(create_app(database=Path(folder) / "radar.sqlite3", scheduler=False)) as client:
-                    first = client.post("/api/assistant", json={"question": "找一篇资料"}).json()
+                    response = client.post("/api/assistant", json={"question": "找一篇资料"},
+                                           headers={"Accept": "text/event-stream"})
+                    response.raise_for_status()
+                    events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+                    self.assertEqual([event["event"] for event in events[:3]],
+                                     ["retrieving", "tool_calling", "verifying"])
+                    first = events[-1]["result"]
                     self.assertEqual(first["mode"], "模型回答", first)
                     self.assertEqual(first["runtime"], "deepseek-harness")
                     self.assertEqual(first["model_requests"], 3)
-                    self.assertEqual(first["tokens"], 208)
+                    self.assertEqual(first["tokens"], 198)
                     self.assertIn("证据 [1]", first["answer"])
                     self.assertEqual(first["evidence"][0]["url"], "https://arxiv.org/abs/2501.12948")
                     rejected = client.post("/api/assistant", json={"question": "DeepSeek 论文"}).json()
                     self.assertEqual(rejected["mode"], "本地检索", rejected)
                     self.assertNotIn("[99]", rejected["answer"])
+                    general = client.post("/api/assistant", json={"question": "制定学习计划", "mode": "general"}).json()
+                    self.assertEqual(general["mode"], "模型回答", general)
+                    self.assertEqual(general["evidence"], [])
 
-        self.assertEqual(len(requests), 5)
+        self.assertEqual(len(requests), 6)
         for index, (path, payload) in enumerate(requests):
             self.assertTrue(path.endswith("/v1/messages"))
             expected = set() if index in {2, 4} else {"mcp__radar__search_news", "mcp__radar__list_saved"}
             self.assertEqual({tool["name"] for tool in payload.get("tools", [])}, expected)
+            if not expected:
+                self.assertEqual(payload.get("thinking"), {"type": "disabled"})
         self.assertIn("tool_result", json.dumps(requests[1][1]["messages"]))
 
 

@@ -33,30 +33,9 @@ class Claim(BaseModel):
     references: list[Reference] = Field(min_length=1, max_length=3)
 
 
-class Draft(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    claims: list[Claim] = Field(max_length=MAX_CLAIMS)
-
-
 class Verdict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     supported: list[bool] = Field(max_length=MAX_CLAIMS)
-
-
-def structured_output(model: type[BaseModel], name: str) -> dict:
-    def simplify(schema):
-        if "properties" in schema:
-            return {"type": "object", "properties": {key: simplify(value) for key, value in schema["properties"].items()},
-                    "required": list(schema["properties"]), "additionalProperties": False}
-        if "items" in schema:
-            return {"type": "array", "items": simplify(schema["items"])}
-        return {key: schema[key] for key in ("type", "$ref", "enum") if key in schema}
-
-    schema = model.model_json_schema()
-    output = simplify(schema)
-    if "$defs" in schema:
-        output["$defs"] = {key: simplify(value) for key, value in schema["$defs"].items()}
-    return {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": output}}
 
 
 def _json_payload(text: str) -> str:

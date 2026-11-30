@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from threading import Event
 from time import monotonic
 
 SDK_VERSION = "0.2.2rc2"
@@ -55,78 +56,78 @@ class HarnessRuntime:
                     continue
             except PackageNotFoundError:
                 pass
-            return "请安装 requirements-harness.txt 中的 SDK 版本"
+            return "请安装 requirements.txt 中的 DeepSeek Harness SDK 和 MCP 版本"
         return ""
 
-    async def complete_text(self, client, system, prompt, *, max_tokens=1024):
-        """Tool-free Messages request for query rewriting, verification and repair."""
-        base_url = (self.base_url or "https://api.deepseek.com/anthropic").rstrip("/")
-        endpoint = base_url + ("/messages" if base_url.endswith("/v1") else "/v1/messages")
-        async with asyncio.timeout(18):
-            response = await client.post(
-                endpoint,
-                headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01"},
-                json={"model": self.model, "max_tokens": max_tokens, "system": system,
-                      "thinking": {"type": "disabled"}, "messages": [{"role": "user", "content": prompt}]},
-                timeout=17,
-            )
-        response.raise_for_status()
-        payload = response.json()
-        if payload.get("stop_reason") != "end_turn":
-            raise ValueError("DeepSeek did not complete the text response")
-        blocks = payload["content"]
-        if any(block.get("type") in {"tool_use", "server_tool_use"} for block in blocks):
-            raise ValueError("DeepSeek returned a tool call for a text-only request")
-        text = "".join(block["text"] for block in blocks if block.get("type") == "text")
-        return text, token_count(payload.get("usage"))
+    async def run(self, system, prompt, *, database=None, demo=False, evidence=None, on_tool=None,
+                  max_tokens=4096, timeout=TURN_TIMEOUT):
+        """Run an isolated turn. Supplying a database enables the two read-only tools."""
+        cancelled = Event()
+        try:
+            async with asyncio.timeout(timeout):
+                return await asyncio.to_thread(
+                    self._run, system, prompt, database, demo, evidence, on_tool, max_tokens, timeout, cancelled,
+                )
+        except TimeoutError as error:
+            raise HarnessRunError("DeepSeek Harness 超时，已切换本地检索") from error
+        finally:
+            cancelled.set()
 
-    def run(self, system, prompt, database, demo, evidence, *, on_tool=None):
+    def _run(self, system, prompt, database, demo, evidence, on_tool, max_tokens, timeout, cancelled):
         from deepseek_harness import DeepSeekHarness
         from deepseek_harness.api import final_response, finish_reason
         from deepseek_harness.errors import HarnessError
 
         with TemporaryDirectory(prefix="frontier-radar-") as directory:
             root = Path(directory)
-            ledger = root / "evidence.json"
             patch = root / "radar-profile.yml"
             rows = [{"id": name, "disabled": True} for name in DISABLED_PLUGINS]
-            ledger.write_text(json.dumps({"database": str(database.resolve()), "demo": demo, "evidence": evidence,
-                                          "trace": []}, ensure_ascii=False), encoding="utf-8")
-            mcp_server = Path(__file__).resolve().with_name("radar_mcp.py")
-            rows.append({"insert": [{
-                "id": "mcp-radar",
-                "name": "@deepseek-ai/dsh-mcp-client",
-                "config": {
-                    "serverName": "radar", "transport": "stdio", "command": sys.executable,
-                    "failOnStartupError": True, "args": [str(mcp_server), str(ledger)],
-                },
-            }]})
+            result = {"evidence": evidence or [], "trace": []}
+            if database is not None:
+                ledger = root / "evidence.json"
+                ledger.write_text(json.dumps({"database": str(database.resolve()), "demo": demo, **result},
+                                             ensure_ascii=False), encoding="utf-8")
+                mcp_server = Path(__file__).resolve().with_name("radar_mcp.py")
+                rows.append({"insert": [{
+                    "id": "mcp-radar",
+                    "name": "@deepseek-ai/dsh-mcp-client",
+                    "config": {
+                        "serverName": "radar", "transport": "stdio", "command": sys.executable,
+                        "failOnStartupError": True, "args": [str(mcp_server), str(ledger)],
+                    },
+                }]})
             patch.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
             sdk = DeepSeekHarness(
-                provider="deepseek-official", model=self.model, max_tokens=4096,
+                provider="deepseek-official", model=self.model, max_tokens=max_tokens,
+                reasoning_effort="off" if database is None else None,
                 profile="sdk-minimal", patches=(str(patch),), dsh_home=str(root / "dsh"),
                 cwd=str(root), runtime_cwd=str(root), base_url=self.base_url, api_key=self.api_key,
-                initialize_timeout_seconds=12, request_timeout_seconds=6, shutdown_timeout_seconds=2,
+                initialize_timeout_seconds=min(12, timeout), request_timeout_seconds=6, shutdown_timeout_seconds=2,
                 env={"DSH_SYSTEM_PROMPT": system, "DSH_TELEMETRY_DISABLED": "1", "PYTHONUTF8": "1"},
             )
             try:
-                events, requests, tokens = self._collect(sdk, prompt, on_tool)
+                events, requests, tokens = self._collect(sdk, prompt, on_tool, timeout, cancelled)
                 if finish_reason(events) in {"error", "aborted", "cancelled", "max_tokens"}:
                     raise HarnessRunError("DeepSeek Harness 未完成本轮回答")
                 answer = final_response(events)
-                result = json.loads(ledger.read_text(encoding="utf-8"))
+                if database is not None:
+                    result = json.loads(ledger.read_text(encoding="utf-8"))
                 return HarnessResult(answer, result["evidence"], result["trace"], requests, tokens)
-            except TimeoutError as error:
-                raise HarnessRunError("DeepSeek Harness 超时，已切换本地检索") from error
+            except TimeoutError:
+                raise
             except (HarnessError, ValueError, OSError) as error:
                 raise HarnessRunError("DeepSeek Harness 暂不可用，已切换本地检索") from error
             finally:
                 sdk.close()
 
     @staticmethod
-    def _collect(sdk, prompt, on_tool=None):
-        deadline = monotonic() + TURN_TIMEOUT
+    def _collect(sdk, prompt, on_tool, timeout, cancelled):
+        deadline = monotonic() + timeout
+        if cancelled.is_set():
+            raise TimeoutError()
         session_id = sdk.start_session().id
+        if cancelled.is_set():
+            raise TimeoutError()
         events = []
         requests, tokens = 0, 0
         step_tokens = 0
@@ -135,9 +136,12 @@ class HarnessRuntime:
             sdk.client.session_prompt(session_id, [{"type": "text", "text": prompt}])
             while True:
                 remaining = deadline - monotonic()
-                if remaining <= 0:
+                if remaining <= 0 or cancelled.is_set():
                     raise TimeoutError()
-                notification = subscription.next(timeout_seconds=remaining)
+                try:
+                    notification = subscription.next(timeout_seconds=min(remaining, 0.5))
+                except TimeoutError:
+                    continue
                 payload = notification.payload
                 if payload.get("sessionId") != session_id:
                     continue

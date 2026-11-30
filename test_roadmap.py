@@ -11,6 +11,7 @@ import httpx
 
 from main import create_app
 from telemetry import Tracing
+from test_harness import local_model, request_prompt, text_reply
 
 
 class RoadmapTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class RoadmapTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.database = Path(directory.name) / "radar.sqlite3"
         settings = patch.dict("os.environ", {
-            "AI_MODEL": "", "AI_BASE_URL": "", "AI_API_KEY": "", "RADAR_AGENT_RUNTIME": "",
+            "DEEPSEEK_API_KEY": "",
             "RADAR_HYBRID": "0", "RADAR_OTLP_ENDPOINT": "",
         })
         settings.start()
@@ -32,29 +33,30 @@ class RoadmapTests(unittest.TestCase):
     def test_sse_streams_only_verified_text_and_one_repair(self):
         stages = []
 
-        def handler(request):
-            payload = json.loads(request.content)
-            name = payload["response_format"]["json_schema"]["name"]
-            stages.append(name)
-            input_data = json.loads(payload["messages"][-1]["content"])
-            if name == "radar_claims":
-                row = input_data["local_evidence"][0]
+        def handler(_path, payload):
+            input_data = request_prompt(payload)
+            if "request" in input_data:
+                stages.append("draft")
+                row = input_data["request"]["local_evidence"][0]
                 quote = row["summary"].replace("。", ".")
                 data = {"claims": [
                     {"text": "这篇论文讨论强化学习。", "references": [{"number": row["number"], "quote": quote}]},
                     {"text": "不得展示的伪造结论", "references": [{"number": 99, "quote": "无效引用"}]},
                 ]}
-            elif name == "radar_repair":
+            elif "accepted_claims" in input_data:
+                stages.append("repair")
+                self.assertFalse(payload.get("tools"))
                 self.assertEqual(input_data["accepted_claims"], ["这篇论文讨论强化学习。"])
                 data = {"claims": []}
             else:
-                self.assertNotIn("tools", payload)
+                stages.append("audit")
+                self.assertFalse(payload.get("tools"))
                 self.assertEqual(len(input_data["claims"]), 1)
                 self.assertTrue(input_data["claims"][0]["references"][0]["quote"].endswith("。"))
                 data = {"supported": [True]}
-            return completion(data)
+            return text_reply(json.dumps(data, ensure_ascii=False))
 
-        with patch.dict("os.environ", model_settings()), self.client(handler) as client:
+        with local_model(handler) as endpoint, patch.dict("os.environ", model_settings(endpoint)), self.client() as client:
             response = client.post("/api/assistant", json={"question": "DeepSeek 论文"},
                                    headers={"Accept": "text/event-stream"})
             response.raise_for_status()
@@ -66,44 +68,28 @@ class RoadmapTests(unittest.TestCase):
             chunks = "".join(event["text"] for event in events if event["event"] == "token")
             self.assertEqual(chunks, events[-1]["result"]["answer"])
             self.assertNotIn("伪造", chunks)
-            self.assertEqual(stages, ["radar_claims", "radar_verdict", "radar_repair"])
+            self.assertEqual(stages, ["draft", "audit", "repair"])
 
     def test_followup_rewrite_drops_old_citations(self):
         calls = []
 
-        def handler(request):
-            payload = json.loads(request.content)
-            name = payload["response_format"]["json_schema"]["name"]
-            calls.append(name)
-            if name == "radar_query":
-                self.assertNotIn("[99]", json.dumps(payload, ensure_ascii=False))
-                self.assertNotIn("陈旧证据正文", json.dumps(payload, ensure_ascii=False))
-                return completion({"query": "DeepSeek-R1"})
+        def handler(_path, payload):
             self.assertNotIn("[99]", json.dumps(payload, ensure_ascii=False))
-            return completion({"claims": []})
+            self.assertNotIn("陈旧证据正文", json.dumps(payload, ensure_ascii=False))
+            if "request" not in request_prompt(payload):
+                calls.append("rewrite")
+                self.assertFalse(payload.get("tools"))
+                return text_reply('{"query":"DeepSeek-R1"}')
+            calls.append("draft")
+            return text_reply('{"claims":[]}')
 
         history = [{"role": "user", "content": "DeepSeek 论文"},
                    {"role": "assistant", "content": "这篇论文研究推理。 [99]\n证据 [99]「陈旧证据正文」"}]
-        with patch.dict("os.environ", model_settings()), self.client(handler) as client:
+        with local_model(handler) as endpoint, patch.dict("os.environ", model_settings(endpoint)), self.client() as client:
             data = client.post("/api/assistant", json={"question": "这篇的研究对象是什么？", "history": history}).json()
-            self.assertEqual(calls, ["radar_query", "radar_claims"])
+            self.assertEqual(calls, ["rewrite", "draft"])
             self.assertTrue(data["trace"][0]["rewritten"])
             self.assertIn("2501.12948", data["evidence"][0]["url"])
-
-    def test_unsupported_structured_output_retries_as_plain_text(self):
-        calls = []
-
-        def handler(request):
-            payload = json.loads(request.content)
-            calls.append("response_format" in payload)
-            if "response_format" in payload:
-                return httpx.Response(400, json={"error": {"message": "Unsupported response_format: json_schema"}})
-            return completion({"claims": []})
-
-        with patch.dict("os.environ", model_settings()), self.client(handler) as client:
-            response = client.post("/api/assistant", json={"question": "DeepSeek 论文"})
-            self.assertEqual(response.json()["mode"], "本地检索")
-        self.assertEqual(calls, [True, False])
 
     def test_conditional_headers_survive_errors_and_restart(self):
         phase, calls = "initial", []
@@ -150,9 +136,5 @@ class RoadmapTests(unittest.TestCase):
         self.assertNotIn("Private fixture query", str([span.attributes for span in spans]))
 
 
-def completion(content):
-    return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(content, ensure_ascii=False)}}]})
-
-
-def model_settings():
-    return {"AI_MODEL": "fixture-model", "AI_BASE_URL": "https://llm.example/v1"}
+def model_settings(endpoint):
+    return {"DEEPSEEK_API_KEY": "fixture-key", "DEEPSEEK_BASE_URL": endpoint, "DSH_MODEL": "deepseek-v4-flash"}

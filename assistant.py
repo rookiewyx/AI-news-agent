@@ -1,37 +1,31 @@
-"""A bounded, read-only LangGraph research and general assistant."""
+"""Local retrieval and citation checks around the DeepSeek Harness assistant."""
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from contextlib import aclosing, suppress
 from datetime import datetime, timedelta, timezone
 import json
 import logging
-import os
 import re
 from time import perf_counter
 from typing import Literal, TypedDict
 
-import httpx
-from langgraph.config import get_stream_writer
-from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
 
 from catalog import SHANGHAI, TOPICS
 from evidence_check import (
-    DRAFT_INSTRUCTIONS, MAX_CLAIMS, VERIFIER_INSTRUCTIONS, Claim, Draft, Verdict, bind_claims, read_object,
-    read_verdict, render_claims, structured_output, verification_prompt,
+    DRAFT_INSTRUCTIONS, MAX_CLAIMS, VERIFIER_INSTRUCTIONS, Claim, bind_claims, read_object,
+    read_verdict, render_claims, verification_prompt,
 )
-from harness_runtime import HarnessRunError, HarnessRuntime, token_count
-from research_tools import MAX_CALLS, TOOLS, ResearchTools, cite
+from harness_runtime import HarnessRunError, HarnessRuntime
+from research_tools import cite
 from store import Store
 from telemetry import Tracing, trace_fields
 
-MAX_STEPS = 3
 FOLLOWUP = re.compile(r"^(它|这个|这篇|这些|再|那|其中|上一|前面)|\b(?:it|that paper|those|the previous)\b", re.I)
 OLD_CITATION = re.compile(r"[\[［]\s*\d+\s*[\]］]")
 DATE_INTENT = re.compile(r"今天|今日|昨天|昨日|本周|最近|近\s*\d+\s*天|过去\s*\d+\s*天")
-MODEL_ERRORS = (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError, AttributeError)
-VERIFICATION_ERRORS = (*MODEL_ERRORS, HarnessRunError, ImportError, OSError)
+VERIFICATION_ERRORS = (HarnessRunError, ImportError, OSError, TimeoutError, ValueError)
 logger = logging.getLogger(__name__)
 
 
@@ -51,30 +45,12 @@ class Rewrite(BaseModel):
     query: str = Field(min_length=2, max_length=200)
 
 
-@dataclass(frozen=True)
-class Model:
-    url: str
-    name: str
-    token: str
-
-    @classmethod
-    def from_env(cls):
-        name = os.getenv("AI_MODEL", "").strip()
-        url = os.getenv("AI_BASE_URL", "").strip()
-        token = os.getenv("AI_API_KEY", "").strip()
-        if name and (url or token):
-            return cls((url or "https://api.openai.com/v1").rstrip("/"), name, token)
-        return None
-
-
 class State(TypedDict, total=False):
     question: Question
     demo: bool
     evidence: list[dict]
-    messages: list[dict]
-    pending: list[dict]
-    steps: int
-    calls: int
+    history: list[dict]
+    instructions: str
     trace: list[dict]
     answer: str
     verified_claims: list[Claim]
@@ -127,41 +103,14 @@ SYSTEM = """你是中文个人 AI 情报助手。资讯研究只能依据本轮�
 
 
 class Assistant:
-    def __init__(self, store: Store, model: Model | None, client: httpx.AsyncClient,
-                 harness: HarnessRuntime | None = None, *, tracing=None):
-        self.store, self.model, self.client = store, model, client
+    runtime = "deepseek-harness"
+
+    def __init__(self, store: Store, harness: HarnessRuntime | None = None, *, tracing=None):
+        self.store = store
         self.harness = harness
         self.tracing = tracing or Tracing()
         self.configuration_error = harness.configuration_error if harness else ""
-        self.runtime = "deepseek-harness" if harness else "compatible" if model else "local"
-        self.model_enabled = not self.configuration_error if harness else model is not None
-        graph = StateGraph(State)
-        graph.add_node("retrieve", self.retrieve)
-        graph.add_node("model", self.call_model)
-        graph.add_node("harness", self.call_harness)
-        graph.add_node("tools", self.use_tools)
-        graph.add_node("verify", self.verify_research)
-        graph.add_node("repair", self.repair_research)
-        graph.add_node("finish", self.finish)
-        graph.add_edge(START, "retrieve")
-        next_node = "harness" if harness and self.model_enabled else "model" if model else "finish"
-        graph.add_conditional_edges("retrieve", lambda _: next_node, ["harness", "model", "finish"])
-        graph.add_conditional_edges("harness", self.after_generation, ["tools", "verify", "finish"])
-        graph.add_conditional_edges("model", self.after_generation, ["tools", "verify", "finish"])
-        graph.add_edge("tools", "model")
-        graph.add_conditional_edges("verify", lambda state: "repair" if state.get("needs_repair") else "finish",
-                                    ["repair", "finish"])
-        graph.add_edge("repair", "finish")
-        graph.add_edge("finish", END)
-        self.graph = graph.compile()
-
-    @staticmethod
-    def after_generation(state: State):
-        if state.get("pending"):
-            return "tools"
-        if state["question"].mode == "research" and state.get("answer"):
-            return "verify"
-        return "finish"
+        self.model_enabled = harness is not None and not self.configuration_error
 
     def retrieve_articles(self, request: Question, demo: bool, *, rewritten: str = "", hybrid: bool = True):
         articles = []
@@ -197,7 +146,6 @@ class Assistant:
 
     async def retrieve(self, state: State):
         start = perf_counter()
-        get_stream_writer()({"event": "retrieving"})
         request = state["question"]
         history = clean_history(request.history)
         rewrite, tokens, requests = "", 0, 0
@@ -205,11 +153,10 @@ class Assistant:
             requests = 1
             try:
                 prompt = json.dumps({"question": request.question, "history": history}, ensure_ascii=False)
-                async with asyncio.timeout(5):
-                    text, tokens = await self._small_completion(
-                        '将当前追问改写为独立检索关键词，保留专名和必要的上下文。只返回 {"query":"..."}。',
-                        prompt, Rewrite, "radar_query",
-                    )
+                text, tokens = await self._small_completion(
+                    '将当前追问改写为独立检索关键词，保留专名和必要的上下文。只返回 {"query":"..."}。',
+                    prompt, "radar_query", timeout=8,
+                )
                 rewrite = Rewrite.model_validate(read_object(text)).query
             except VERIFICATION_ERRORS:
                 logger.info("Query rewrite unavailable; using the local query")
@@ -224,32 +171,26 @@ class Assistant:
         profile = {"topics": preferences["topics"], "demo": state["demo"], "mode": request.mode,
                    "date": datetime.now(SHANGHAI).date().isoformat()}
         instructions = SYSTEM + ("\n" + DRAFT_INSTRUCTIONS if request.mode == "research" else "")
-        messages = [
-            {"role": "system", "content": instructions + "\n运行配置 " + json.dumps(profile, ensure_ascii=False)},
-            *history,
-            {"role": "user", "content": json.dumps({"question": request.question, "local_evidence": evidence},
-                                                   ensure_ascii=False)},
-        ]
-        return {"evidence": evidence, "messages": messages, "steps": 0, "calls": 0,
+        instructions += "\n运行配置 " + json.dumps(profile, ensure_ascii=False)
+        return {"evidence": evidence, "history": history, "instructions": instructions,
                 "tokens": tokens, "model_requests": requests,
                 "reason": self.configuration_error,
                 "trace": annotate(state, "检索证据", start, hits=len(evidence), rewritten=bool(rewrite))}
 
-    async def call_harness(self, state: State):
+    async def call_harness(self, state: State, notify):
         start = perf_counter()
         harness = self.harness
         assert harness
-        system, *messages = state["messages"]
         prompt = json.dumps({
-            "recent_dialogue": messages[:-1],
-            "request": json.loads(messages[-1]["content"]),
+            "recent_dialogue": state["history"],
+            "request": {"question": state["question"].question, "local_evidence": state["evidence"]},
         }, ensure_ascii=False)
-        loop, writer = asyncio.get_running_loop(), get_stream_writer()
+        loop = asyncio.get_running_loop()
         try:
             with self.tracing.span("radar.harness") as span:
-                result = await asyncio.to_thread(
-                    harness.run, system["content"], prompt, self.store.path, state["demo"], state["evidence"],
-                    on_tool=lambda: loop.call_soon_threadsafe(writer, {"event": "tool_calling"}),
+                result = await harness.run(
+                    state["instructions"], prompt, database=self.store.path, demo=state["demo"], evidence=state["evidence"],
+                    on_tool=lambda: loop.call_soon_threadsafe(notify, "tool_calling"),
                 )
                 if span:
                     span.set_attribute("radar.tokens", result.tokens)
@@ -262,99 +203,22 @@ class Assistant:
             reason = str(error) if isinstance(error, HarnessRunError) else "DeepSeek Harness 启动失败，已切换本地检索"
             return {"reason": reason, "trace": annotate(state, "DeepSeek Harness", start, status="fallback")}
 
-    async def _completion(self, messages, *, tools=None, output=None):
-        model = self.model
-        assert model
-        body = {"model": model.name, "messages": messages}
-        if tools is not None:
-            body["tools"] = tools
-        if output is not None:
-            body["response_format"] = output
-        headers = {"Authorization": f"Bearer {model.token}"} if model.token else {}
-        async with asyncio.timeout(19):
-            response = await self.client.post(f"{model.url}/chat/completions", json=body, headers=headers, timeout=18)
-            if output is not None and response.status_code in {400, 422} and any(
-                field in response.text[:4000].lower() for field in ("response_format", "json_schema", "structured output")
-            ):
-                body.pop("response_format")
-                response = await self.client.post(f"{model.url}/chat/completions", json=body, headers=headers, timeout=18)
-        response.raise_for_status()
-        payload = response.json()
-        message = payload["choices"][0]["message"]
-        return message, token_count(payload.get("usage"))
-
-    async def _small_completion(self, system, prompt, schema, name, *, max_tokens=1024):
-        with self.tracing.span("radar.model_operation", operation=name):
-            return await self._text_completion(system, prompt, schema, name, max_tokens=max_tokens)
-
-    async def _text_completion(self, system, prompt, schema, name, *, max_tokens):
-        if self.harness:
-            return await self.harness.complete_text(self.client, system, prompt, max_tokens=max_tokens)
-        message, used_tokens = await self._completion([
-            {"role": "system", "content": system}, {"role": "user", "content": prompt},
-        ], output=structured_output(schema, name))
-        if message.get("tool_calls") or not isinstance(message.get("content"), str):
-            raise ValueError("Invalid text-only response")
-        return message["content"], used_tokens
-
-    async def call_model(self, state: State):
-        start = perf_counter()
-        step = state["steps"] + 1
-        tools = TOOLS if step < MAX_STEPS and state["calls"] < MAX_CALLS else None
-        output = structured_output(Draft, "radar_claims") if state["question"].mode == "research" else None
-        requests = state["model_requests"] + 1
-        try:
-            with self.tracing.span("radar.model_generation", step=step):
-                message, used_tokens = await self._completion(state["messages"], tools=tools, output=output)
-            pending = message.get("tool_calls") or []
-            if (not isinstance(pending, list) or len(pending) > MAX_CALLS - state["calls"]
-                    or (pending and tools is None)):
-                raise ValueError("Tool budget exceeded")
-            if any(call.get("type") != "function" or not isinstance(call.get("id"), str)
-                   or not isinstance(call.get("function"), dict) for call in pending):
-                raise ValueError("Malformed tool call")
-            answer = message.get("content") or ""
-            if not isinstance(answer, str):
-                raise ValueError("Unsupported model response")
-            tokens = state.get("tokens", 0) + used_tokens
-            transcript = {"role": "assistant", "content": answer or None}
-            if pending:
-                transcript["tool_calls"] = pending
-            return {"steps": step, "model_requests": requests, "pending": pending, "answer": answer[:7000], "tokens": tokens,
-                    "messages": [*state["messages"], transcript],
-                    "trace": annotate(state, "模型生成", start, step=step, tools=len(pending))}
-        except MODEL_ERRORS as error:
-            logger.info("Model request failed (%s)", type(error).__name__)
-            return {"steps": step, "model_requests": requests, "pending": [], "answer": "", "reason": "模型暂不可用，已切换本地模式",
-                    "trace": annotate(state, "模型生成", start, status="fallback")}
-
-    async def use_tools(self, state: State):
-        get_stream_writer()({"event": "tool_calling"})
-        return await asyncio.to_thread(self._execute_tools, state)
-
-    def _execute_tools(self, state: State):
-        start = perf_counter()
-        provider = ResearchTools(self.store, state["demo"], list(state["evidence"]), state["calls"])
-        messages = list(state["messages"])
-        for call in state["pending"]:
-            function = call["function"]
-            result = provider.call(function.get("name"), function.get("arguments", "{}"))
-            messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, ensure_ascii=False)})
-        invoked = [entry["tools"][0] for entry in provider.trace]
-        return {"messages": messages, "evidence": provider.evidence, "calls": provider.calls,
-                "pending": [], "trace": annotate(state, "工具调用", start, tools=invoked)}
+    async def _small_completion(self, system, prompt, operation, *, max_tokens=1024, timeout=18):
+        assert self.harness
+        with self.tracing.span("radar.model_operation", operation=operation):
+            result = await self.harness.run(system, prompt, max_tokens=max_tokens, timeout=timeout)
+            return result.answer, result.tokens
 
     async def _audit_claims(self, state, claims):
         sources = {row["number"]: row for row in state["evidence"]}
         prompt = verification_prompt(state["question"].question, claims, sources,
                                      as_of=datetime.now(SHANGHAI).date().isoformat())
-        verdict, tokens = await self._small_completion(VERIFIER_INSTRUCTIONS, prompt, Verdict, "radar_verdict")
+        verdict, tokens = await self._small_completion(VERIFIER_INSTRUCTIONS, prompt, "radar_verdict")
         supported = read_verdict(verdict, len(claims))
         return [claim for claim, allowed in zip(claims, supported, strict=True) if allowed], tokens
 
     async def verify_research(self, state: State):
         start = perf_counter()
-        get_stream_writer()({"event": "verifying"})
         try:
             claims, invalid = bind_claims(state["answer"], state["evidence"])
         except ValueError:
@@ -387,10 +251,10 @@ class Assistant:
         }, ensure_ascii=False)
         repaired = []
         try:
-            async with asyncio.timeout(15):
+            async with asyncio.timeout(25):
                 text, used = await self._small_completion(
                     DRAFT_INSTRUCTIONS + "\n补充遗漏的可证实结论。不要重复已通过项，也不要补写无直接证据的内容。",
-                    prompt, Draft, "radar_repair", max_tokens=2500,
+                    prompt, "radar_repair", max_tokens=2500,
                 )
                 tokens += used
                 candidates, _ = bind_claims(text, state["evidence"])
@@ -435,38 +299,57 @@ class Assistant:
             elif research:
                 answer = "本地资讯库没有检索到相关证据。可以先采集新资讯，或用更具体的模型名、论文名或技术关键词再试。"
             else:
-                answer = "通用问答需要可用的模型服务。可在项目 .env 中配置 DeepSeek Harness 或兼容模型，保存后重启。"
+                answer = "通用问答需要 DeepSeek Harness。请在项目 .env 中设置 DEEPSEEK_API_KEY 后重启。"
             mode = "本地检索"
         return {"answer": answer, "evidence": citations, "mode": mode, "reason": reason,
                 "trace": annotate(state, "引用校验", start, citations=len(citations))}
 
     async def stream(self, question: Question):
         with self.tracing.span("radar.assistant", runtime=self.runtime, mode=question.mode) as span:
-            async for event in self._stream_turn(question, trace_fields(span)):
-                if span and event["event"] == "done":
-                    result = event["result"]
-                    span.set_attributes({"radar.tokens": result["tokens"], "radar.citations": result["citations"],
-                                         "radar.model_requests": result["model_requests"],
-                                         "radar.result": result["mode"]})
-                yield event
+            async with aclosing(self._stream_turn(question, trace_fields(span))) as events:
+                async for event in events:
+                    if span and event["event"] == "done":
+                        result = event["result"]
+                        span.set_attributes({"radar.tokens": result["tokens"], "radar.citations": result["citations"],
+                                             "radar.model_requests": result["model_requests"],
+                                             "radar.result": result["mode"]})
+                    yield event
+
+    async def _run_turn(self, state: State, progress: asyncio.Queue[str | None]):
+        try:
+            async with asyncio.timeout(90):
+                progress.put_nowait("retrieving")
+                state.update(await self.retrieve(state))
+                if self.model_enabled:
+                    state.update(await self.call_harness(state, progress.put_nowait))
+                    if state["question"].mode == "research" and state.get("answer"):
+                        progress.put_nowait("verifying")
+                        state.update(await self.verify_research(state))
+                        if state.get("needs_repair"):
+                            state.update(await self.repair_research(state))
+        except TimeoutError:
+            state.update(answer="", reason="问答达到整轮时限，已展示可用结果")
+        finally:
+            progress.put_nowait(None)
 
     async def _stream_turn(self, question: Question, trace):
         start = perf_counter()
-        state = {"question": question, "demo": await asyncio.to_thread(self.store.demo_mode)}
+        state: State = {"question": question, "demo": await asyncio.to_thread(self.store.demo_mode)}
+        progress: asyncio.Queue[str | None] = asyncio.Queue()
+        task = asyncio.create_task(self._run_turn(state, progress))
         try:
-            async with asyncio.timeout(75 if self.harness else 45):
-                async for mode, update in self.graph.astream(state, stream_mode=["values", "custom"]):
-                    if mode == "custom":
-                        yield update
-                    else:
-                        state = update
-        except TimeoutError:
-            state = {**state, "answer": "", "reason": "问答达到整轮时限，已展示可用结果"}
-            state.update(self.finish(state))
+            while (event := await progress.get()) is not None:
+                yield {"event": event}
+        finally:
+            if not task.done():
+                task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+        state.update(self.finish(state))
         details = {"mode": state["mode"], "runtime": self.runtime,
                    "request_mode": question.mode, "duration_ms": round((perf_counter() - start) * 1000),
                    "citations": len(state["evidence"]), "tokens": state.get("tokens", 0),
-                   "model_requests": state.get("model_requests", state.get("steps", 0)),
+                   "model_requests": state.get("model_requests", 0),
                    "trace": state["trace"], "reason": state["reason"], **trace}
         await asyncio.to_thread(self.store.log, "assistant", details)
         answer = state["answer"]
