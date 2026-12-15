@@ -1,0 +1,58 @@
+.library-action {
+  justify-self: start; width: fit-content; padding: 4px 9px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--card); color: #3b6130; font-size: .81rem; font-weight: 650;
+}
+.library-action:hover { background: var(--lime-soft); }
+.library-danger { color: #954225; }
+.library-danger:hover { background: #fff2eb; }
+.library-dialog {
+  width: min(580px, 94vw); max-width: 94vw; max-height: 90dvh; padding: 0;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 18px 65px #15291d30; font-size: .93rem;
+}
+.library-dialog[open] { display: flex; flex-direction: column; }
+.library-dialog::backdrop { background: #10211766; }
+.library-row { display: flex; gap: 9px; align-items: center; }
+.library-dialog header, .library-dialog footer { padding: 13px 20px; justify-content: space-between; }
+.library-dialog header { border-bottom: 1px solid var(--line); }
+.library-dialog footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.library-dialog .button.outline { margin: 0; }
+.library-dialog .button.outline:hover:not(:disabled) { background: var(--paper); }
+.library-dialog .button:disabled { cursor: default; opacity: .45; }
+.library-body {
+  padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
+  overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+.library-status { padding: 9px 20px; background: var(--lime-soft); color: #355830; font-size: .86rem; }
+.library-status:empty, .library-dialog footer:empty { display: none; }
+.library-status.library-error { color: #904020; background: #fff2eb; }
+.library-settings { padding: 13px; border-radius: 10px; background: var(--paper); }
+.library-hint { color: var(--text); font-size: .86rem; line-height: 1.65; }
+.library-settings .check-setting { margin-bottom: 6px; font-weight: 700; }
+.library-field { display: grid; gap: 6px; font-size: .86rem; color: var(--text); }
+.library-input, .library-page {
+  min-width: 0; background: #fbfcf8; padding: 8px 10px; font: inherit;
+  border: 1px solid var(--line); border-radius: 9px; color: var(--ink);
+}
+.library-input { width: 100%; font-size: .94rem; }
+textarea.library-input { resize: vertical; line-height: 1.65; }
+.library-note { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.library-note:first-child { padding-top: 0; }
+.library-note:last-child { padding-bottom: 0; border-bottom: 0; }
+.library-note summary, .library-context summary { cursor: pointer; color: #365634; }
+.library-note .pill { font-size: .75rem; margin-right: 6px; }
+.library-copy { margin: 6px 0 10px; line-height: 1.7; white-space: pre-wrap; color: var(--text); }
+.library-context { margin-top: 10px; font-size: .87rem; overflow-wrap: anywhere; }
+.library-context .library-hint { margin: 6px 0 10px; }
+.library-reader { width: min(780px, 94vw); }
+.library-reader footer { justify-content: space-between; }
+.library-title { font-size: 1.12rem; line-height: 1.4; font-weight: 720; }
+.library-title:hover { text-decoration: underline; }
+.library-reader h3 { font-size: 1rem; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.library-reader .more { width: fit-content; max-width: 100%; white-space: normal; }
+.library-passage p { margin-top: 4px; color: var(--text); font-size: 1rem; line-height: 1.8; }
+@media (max-width: 540px) {
+  .library-dialog header, .library-dialog footer, .library-body, .library-status { padding-inline: 14px; }
+  .library-dialog .button { padding-inline: 9px; }
+  .library-page { padding-inline: 5px; }
+}

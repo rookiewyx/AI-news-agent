@@ -7,10 +7,11 @@ import logging
 import re
 import sqlite3
 
+import paper_text
 from catalog import ARXIV_SOURCE, SHANGHAI, SOURCES, TOPICS, Source, make_article
 from collection_schedule import advance, is_due
 from retrieval import chinese_terms, reciprocal_rank, segmented
-from vector_index import DENSE_CANDIDATES, SCHEMA as VECTOR_SCHEMA, VectorIndex
+from vector_index import ENCODING, MAX_COSINE_DISTANCE, SCHEMA as VECTOR_SCHEMA, VectorIndex, fingerprint
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -42,7 +43,7 @@ DEMO = (
      "https://openai.com/index/introducing-gpt-oss/", "2025-08-05"),
     ("arXiv", "papers", "DeepSeek-R1：用强化学习提升大模型推理能力",
      "论文报告了 DeepSeek-R1-Zero、DeepSeek-R1 以及蒸馏实验，涉及强化学习、冷启动数据和推理基准。", 
-     "https://arxiv.org/abs/2501.12948", "2025-01-22"),
+     "https://arxiv.org/abs/2501.12948v1", "2025-01-22"),
     ("Hugging Face", "engineering", "smolagents：轻量级 Agent 工具框架",
      "Hugging Face 介绍 smolagents 的 Agent 循环、工具封装和模型适配，并讨论代码形式的工具动作。", 
      "https://huggingface.co/blog/smolagents", "2024-12-31"),
@@ -60,6 +61,12 @@ INTENT_TERMS = {
     "工程": ("architecture", "tool", "工程"),
 }
 STOP = {"what", "the", "which", "with", "news", "latest", "today", "about", "and", "for", "ai", "how", "have"}
+# These terms describe the search scope. "This paper ..." is not evidence for an
+# unrelated technical question that happens to include the word 论文.
+PAPER_STOP = frozenset({"论文", "研究论文", "paper", "papers", "research", "this", "that", "are", "does",
+                        "from", "where", "when", "you", "can", "of", "in", "is", "it", "to", "on", "an"})
+ARTICLE_FIELDS = "a.*, b.article_id IS NOT NULL AS saved"
+ARTICLE_TABLES = "articles a LEFT JOIN bookmarks b ON b.article_id=a.id"
 logger = logging.getLogger(__name__)
 
 
@@ -76,15 +83,17 @@ def terms(query: str) -> list[str]:
 
 
 class Store:
-    def __init__(self, path: Path, *, read_only=False, vector_index: VectorIndex | None = None):
+    def __init__(self, path: Path, *, read_only=False, vector_index: VectorIndex | None = None,
+                 reranker=None):
         self.path = path
         self.read_only = read_only
         self.vector_index = vector_index
+        self.reranker = reranker
         if read_only:
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
-            db.executescript(SCHEMA + VECTOR_SCHEMA)
+            db.executescript(SCHEMA + VECTOR_SCHEMA + paper_text.SCHEMA)
             db.execute("BEGIN IMMEDIATE")
             self._migrate(db)
             records = []
@@ -110,6 +119,14 @@ class Store:
             db.execute("ALTER TABLE articles ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
         if "updated_at" not in columns:
             db.execute("ALTER TABLE articles ADD COLUMN updated_at TEXT")
+        if self._read(db, "vector_encoding") != ENCODING:
+            # Preserve compatible vectors from older databases. Future text edits
+            # invalidate their own vector in the same transaction as the FTS update.
+            db.create_function("expected_vector", 2, fingerprint)
+            db.execute("""DELETE FROM article_vectors WHERE NOT EXISTS (
+                            SELECT 1 FROM articles a WHERE a.id=article_id
+                            AND expected_vector(a.title, a.summary)=fingerprint)""")
+            self._set(db, "vector_encoding", ENCODING)
         if self._read(db, "search_tokenizer") != "jieba-v1":
             db.execute("DELETE FROM article_search")
             for row in db.execute("SELECT id, title, summary, topics FROM articles"):
@@ -182,7 +199,12 @@ class Store:
             return False
         db.execute("""UPDATE articles SET title_key=?, title=?, summary=?, published_at=?, source=?, category=?,
                       topics=?, revision=?, updated_at=? WHERE id=?""", (*payload, existing["id"]))
-        if any(article[field] != existing[field] for field in ("title", "summary")) or topics != existing["topics"]:
+        text_changed = any(article[field] != existing[field] for field in ("title", "summary"))
+        if text_changed or (existing["revision"], existing["updated_at"]) != (article["revision"], article["updated_at"]):
+            paper_text.invalidate(db, existing["id"])
+        if text_changed:
+            db.execute("DELETE FROM article_vectors WHERE article_id=?", (existing["id"],))
+        if text_changed or topics != existing["topics"]:
             db.execute("DELETE FROM article_search WHERE id=?", (existing["id"],))
             self._index_article(db, existing["id"], article["title"], article["summary"], article["topics"])
         return True
@@ -280,35 +302,77 @@ class Store:
             self._log(db, "refresh", status)
         return status
 
+    def prepare_index(self, *, on_progress=None, stop=None):
+        """Explicit warmup for the application worker and offline evaluators."""
+        if self.vector_index is None or self.read_only:
+            raise RuntimeError("Dense indexing is disabled")
+        with self.connection() as db:
+            return self.vector_index.fill(db, on_progress=on_progress, stop=stop)
+
+    def _dense_rows(self, db, scope, args, query, limit, stats):
+        """Score the complete filtered set, never a partially populated cache."""
+        try:
+            total, indexed = db.execute(
+                f"""SELECT count(*), count(v.article_id) FROM {ARTICLE_TABLES}
+                    LEFT JOIN article_vectors v ON v.article_id=a.id WHERE {scope}""", args,
+            ).fetchone()
+            if not total:
+                return []
+            if indexed != total:
+                stats["fallback"] = "index_warming"
+                return []
+            blob = self.vector_index.query_blob(db, query)
+            matches = db.execute(
+                f"""SELECT {ARTICLE_FIELDS}, vec_distance_cosine(v.embedding, ?) AS distance
+                    FROM {ARTICLE_TABLES} JOIN article_vectors v ON v.article_id=a.id
+                    WHERE {scope} AND distance <= ?
+                    ORDER BY distance, a.id LIMIT ?""",
+                (blob, *args, MAX_COSINE_DISTANCE, limit),
+            ).fetchall()
+        except (ImportError, OSError, RuntimeError, ValueError, sqlite3.Error):
+            stats["fallback"] = "dense_unavailable"
+            logger.info("Dense retrieval unavailable; using BM25")
+            return []
+        if matches:
+            stats.update(dense_hits=len(matches), best_dense_distance=matches[0]["distance"])
+        return matches
+
     def find(self, *, demo, query="", category="", days=0, saved=False, limit=30, offset=0,
-             after="", before="", hybrid=True):
+             after="", before="", hybrid=True, dense_query=None, dense_only_max_distance=None,
+             diagnostics=None, include_updates=False, rerank=True):
+        stats = diagnostics if diagnostics is not None else {}
+        stats.update(lexical_hits=0, dense_hits=0, fallback="", dense_rejected=False, best_dense_distance=None)
         where = [] if saved and demo is None else ["a.demo = ?"]
         args = [] if not where else [int(demo)]
-        order = "COALESCE(a.updated_at, a.published_at) DESC"
+        latest = "COALESCE(a.updated_at, a.published_at)"
+        order = f"{latest} DESC"
+        date_field = latest if include_updates else "a.published_at"
         filters = []
         if category:
             filters.append(("a.category = ?", category))
         if after:
-            filters.append(("a.published_at >= ?", after))
+            filters.append((f"{date_field} >= ?", after))
         if before:
-            filters.append(("a.published_at < ?", before))
+            filters.append((f"{date_field} < ?", before))
         if days and not demo:
             cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-            filters.append(("a.published_at >= ?", cutoff.isoformat(timespec="seconds")))
+            filters.append((f"{date_field} >= ?", cutoff.isoformat(timespec="seconds")))
         for sql, value in filters:
             where.append(sql)
             args.append(value)
         if saved:
             where.append("b.article_id IS NOT NULL")
-        select = """SELECT a.*, b.article_id IS NOT NULL AS saved FROM articles a
-                    LEFT JOIN bookmarks b ON b.article_id=a.id"""
+        select = f"SELECT {ARTICLE_FIELDS} FROM {ARTICLE_TABLES}"
         scope = " AND ".join(where)
         keys = terms(query) if query.strip() else []
         if query.strip() and not keys:
             return []
         use_vectors = bool(keys and hybrid and self.vector_index and not self.read_only)
-        page_limit = max(limit + offset, 40) if use_vectors else limit
-        page_offset = 0 if use_vectors else offset
+        if keys and hybrid and not use_vectors:
+            stats["fallback"] = "dense_disabled"
+        # For queries, fuse and rerank the candidate window before slicing the page.
+        page_limit = max(limit + offset, 40) if keys else limit
+        page_offset = 0 if keys else offset
         if keys:
             lexical_query = " OR ".join(f'"{term}"' for term in keys)
             lexical_sql = f"""{select} JOIN article_search ON article_search.id=a.id
@@ -319,20 +383,50 @@ class Store:
             lexical_sql = f"{select} WHERE {scope} ORDER BY {order}, a.id LIMIT ? OFFSET ?"
             lexical_args = (*args, page_limit, page_offset)
         with self.connection() as db:
-            rows = list(db.execute(lexical_sql, lexical_args))
-        if use_vectors:
-            with self.connection() as db:
-                candidates = list(db.execute(f"{select} WHERE {scope} ORDER BY {order}, a.id LIMIT ?",
-                                             (*args, DENSE_CANDIDATES)))
-                try:
-                    dense = self.vector_index.rank(db, query, candidates, limit=page_limit)
-                except (ImportError, OSError, RuntimeError, ValueError, sqlite3.Error):
-                    db.rollback()
-                    dense = []
-                    logger.info("Dense retrieval unavailable; using BM25")
-            rows = reciprocal_rank(rows, dense)[offset:offset + limit]
-        return [dict(row) | {"topics": json.loads(row["topics"]), "saved": bool(row["saved"]),
-                             "demo": bool(row["demo"])} for row in rows]
+            # Every candidate and passage belongs to the same SQLite snapshot.
+            db.execute("BEGIN")
+            lexical = list(db.execute(lexical_sql, lexical_args))
+            dense, papers, passages = [], [], {}
+            if keys:
+                stats["lexical_hits"] = len(lexical)
+                text_keys = terms(dense_query) if dense_query and dense_query != query else keys
+                passage_query = " OR ".join(f'"{term}"' for term in text_keys if term.lower() not in PAPER_STOP)
+                matches = paper_text.search_passages(db, passage_query, scope=scope, args=args, limit=page_limit)
+                passages = {item["article_id"]: item for item in matches}
+                if passages:
+                    placeholders = ",".join("?" for _ in passages)
+                    by_id = {r["id"]: r for r in db.execute(
+                        f"{select} WHERE {scope} AND a.id IN ({placeholders})", (*args, *passages))}
+                    papers = [by_id[key] for key in passages if key in by_id]
+                stats["passage_hits"] = len(papers)
+                if use_vectors:
+                    dense = self._dense_rows(db, scope, args, dense_query or query, page_limit, stats)
+                    if (not lexical and not papers and dense and dense_only_max_distance is not None
+                            and stats["best_dense_distance"] > dense_only_max_distance):
+                        stats["dense_rejected"] = True
+                        dense = []
+            rows = reciprocal_rank(lexical, papers, dense) if keys else lexical
+            result = []
+            for row in rows:
+                record = dict(row)
+                record.pop("distance", None)
+                record.update(topics=json.loads(row["topics"]), saved=bool(row["saved"]), demo=bool(row["demo"]))
+                if record["id"] in passages:
+                    record["passage"] = passages[record["id"]]
+                result.append(record)
+            # A compact status flag avoids a network request per card.
+            ready = {item["id"]: item for item in result if item["category"] == "papers"}
+            if ready:
+                placeholders = ",".join("?" for _ in ready)
+                for row in db.execute(f"SELECT article_id,format,chunks FROM paper_documents "
+                                      f"WHERE article_id IN ({placeholders})", tuple(ready)):
+                    ready[row["article_id"]]["paper"] = {"format": row["format"], "chunks": row["chunks"]}
+
+        if keys and rerank and self.reranker and result:
+            # Never hold SQLite locks during a cross-encoder call.
+            result[:20] = self.reranker.rerank(dense_query or query, result[:20], lexical=lexical,
+                                               dense=dense, diagnostics=stats)
+        return result[offset:offset + limit] if keys else result
 
     def digest(self, demo):
         today = datetime.now(SHANGHAI).replace(hour=0, minute=0, second=0, microsecond=0)

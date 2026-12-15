@@ -23,6 +23,12 @@ from starlette.background import BackgroundTask
 from assistant import Assistant, Question
 from catalog import SHANGHAI, SOURCES, TOPICS, fetch_source
 from harness_runtime import HarnessRuntime
+from index_worker import IndexWorker
+from memory_store import MemoryNote, MemoryStore, NoteError
+from paper_text import PaperError, fetch_paper, paper_info, read_passages
+from reranker import Reranker
+from research_jobs import ReportError, ReportSpec, ResearchJobs
+from run_metrics import Feedback, record_feedback, summary
 from store import Store
 from telemetry import Tracing, trace_fields
 from vector_index import VectorIndex
@@ -49,12 +55,19 @@ class Bookmark(BaseModel):
     saved: bool
 
 
+class MemorySettings(BaseModel):
+    enabled: bool = Field(strict=True)
+
+
 class Workspace:
     def __init__(self, store, client, assistant):
         self.store = store
         self.client = client
         self.assistant = assistant
+        self.index = IndexWorker(store)
+        self.reports = ResearchJobs(store, assistant)
         self.refresh_lock = asyncio.Lock()
+        self.paper_lock = asyncio.Lock()
         self.agent_slots = asyncio.Semaphore(2)
         self.source_slots = asyncio.Semaphore(3)
 
@@ -75,10 +88,13 @@ class Workspace:
                 start = perf_counter()
                 validators = await asyncio.to_thread(self.store.validators)
                 results = await asyncio.gather(*(self.fetch(source, validators.get(source.key)) for source in sources))
-                return await asyncio.to_thread(
+                report = await asyncio.to_thread(
                     self.store.refresh_report, results, round((perf_counter() - start) * 1000), trigger,
                     checked_at=checked_at, trace=trace_fields(span),
                 )
+                if report["added"] or report["updated"] or self.index.status()["state"] == "error":
+                    self.index.request()
+                return report
 
     async def scheduled_refresh(self, now: datetime):
         now = now.astimezone(SHANGHAI)
@@ -108,14 +124,20 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         cache = db_path.parent / "embeddings"
         hybrid = os.getenv("RADAR_HYBRID", "auto")
         vector_index = VectorIndex(cache) if hybrid == "1" or (hybrid == "auto" and (cache / ".ready").is_file()) else None
-        store = await asyncio.to_thread(Store, db_path, vector_index=vector_index)
+        reranker = Reranker(db_path.parent / "reranker", mode=os.getenv("RADAR_RERANK", "auto").strip().lower())
+        store = await asyncio.to_thread(Store, db_path, vector_index=vector_index, reranker=reranker)
+        memory = await asyncio.to_thread(MemoryStore, store)
         tracer = tracing if tracing is not None else Tracing.from_env()
         harness = HarnessRuntime.from_env()
         async with httpx.AsyncClient(transport=transport, follow_redirects=True, max_redirects=3,
                                      headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}) as feeds:
-            workspace = Workspace(store, feeds, Assistant(store, harness, tracing=tracer))
+            workspace = Workspace(store, feeds, Assistant(store, harness, tracing=tracer, memory=memory))
             app.state.workspace = workspace
-            task = asyncio.create_task(workspace.scheduler()) if scheduler else None
+            await asyncio.to_thread(workspace.reports.initialize)
+            workspace.index.start()
+            schedule_enabled = scheduler and os.getenv("RADAR_SCHEDULE", "1") != "0"
+            workspace.schedule_enabled = schedule_enabled
+            task = asyncio.create_task(workspace.scheduler()) if schedule_enabled else None
             try:
                 yield
             finally:
@@ -123,6 +145,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
+                await workspace.index.close()
                 if tracing is None:
                     await asyncio.to_thread(tracer.shutdown)
 
@@ -144,13 +167,29 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
     def ws(request: Request) -> Workspace:
         return request.app.state.workspace
 
+    @app.exception_handler(PaperError)
+    @app.exception_handler(NoteError)
+    @app.exception_handler(ReportError)
+    async def workspace_error(_request: Request, error: PaperError | NoteError | ReportError):
+        return JSONResponse({"detail": error.detail}, status_code=error.status_code)
+
+    @app.get("/api/health")
+    async def health(request: Request):
+        workspace = ws(request)
+        await asyncio.to_thread(workspace.store.demo_mode)
+        return {"status": "ok", "index": workspace.index.status()}
+
     @app.get("/api/state")
     async def state(request: Request):
         workspace = ws(request)
         assistant = workspace.assistant
         snapshot = await asyncio.to_thread(workspace.store.state)
-        return snapshot | {"model_enabled": assistant.model_enabled, "agent_runtime": assistant.runtime,
+        return snapshot | {"memory_enabled": await asyncio.to_thread(assistant.memory.enabled),
+                                          "rerank_mode": workspace.store.reranker.mode,
+                                          "model_enabled": assistant.model_enabled, "agent_runtime": assistant.runtime,
                                           "agent_configuration_error": assistant.configuration_error,
+                                          "index": workspace.index.status(),
+                                          "schedule_enabled": workspace.schedule_enabled,
                                           "refreshing": workspace.refresh_lock.locked()}
 
     @app.get("/api/articles")
@@ -162,6 +201,47 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         demo = None if saved else await asyncio.to_thread(store.demo_mode)
         return await asyncio.to_thread(store.find, demo=demo, query=q, category=category,
                                        days=days, saved=saved, limit=limit, offset=offset)
+
+    @app.post("/api/articles/{article_id}/fulltext")
+    async def parse_article(request: Request, article_id: str):
+        workspace = ws(request)
+        if workspace.paper_lock.locked():
+            raise HTTPException(status_code=429, detail="已有论文正在解析，请稍后再试")
+        async with workspace.paper_lock:
+            return await fetch_paper(workspace.store, workspace.client, article_id)
+
+    @app.get("/api/articles/{article_id}/fulltext")
+    def article_passages(request: Request, article_id: str, offset: int = Query(default=0, ge=0),
+                         limit: int = Query(default=20, ge=1, le=50)):
+        with ws(request).store.connection() as db:
+            db.execute("BEGIN")
+            paper = paper_info(db, article_id)
+            if not paper:
+                raise HTTPException(status_code=404, detail="尚未解析该版本论文")
+            return {"paper": paper, "passages": read_passages(db, article_id, offset=offset, limit=limit)}
+
+    @app.get("/api/memories")
+    def memories(request: Request, q: str = Query(default="", max_length=200)):
+        memory = ws(request).assistant.memory
+        return {"enabled": memory.enabled(), "items": memory.list(q)}
+
+    @app.put("/api/memories/settings")
+    def memory_settings(request: Request, body: MemorySettings):
+        return {"enabled": ws(request).assistant.memory.set_enabled(body.enabled)}
+
+    @app.post("/api/memories")
+    def create_memory(request: Request, body: MemoryNote):
+        return ws(request).assistant.memory.save(body)
+
+    @app.put("/api/memories/{note_id}")
+    def edit_memory(request: Request, note_id: str, body: MemoryNote):
+        return ws(request).assistant.memory.save(body, note_id)
+
+    @app.delete("/api/memories/{note_id}")
+    def delete_memory(request: Request, note_id: str):
+        if not ws(request).assistant.memory.delete(note_id):
+            raise HTTPException(status_code=404, detail="找不到这条记忆")
+        return {"deleted": True}
 
     @app.put("/api/bookmarks/{article_id}")
     async def toggle(request: Request, article_id: str, body: Bookmark):
@@ -207,6 +287,46 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         async with workspace.agent_slots:
             return await workspace.assistant.run(body)
 
+    @app.post("/api/reports")
+    async def create_report(request: Request, spec: ReportSpec):
+        return await asyncio.to_thread(ws(request).reports.create, spec)
+
+    @app.get("/api/reports")
+    async def list_reports(request: Request):
+        return await asyncio.to_thread(ws(request).reports.list)
+
+    @app.get("/api/reports/{job_id}")
+    async def get_report(request: Request, job_id: str):
+        return await asyncio.to_thread(ws(request).reports.get, job_id)
+
+    @app.post("/api/reports/{job_id}/run")
+    async def run_report(request: Request, job_id: str):
+        workspace = ws(request)
+        if workspace.agent_slots.locked():
+            raise HTTPException(status_code=429, detail="助手正在处理请求，请稍后再试")
+        async with workspace.agent_slots:
+            return await workspace.reports.run(job_id)
+
+    @app.post("/api/reports/{job_id}/approve")
+    async def approve_report(request: Request, job_id: str):
+        return await asyncio.to_thread(ws(request).reports.approve, job_id)
+
+    @app.get("/api/reports/{job_id}/export")
+    async def export_report(request: Request, job_id: str):
+        markdown = await asyncio.to_thread(ws(request).reports.export, job_id)
+        return Response(markdown, media_type="text/markdown",
+                        headers={"Content-Disposition": f"attachment; filename=research-{job_id}.md"})
+
+    @app.put("/api/runs/{run_id}/feedback")
+    async def feedback(request: Request, run_id: str, body: Feedback):
+        if not await asyncio.to_thread(record_feedback, ws(request).store, run_id, body):
+            raise HTTPException(status_code=404, detail="找不到问答记录")
+        return body
+
+    @app.get("/api/metrics")
+    async def metrics(request: Request):
+        return await asyncio.to_thread(summary, ws(request).store)
+
     @app.get("/api/runs")
     async def runs(request: Request):
         return await asyncio.to_thread(ws(request).store.runs)
@@ -221,6 +341,14 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
                       f"原文：<{row['url']}>", ""]
         return Response("\n".join(lines), media_type="text/markdown",
                         headers={"Content-Disposition": f"attachment; filename=frontier-{digest['date']}.md"})
+
+    @app.get("/library.js", include_in_schema=False)
+    async def library_script():
+        return FileResponse(ROOT / "web" / "library.js", media_type="text/javascript")
+
+    @app.get("/reports.js", include_in_schema=False)
+    async def report_script():
+        return FileResponse(ROOT / "web" / "reports.js", media_type="text/javascript")
 
     @app.get("/app.js", include_in_schema=False)
     async def browser_script():

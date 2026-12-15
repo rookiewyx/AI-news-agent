@@ -1,0 +1,26 @@
+services:
+  radar:
+    build:
+      context: .
+      args:
+        WITH_SEARCH: "${RADAR_WITH_SEARCH:-0}"
+    init: true
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - radar-data:/app/data
+    environment:
+      RADAR_DB: /app/data/radar.sqlite3
+      RADAR_HYBRID: "${RADAR_HYBRID:-auto}"
+      RADAR_RERANK: "${RADAR_RERANK:-auto}"
+      RADAR_SCHEDULE: "${RADAR_SCHEDULE:-1}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      DEEPSEEK_BASE_URL: "${DEEPSEEK_BASE_URL:-}"
+      DSH_MODEL: "${DSH_MODEL:-deepseek-v4-flash}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+
+volumes:
+  radar-data:

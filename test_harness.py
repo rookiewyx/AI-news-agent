@@ -2,15 +2,19 @@
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import warnings
 
 from fastapi.testclient import TestClient
 
 from main import create_app
+from harness_runtime import _close_harness
 from research_tools import MAX_CALLS, ResearchTools
 
 
@@ -73,6 +77,20 @@ def local_model(next_reply):
 
 
 class HarnessChecks(unittest.TestCase):
+    def test_shutdown_error_after_exit_still_releases_pipes(self):
+        proc = SimpleNamespace(stdin=StringIO(), stdout=StringIO(), stderr=StringIO(), poll=lambda: 0)
+        client = SimpleNamespace(_proc=proc)
+
+        def close():
+            self.assertFalse(proc.stdout.closed)
+            proc.stdin.close()
+            client._proc = None
+            raise RuntimeError("late shutdown failure")
+
+        with self.assertRaisesRegex(RuntimeError, "late shutdown"):
+            _close_harness(SimpleNamespace(client=client, close=close))
+        self.assertTrue(all(pipe.closed for pipe in (proc.stdin, proc.stdout, proc.stderr)))
+
     def test_missing_key_degrades_to_local_retrieval(self):
         config = {"DEEPSEEK_API_KEY": ""}
         with patch.dict("os.environ", config), TemporaryDirectory() as folder:
@@ -120,7 +138,8 @@ class HarnessChecks(unittest.TestCase):
                 text = '{"claims":[{"text":"编造的引用","references":[{"number":99,"quote":"无效来源"}]}]}'
             return text_reply(text)
 
-        with local_model(reply) as endpoint, TemporaryDirectory() as folder:
+        with warnings.catch_warnings(record=True) as notices, local_model(reply) as endpoint, TemporaryDirectory() as folder:
+            warnings.simplefilter("always", ResourceWarning)
             config = {"DEEPSEEK_API_KEY": "fixture-key",
                       "DEEPSEEK_BASE_URL": endpoint, "DSH_MODEL": "deepseek-v4-flash"}
             with patch.dict("os.environ", config):
@@ -145,6 +164,7 @@ class HarnessChecks(unittest.TestCase):
                     self.assertEqual(general["mode"], "模型回答", general)
                     self.assertEqual(general["evidence"], [])
 
+        self.assertFalse([str(n.message) for n in notices if issubclass(n.category, ResourceWarning)])
         self.assertEqual(len(requests), 6)
         for index, (path, payload) in enumerate(requests):
             self.assertTrue(path.endswith("/v1/messages"))

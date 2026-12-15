@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 MAX_CLAIMS = 6
 PUNCTUATION = str.maketrans("，。；：！？（）“”‘’", ",.;:!?()\"\"''")
 DRAFT_INSTRUCTIONS = """资讯研究的最终输出是严格 JSON：
-{"claims":[{"text":"一条简短中文结论","references":[{"number":1,"quote":"逐字复制证据中的标题或摘要片段"}]}]}
+{"claims":[{"text":"一条简短中文结论","references":[{"number":1,"quote":"逐字复制证据中的标题、摘要或 passage.text 片段"}]}]}
 最多六条独立事实。每条引用须包含本轮证据编号和连续原文，不可把几个片段拼接起来。
 准确保留数量、日期、否定和适用范围，明确区分历史样例和实时资讯。text 不要添加引用编号或外部链接。
 没有证据支持时返回 {"claims":[]}。只输出 JSON。"""
@@ -67,6 +67,8 @@ def _bind_claim(item, sources):
         if not source:
             raise ValueError("Unknown source number")
         quote = _excerpt(reference.quote, source["title"]) or _excerpt(reference.quote, source["summary"])
+        if not quote and source.get("passage"):
+            quote = _excerpt(reference.quote, source["passage"]["text"])
         if not quote:
             raise ValueError("Reference is not an excerpt from its source")
         reference.quote = quote
@@ -90,13 +92,13 @@ def bind_claims(answer: str, evidence: list[dict]) -> tuple[list[Claim], int]:
 
 def verification_prompt(question: str, claims: Sequence[Claim], sources: dict[int, dict], *, as_of: str) -> str:
     numbers = dict.fromkeys(ref.number for claim in claims for ref in claim.references)
-    fields = ("number", "title", "summary", "source", "published_at", "updated_at", "revision", "demo")
+    fields = ("number", "title", "summary", "source", "published_at", "updated_at", "revision", "demo", "passage")
     return json.dumps({
         "question": question,
         "date_in_asia_shanghai": as_of,
         "claims": [claim.model_dump() for claim in claims],
         "sources": [
-            {key: sources[number][key] for key in fields}
+            {key: sources[number][key] for key in fields if key in sources[number]}
             for number in numbers
         ],
     }, ensure_ascii=False)
@@ -118,9 +120,13 @@ def render_claims(claims: Sequence[Claim], sources: dict[int, dict]) -> str:
     for claim in claims:
         numbers = dict.fromkeys(ref.number for ref in claim.references)
         citations = " ".join(f"[{number}]" for number in numbers)
-        excerpts = [
-            f"证据 [{ref.number}]{'（历史样例）' if sources[ref.number]['demo'] else ''}「{_plain(ref.quote)}」"
-            for ref in claim.references
-        ]
+        excerpts = []
+        for ref in claim.references:
+            source = sources[ref.number]
+            label = "（历史样例）" if source["demo"] else ""
+            passage = source.get("passage")
+            if passage and _excerpt(ref.quote, passage["text"]):
+                label += f"（{passage['section']} · {passage['locator']}）"
+            excerpts.append(f"证据 [{ref.number}]{label}「{_plain(ref.quote)}」")
         blocks.append("\n".join([f"{_plain(claim.text)} {citations}", *excerpts]))
     return "\n\n".join(blocks)

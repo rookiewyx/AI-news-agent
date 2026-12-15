@@ -3,6 +3,12 @@ name: Frontier Radar checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      hybrid:
+        description: Download the embedding model and check hybrid retrieval
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -10,6 +16,7 @@ permissions:
 jobs:
   unit-and-eval:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,5 +24,57 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest -v
+      - run: python -m pip check
+      - name: Check browser modules
+        run: |
+          node --input-type=module --check < web/app.js
+          node --input-type=module --check < web/reports.js
+          node --input-type=module --check < web/library.js
+      - run: python -W always::ResourceWarning -m unittest -v
       - run: python evaluate.py --min-recall 0.90
+      - name: Optional real embedding regression
+        if: github.event_name == 'workflow_dispatch' && inputs.hybrid
+        run: |
+          python -m pip install -r requirements-search.txt
+          python vector_index.py
+          python evaluate.py --hybrid --min-recall 0.90
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEEPSEEK_API_KEY: ""
+      RADAR_SCHEDULE: "0"
+      RADAR_HYBRID: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the single-worker CPU image
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 60
+      - name: Verify health, volume permissions and offline research
+        run: |
+          curl -fsS http://127.0.0.1:8765/api/health >/dev/null
+          docker compose exec -T radar python - <<'PY'
+          import os
+          from pathlib import Path
+          import httpx
+
+          assert os.getuid() != 0 and os.access("/app/data", os.W_OK)
+          assert not Path("/app/.env").exists()
+          with httpx.Client(base_url="http://127.0.0.1:8765", timeout=10) as client:
+              for path in ("/", "/app.js", "/reports.js", "/library.js", "/style.css", "/library.css"):
+                  client.get(path).raise_for_status()
+              state = client.get("/api/state").raise_for_status().json()
+              assert state["demo"] and not state["model_enabled"]
+              reply = client.post("/api/assistant", json={"question": "DeepSeek 论文"}).raise_for_status().json()
+              assert reply["mode"] == "本地检索" and reply["evidence"]
+          PY
+      - name: Verify SQLite data survives container replacement
+        run: |
+          docker compose up --no-build --force-recreate -d --wait --wait-timeout 60
+          curl -fsS http://127.0.0.1:8765/api/runs | python -c 'import json,sys; assert any(r["kind"] == "assistant" for r in json.load(sys.stdin))'
+      - if: failure()
+        run: docker compose logs radar
+      - if: always()
+        run: docker compose down --volumes

@@ -1,0 +1,50 @@
+[
+  {
+    "question": "课堂问答中比较知识库编译和 RAG 的论文",
+    "target": "LLM-Compiled Wiki versus RAG for Classroom Question Answering"
+  },
+  {
+    "question": "在法律领域用小模型做 RAG，怎么评测引用合规性？",
+    "target": "Benchmarking Small Language Models for Legal Retrieval-Augmented Generation: Structural Validity, Citation Compliance, and Inference Efficiency"
+  },
+  {
+    "question": "哪篇论文同时优化了智能体的记忆库和检索策略？",
+    "target": "CoEvo-Mem: Co-Evolving Retrieval Policy and Memory Bank for LLM Agents"
+  },
+  {
+    "question": "找找做多语言多模态检索和重排的论文",
+    "target": "Nemotron 3.5 Embed and Rerank: Open State-of-the-Art Models for Multimodal and Multilingual Retrieval"
+  },
+  {
+    "question": "哪篇论文评测了智能体做分子模拟的能力？",
+    "target": "MDGYM: Benchmarking AI Agents on Molecular Simulations"
+  },
+  {
+    "question": "有没有用动态双焦点位置编码扩展上下文的论文？",
+    "target": "Jet-Long: Efficient Long-Context Extension with Dynamic Bifocal RoPE"
+  },
+  {
+    "question": "用手机运行千亿参数语言模型的文章",
+    "target": "Millie 2: Streaming a 177-Billion-Parameter Language Model on Phones at Million-Token Context"
+  },
+  {
+    "question": "评测从几分钟到几小时的交互式世界模型",
+    "target": "WBench-Long: Benchmarking Interactive World Models from Minute to Hour"
+  },
+  {
+    "question": "用昇腾芯片做基础设施开发的编程智能体评测",
+    "target": "AscendInfraBench: Benchmarking Coding Agents for Full-Lifecycle LLM Infrastructure Engineering on Ascend NPUs"
+  },
+  {
+    "question": "长时游戏任务中的多模态智能体评测",
+    "target": "GameStation: Benchmarking Multimodal Agents on Long-Horizon Modern Games"
+  },
+  {
+    "question": "生成音视频的安全评测基准",
+    "target": "AV-SafetyBench: A Safety Benchmark for Text-to-Audio-Video Generation"
+  },
+  {
+    "question": "找一下针对波兰语模型层冗余的论文",
+    "target": "Layer duplication and redundancy in Bielik models on Polish benchmarks: 4.5B, 7B and 11B"
+  }
+]

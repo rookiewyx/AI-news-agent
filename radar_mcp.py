@@ -8,13 +8,15 @@ import sys
 import anyio
 
 from mcp.server.fastmcp import FastMCP
-from research_tools import Category, DESCRIPTIONS, ResearchTools
+from research_tools import Category, DESCRIPTIONS, ResearchTools, RetrievalScope
 from store import Store
 
 
 def make_server(ledger_path: Path):
     inputs = json.loads(ledger_path.read_text(encoding="utf-8"))
-    provider = ResearchTools(Store(Path(inputs["database"]), read_only=True), inputs["demo"], inputs["evidence"])
+    scope = RetrievalScope(**inputs["scope"]) if inputs.get("scope") is not None else None
+    provider = ResearchTools(Store(Path(inputs["database"]), read_only=True), inputs["demo"], inputs["evidence"],
+                             scope=scope)
     server = FastMCP("Frontier Radar")
     ledger_lock = asyncio.Lock()
 
@@ -28,7 +30,7 @@ def make_server(ledger_path: Path):
         return result
 
     @server.tool(description=DESCRIPTIONS["search_news"])
-    async def search_news(query: str = "", category: Category = "", days: int = 7) -> dict:
+    async def search_news(query: str = "", category: Category = "", days: int = provider.search_days) -> dict:
         async with ledger_lock:
             return await anyio.to_thread.run_sync(call, "search_news", query, category, days)
 

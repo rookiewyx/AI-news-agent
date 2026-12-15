@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 import json
@@ -11,10 +13,15 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from research_tools import RetrievalScope
 
 SDK_VERSION = "0.2.2rc2"
 MCP_VERSION = "1.30.0"
 TURN_TIMEOUT = 45
+USAGE_COMPONENTS = ("input", "output", "cache_read", "cache_write")
 DISABLED_PLUGINS = (
     "tool-fs", "tool-working-directory", "persistent-bash", "persistent-pwsh", "mcp-resources",
     "session-log-deepseek", "plugin-package-inventory-deepseek", "llm-retry",
@@ -25,6 +32,21 @@ class HarnessRunError(RuntimeError):
     pass
 
 
+def _close_harness(sdk):
+    """Finish SDK shutdown before releasing the child process's pipe wrappers."""
+    # 0.2.2rc2 clears _proc and joins the readers but leaves stdout/stderr open.
+    # Keep this compatibility shim local to the pinned adapter. No SDK monkey patch.
+    proc = getattr(sdk.client, "_proc", None)
+    try:
+        sdk.close()
+    finally:
+        if proc is not None and proc.poll() is not None:
+            with ExitStack() as pipes:
+                for stream in (proc.stdout, proc.stderr, proc.stdin):
+                    if stream is not None and not stream.closed:
+                        pipes.callback(stream.close)
+
+
 @dataclass(frozen=True)
 class HarnessResult:
     answer: str
@@ -32,6 +54,7 @@ class HarnessResult:
     trace: list[dict]
     model_requests: int
     tokens: int = 0
+    usage: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -60,20 +83,20 @@ class HarnessRuntime:
         return ""
 
     async def run(self, system, prompt, *, database=None, demo=False, evidence=None, on_tool=None,
-                  max_tokens=4096, timeout=TURN_TIMEOUT):
+                  max_tokens=4096, timeout=TURN_TIMEOUT, scope: RetrievalScope | None = None):
         """Run an isolated turn. Supplying a database enables the two read-only tools."""
         cancelled = Event()
         try:
             async with asyncio.timeout(timeout):
                 return await asyncio.to_thread(
-                    self._run, system, prompt, database, demo, evidence, on_tool, max_tokens, timeout, cancelled,
+                    self._run, system, prompt, database, demo, evidence, on_tool, max_tokens, timeout, cancelled, scope,
                 )
         except TimeoutError as error:
             raise HarnessRunError("DeepSeek Harness 超时，已切换本地检索") from error
         finally:
             cancelled.set()
 
-    def _run(self, system, prompt, database, demo, evidence, on_tool, max_tokens, timeout, cancelled):
+    def _run(self, system, prompt, database, demo, evidence, on_tool, max_tokens, timeout, cancelled, scope):
         from deepseek_harness import DeepSeekHarness
         from deepseek_harness.api import final_response, finish_reason
         from deepseek_harness.errors import HarnessError
@@ -85,8 +108,10 @@ class HarnessRuntime:
             result = {"evidence": evidence or [], "trace": []}
             if database is not None:
                 ledger = root / "evidence.json"
-                ledger.write_text(json.dumps({"database": str(database.resolve()), "demo": demo, **result},
-                                             ensure_ascii=False), encoding="utf-8")
+                # Pass constraints directly to the local tool process, outside model-controlled arguments.
+                inputs = {"database": str(database.resolve()), "demo": demo, **result,
+                          "scope": scope.store_filters() if scope is not None else None}
+                ledger.write_text(json.dumps(inputs, ensure_ascii=False), encoding="utf-8")
                 mcp_server = Path(__file__).resolve().with_name("radar_mcp.py")
                 rows.append({"insert": [{
                     "id": "mcp-radar",
@@ -106,19 +131,19 @@ class HarnessRuntime:
                 env={"DSH_SYSTEM_PROMPT": system, "DSH_TELEMETRY_DISABLED": "1", "PYTHONUTF8": "1"},
             )
             try:
-                events, requests, tokens = self._collect(sdk, prompt, on_tool, timeout, cancelled)
+                events, requests, usage = self._collect(sdk, prompt, on_tool, timeout, cancelled)
                 if finish_reason(events) in {"error", "aborted", "cancelled", "max_tokens"}:
                     raise HarnessRunError("DeepSeek Harness 未完成本轮回答")
                 answer = final_response(events)
                 if database is not None:
                     result = json.loads(ledger.read_text(encoding="utf-8"))
-                return HarnessResult(answer, result["evidence"], result["trace"], requests, tokens)
+                return HarnessResult(answer, result["evidence"], result["trace"], requests, sum(usage.values()), usage)
             except TimeoutError:
                 raise
             except (HarnessError, ValueError, OSError) as error:
                 raise HarnessRunError("DeepSeek Harness 暂不可用，已切换本地检索") from error
             finally:
-                sdk.close()
+                _close_harness(sdk)
 
     @staticmethod
     def _collect(sdk, prompt, on_tool, timeout, cancelled):
@@ -129,8 +154,9 @@ class HarnessRuntime:
         if cancelled.is_set():
             raise TimeoutError()
         events = []
-        requests, tokens = 0, 0
-        step_tokens = 0
+        requests = 0
+        totals = Counter()
+        step_usage = normalize_usage(0)
         with sdk.client.subscribe_session_notifications(session_id) as subscription:
             # The plain prompt endpoint does not interpret user input as a native slash command.
             sdk.client.session_prompt(session_id, [{"type": "text", "text": prompt}])
@@ -146,31 +172,55 @@ class HarnessRuntime:
                 if payload.get("sessionId") != session_id:
                     continue
                 if notification.method == "session.status" and payload.get("status") == "idle":
-                    return events, requests, tokens + step_tokens
+                    totals.update(step_usage)
+                    return events, requests, dict(totals)
                 event = payload.get("event")
                 if notification.method == "session.event" and isinstance(event, dict):
                     kind = event.get("type")
                     if kind == "step/start":
                         requests += 1
-                        tokens, step_tokens = tokens + step_tokens, 0
+                        totals.update(step_usage)
+                        step_usage = normalize_usage(0)
                     if kind == "tool/call" and on_tool:
                         on_tool()
                     if kind in {"assistant/message", "step/end", "request/usage", "llm/usage"}:
                         data = event.get("data") or {}
                         message = data.get("message") or {}
-                        usage = data.get("usage") or message.get("usage")
-                        step_tokens = max(step_tokens, token_count(usage))
+                        usage = read_usage(data.get("usage") or message.get("usage"))
+                        # Events repeat the same step's usage. Prefer the fullest single snapshot.
+                        if (sum(usage.values()), -usage["unknown"]) > (sum(step_usage.values()), -step_usage["unknown"]):
+                            step_usage = usage
                     if kind in {"assistant/message", "turn/end"}:
                         events.append(event)
 
 
-def token_count(usage):
+def _count(value):
+    return value if type(value) is int and value >= 0 else 0
+
+
+def normalize_usage(total: int, breakdown: dict | None = None) -> dict[str, int]:
+    """Preserve the reported total without assigning ambiguous tokens to a billing category."""
+    breakdown = breakdown or {}
+    total = _count(total)
+    counts = {key: _count(breakdown.get(key)) for key in USAGE_COMPONENTS}
+    if sum(counts.values()) > total:
+        counts = dict.fromkeys(counts, 0)
+    return {**counts, "unknown": total - sum(counts.values())}
+
+
+def read_usage(usage) -> dict[str, int]:
+    """Accept either Anthropic Messages counters or native Harness usage events."""
     if not isinstance(usage, dict):
-        return 0
-    for key in ("total_tokens", "totalTokens"):
-        if type(usage.get(key)) is int:
-            return usage[key]
+        return normalize_usage(0)
     anthropic = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
     native = ("input", "output", "cacheRead", "cacheWrite")
     fields = anthropic if any(field in usage for field in anthropic) else native
-    return sum(usage[field] for field in fields if type(usage.get(field)) is int)
+    counts = {name: _count(usage.get(key)) for name, key in zip(USAGE_COMPONENTS, fields, strict=True)}
+    for key in ("total_tokens", "totalTokens"):
+        if type(usage.get(key)) is int and usage[key] >= 0:
+            return normalize_usage(usage[key], counts)
+    return normalize_usage(sum(counts.values()), counts)
+
+
+def token_count(usage):
+    return sum(read_usage(usage).values())

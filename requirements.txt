@@ -1,4 +1,7 @@
 fastapi==0.115.14
+anyio>=4,<5
+pydantic>=2.12,<3
+pypdf==7.4.0
 httpx==0.28.1
 jieba==0.42.1
 deepseek-harness-sdk==0.2.2rc2
