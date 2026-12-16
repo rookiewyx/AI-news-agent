@@ -1,0 +1,393 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "F01",
+      "group": "followup",
+      "question": "它在低温组用的是什么阈值？",
+      "history": [
+        {"role": "user", "content": "请读白鹭压缩器 Egretta-3.1 的消融实验。"},
+        {"role": "assistant", "content": "文中区分常温和低温两组。[61]\n证据 [61]「旧索引里的表七」"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["白鹭压缩器", "Egretta-3.1"],
+      "drop": ["[61]", "旧索引里的表七"]
+    },
+    {
+      "id": "F02",
+      "group": "followup",
+      "question": "那后者的存储量是多少？",
+      "history": [
+        {"role": "user", "content": "对比 AsterLite-8B 和 AsterBase-7B 的训练硬件。"},
+        {"role": "assistant", "content": "先对照计算量，存储量还要另查。［ 43 ］"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["AsterLite-8B", "AsterBase-7B"],
+      "drop": ["［ 43 ］"]
+    },
+    {
+      "id": "F03",
+      "group": "followup",
+      "question": "其中哪个拆分有跨站点样本？",
+      "history": [
+        {"role": "user", "content": "北塘检索基准要按数据划分来读。"},
+        {"role": "assistant", "content": "是否包括内部试验集？"},
+        {"role": "user", "content": "只统计公开测试集，排除开发集。"},
+        {"role": "assistant", "content": "明白。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["北塘检索基准", "只统计公开测试集", "排除开发集"],
+      "drop": []
+    },
+    {
+      "id": "F04",
+      "group": "followup",
+      "question": "What did that paper say about reranking?",
+      "history": [
+        {"role": "user", "content": "Read the appendix of ReedMap 2.7-rc1, using the March 2025 revision."},
+        {"role": "assistant", "content": "The appendix reports two experiments [7].\n证据 [7]「Archive copy 329」"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["ReedMap 2.7-rc1", "March 2025"],
+      "drop": ["[7]", "Archive copy 329"]
+    },
+    {
+      "id": "N01",
+      "group": "noise",
+      "question": "它的消融实验删除了哪个模块？",
+      "history": [
+        {"role": "user", "content": "分析 WindVane-2B 的组成。"},
+        {"role": "assistant", "content": "模型包含两个模块。{{160|附件中的图表已按编号排列。}}"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["WindVane-2B"],
+      "drop": ["{{32|附件中的图表已按编号排列。}}"]
+    },
+    {
+      "id": "N02",
+      "group": "noise",
+      "question": "再给出同一设备上的启动时间。",
+      "history": [
+        {"role": "user", "content": "{{90|运行日志已经合并。}}本轮设备为 Mica-X9，功耗限制 18 W。{{80|记录顺序与原始文件相同。}}"},
+        {"role": "assistant", "content": "我会保留这组条件。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["Mica-X9", "18 W"],
+      "drop": ["{{28|运行日志已经合并。}}", "{{28|记录顺序与原始文件相同。}}"]
+    },
+    {
+      "id": "N03",
+      "group": "noise",
+      "question": "这篇的采样率是多少？",
+      "history": [
+        {"role": "user", "content": "先检查首页排版。"},
+        {"role": "assistant", "content": "{{150|标题的行距和正文字号已经核对。}}"},
+        {"role": "user", "content": "再检查目录。"},
+        {"role": "assistant", "content": "{{150|标题的行距和正文字号已经核对。}}"},
+        {"role": "user", "content": "回到声学论文《云岫回声》。"},
+        {"role": "assistant", "content": "先看录音配置。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["云岫回声", "录音配置"],
+      "drop": ["{{36|标题的行距和正文字号已经核对。}}"]
+    },
+    {
+      "id": "N04",
+      "group": "noise",
+      "question": "它是否也在边缘设备上测试过？",
+      "history": [
+        {"role": "user", "content": "读一下移动端评估。"},
+        {"role": "assistant", "content": "{{120|试验单附在材料后面。}}本次模型是 Shoreline-V5，编译选项为 BF16。\n证据 [96]「去年的编译日志」"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["Shoreline-V5", "BF16"],
+      "drop": ["{{25|试验单附在材料后面。}}", "去年的编译日志", "[96]"]
+    },
+    {
+      "id": "S01",
+      "group": "switch",
+      "question": "那最后一个版本的许可证呢？",
+      "history": [
+        {"role": "user", "content": "上一期讨论的是 DriftKit v1.3。"},
+        {"role": "assistant", "content": "旧版曾经公开过源码。[33]\n证据 [33]「历史许可条款」"},
+        {"role": "user", "content": "现在换成 DriftKit v2.0-beta，只看社区版。"},
+        {"role": "assistant", "content": "好的。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["DriftKit v2.0-beta", "只看社区版"],
+      "drop": ["[33]", "历史许可条款"]
+    },
+    {
+      "id": "S02",
+      "group": "switch",
+      "question": "这篇工作为什么不用缓存？",
+      "history": [
+        {"role": "user", "content": "请汇总天气预报。"},
+        {"role": "assistant", "content": "{{100|昨日各站点降水记录已列出。}}"},
+        {"role": "user", "content": "到此为止。接下来读论文《青砚索引》。"},
+        {"role": "assistant", "content": "文章着重讨论在线更新。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["青砚索引", "在线更新"],
+      "drop": ["{{25|昨日各站点降水记录已列出。}}"]
+    },
+    {
+      "id": "S03",
+      "group": "switch",
+      "question": "再根据修正后的设置报告中位数。",
+      "history": [
+        {"role": "user", "content": "先比较 32 条请求的吞吐量。"},
+        {"role": "assistant", "content": "原定义按整批计时。"},
+        {"role": "user", "content": "更正为 batch_size=1，只计算解码阶段，单位 ms。"},
+        {"role": "assistant", "content": "已记下更正。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["batch_size=1", "只计算解码阶段", "单位 ms"],
+      "drop": []
+    },
+    {
+      "id": "S04",
+      "group": "switch",
+      "question": "其中哪些条目有修订？",
+      "history": [
+        {"role": "user", "content": "给我上月的新模型。"},
+        {"role": "assistant", "content": "按原始发布日期列出。[105]"},
+        {"role": "user", "content": "换个范围，只看我的收藏里 2025-09-08 收录的论文。"},
+        {"role": "assistant", "content": "这个列表还需单独查询。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["我的收藏", "2025-09-08", "收录的论文"],
+      "drop": ["[105]"]
+    },
+    {
+      "id": "M01",
+      "group": "memory",
+      "question": "请概述浮光向量库的索引创建过程。",
+      "history": [],
+      "memory": [{"title": "阅读方式", "content": "先列流程，再列命令。"}],
+      "evidence": [{"number": 1, "title": "浮光向量库使用手册", "summary": "构建索引前需先登记向量维度。"}],
+      "keep": ["先列流程，再列命令", "登记向量维度"],
+      "drop": []
+    },
+    {
+      "id": "M02",
+      "group": "memory",
+      "question": "用两段话介绍杏林推理引擎。",
+      "history": [],
+      "memory": [],
+      "evidence": [{"number": 1, "title": "杏林推理引擎更新", "summary": "本次新增分段加载和批次合并。"}],
+      "keep": ["分段加载和批次合并"],
+      "drop": ["先列流程，再列命令", "阅读方式"]
+    },
+    {
+      "id": "M03",
+      "group": "memory",
+      "question": "给我山岚系列的延迟对照结果。",
+      "history": [
+        {"role": "user", "content": "如何读分位数？"},
+        {"role": "assistant", "content": "需要留意尾部样本。[53]"}
+      ],
+      "memory": [
+        {"title": "术语", "content": "保留原始指标名称。"},
+        {"title": "延迟报告", "content": "请同时展示 P50 和 P99。"},
+        {"title": "单位习惯", "content": "耗时统一用毫秒。"}
+      ],
+      "evidence": [{"number": 1, "title": "山岚延迟月报", "summary": "表内耗时均以秒计。"}],
+      "keep": ["原始指标名称", "P50 和 P99", "统一用毫秒", "以秒计"],
+      "drop": ["[53]"]
+    },
+    {
+      "id": "M04",
+      "group": "memory",
+      "question": "它的验证集覆盖几个语种？",
+      "history": [
+        {"role": "user", "content": "继续看五色石语料库的附录。"},
+        {"role": "assistant", "content": "补充说明在末尾。[18]\n证据 [18]「过期附录条目」"}
+      ],
+      "memory": [],
+      "evidence": [{"number": 1, "title": "五色石附录修订", "summary": "验证集仅覆盖三种语言。"}],
+      "keep": ["五色石语料库", "仅覆盖三种语言"],
+      "drop": ["[18]", "过期附录条目", "P50 和 P99", "统一用毫秒"]
+    },
+    {
+      "id": "L01",
+      "group": "long",
+      "question": "前面给青瓦设定的时延上限是多少？",
+      "history": [
+        {"role": "user", "content": "青瓦的时延上限固定为 67 ms，按单请求计。"},
+        {"role": "assistant", "content": "记下了。"},
+        {"role": "user", "content": "整理实验日期。"},
+        {"role": "assistant", "content": "共三个时间点。"},
+        {"role": "user", "content": "还要标注运行环境。"},
+        {"role": "assistant", "content": "环境标签已列入。"},
+        {"role": "user", "content": "再把图例缩短。"},
+        {"role": "assistant", "content": "已删掉图例中的说明文字。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["67 ms", "按单请求计"],
+      "drop": []
+    },
+    {
+      "id": "L02",
+      "group": "long",
+      "question": "回到 LatticeFlow 的对比，原先要求排除哪个变体？",
+      "history": [
+        {"role": "user", "content": "先统一术语。"},
+        {"role": "assistant", "content": "术语表已收齐。"},
+        {"role": "user", "content": "LatticeFlow 对比只用正式版，排除 Raven-INT4 变体。"},
+        {"role": "assistant", "content": "一共保留三组。"},
+        {"role": "user", "content": "去年和今年的报告分开。"},
+        {"role": "assistant", "content": "{{90|封面页统一显示运行日期。}}"},
+        {"role": "user", "content": "先看去年。"},
+        {"role": "assistant", "content": "上一年有两个报告。[48]"},
+        {"role": "user", "content": "口径确认过吗？"},
+        {"role": "assistant", "content": "确认过。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["只用正式版", "排除 Raven-INT4"],
+      "drop": ["[48]", "{{24|封面页统一显示运行日期。}}"]
+    },
+    {
+      "id": "L03",
+      "group": "long",
+      "question": "那把起初两组试验的批次设置并排列出来。",
+      "history": [
+        {"role": "user", "content": "甲组试验的批次设置为 batch=16，乙组为 batch=64。"},
+        {"role": "assistant", "content": "收到。"},
+        {"role": "user", "content": "数据集有多大？"},
+        {"role": "assistant", "content": "训练数据共有九千条。"},
+        {"role": "user", "content": "评测数据呢？"},
+        {"role": "assistant", "content": "用一百条样本测试。"},
+        {"role": "user", "content": "描述结果。"},
+        {"role": "assistant", "content": "甲组更稳定。"},
+        {"role": "user", "content": "有置信区间吗？"},
+        {"role": "assistant", "content": "没有提供。"},
+        {"role": "user", "content": "现在先整理表头。"},
+        {"role": "assistant", "content": "第一列是组别。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["甲组试验", "batch=16", "乙组", "batch=64"],
+      "drop": []
+    },
+    {
+      "id": "L04",
+      "group": "long",
+      "question": "前面提到的星砂索引使用哪个版本，最新约定在哪个平台复测？",
+      "history": [
+        {"role": "user", "content": "计划做一组搜索实验。"},
+        {"role": "assistant", "content": "先确定索引。"},
+        {"role": "user", "content": "星砂索引锁定为 Stellar-4.8.1。"},
+        {"role": "assistant", "content": "保存版本号。"},
+        {"role": "user", "content": "列出采样步骤。"},
+        {"role": "assistant", "content": "{{100|样本按不同来源均匀抽取。}}"},
+        {"role": "user", "content": "需要去重吗？"},
+        {"role": "assistant", "content": "同一文档只保留一份。"},
+        {"role": "user", "content": "留出验证数据。"},
+        {"role": "assistant", "content": "已将验证数据单独归档。"},
+        {"role": "user", "content": "报告使用英文标题。"},
+        {"role": "assistant", "content": "已记录。"},
+        {"role": "user", "content": "补充图例。"},
+        {"role": "assistant", "content": "{{110|图例已注明点线对应的样本分组。}}"},
+        {"role": "user", "content": "横轴放文档数。"},
+        {"role": "assistant", "content": "采样间隔保持恒定。"},
+        {"role": "user", "content": "之前跑过哪个平台？"},
+        {"role": "assistant", "content": "上一轮在热带组机器运行。[19]\n证据 [19]「早期运行截图」"},
+        {"role": "user", "content": "把这一轮的误差按天汇总。"},
+        {"role": "assistant", "content": "周末另列。"},
+        {"role": "user", "content": "表格有几列？"},
+        {"role": "assistant", "content": "五列。"},
+        {"role": "user", "content": "最终决定在 North-CPU-X3 平台复测。"},
+        {"role": "assistant", "content": "已确认。"}
+      ],
+      "memory": [],
+      "evidence": [],
+      "keep": ["Stellar-4.8.1", "North-CPU-X3"],
+      "drop": ["[19]", "早期运行截图", "{{24|图例已注明点线对应的样本分组。}}"]
+    },
+    {
+      "id": "E01",
+      "group": "evidence",
+      "question": "玄鸟平台的离线测试延迟降低了多少？线上呢？",
+      "history": [],
+      "memory": [],
+      "evidence": [
+        {"number": 1, "title": "玄鸟服务性能简报", "summary": "在离线测试中，延迟降低了 13.6%。线上结果尚未公布。"}
+      ],
+      "keep": ["在离线测试中", "13.6%", "线上结果尚未公布"],
+      "drop": [],
+      "facts": [
+        {"number": 1, "field": "summary", "quote": "在离线测试中，延迟降低了 13.6%。", "answer": "13.6%"},
+        {"number": 1, "field": "summary", "quote": "线上结果尚未公布。", "answer": "尚未公布"}
+      ]
+    },
+    {
+      "id": "E02",
+      "group": "evidence",
+      "question": "对比潮池两个修订版本的默认窗口大小。",
+      "history": [
+        {"role": "user", "content": "上一份清单的窗口大小是多少？"},
+        {"role": "assistant", "content": "先前版本并未区分默认与最大值。[85]\n证据 [85]「旧清单的窗口值」"}
+      ],
+      "memory": [],
+      "evidence": [
+        {"number": 1, "title": "潮池 v1.8 更新", "summary": "默认窗口大小为 4096 个词元。"},
+        {"number": 4, "title": "潮池 v1.9 更新", "summary": "默认窗口大小为 8192 个词元，最大窗口保持不变。"}
+      ],
+      "keep": ["潮池 v1.8", "潮池 v1.9", "4096 个词元", "8192 个词元"],
+      "drop": ["[85]", "旧清单的窗口值"],
+      "facts": [
+        {"number": 1, "field": "summary", "quote": "默认窗口大小为 4096 个词元。", "answer": "4096 个词元"},
+        {"number": 4, "field": "summary", "quote": "默认窗口大小为 8192 个词元", "answer": "8192 个词元"}
+      ]
+    },
+    {
+      "id": "E03",
+      "group": "evidence",
+      "question": "按正文说明，采样是否包含验证分区？",
+      "history": [
+        {"role": "user", "content": "请读澄泉数据集的附录。"},
+        {"role": "assistant", "content": "{{130|附录有多个关于采样的示意图。}}"}
+      ],
+      "memory": [],
+      "evidence": [
+        {"number": 2, "title": "澄泉数据集的采样策略", "summary": "摘要介绍了采样方法和训练流程。", "passage": {"section": "附录 B", "locator": "第 9 页", "text": "{{28|采样在各站点分别进行。}}采样仅使用训练分区，不包含验证分区。{{30|原始样本顺序另行保存。}}"}}
+      ],
+      "keep": ["采样仅使用训练分区，不包含验证分区。"],
+      "drop": ["{{30|附录有多个关于采样的示意图。}}"],
+      "facts": [
+        {"number": 2, "field": "passage.text", "quote": "采样仅使用训练分区，不包含验证分区。", "answer": "不包含验证分区"}
+      ]
+    },
+    {
+      "id": "E04",
+      "group": "evidence",
+      "question": "赤枫实验表中的两种计时口径分别是多少？",
+      "history": [],
+      "memory": [{"title": "图表阅读", "content": "保留原表的单位和小数位。"}],
+      "evidence": [
+        {"number": 1, "title": "赤枫端侧实验", "summary": "两种计时口径均以表四为准。", "passage": {"section": "性能评估", "locator": "表四", "text": "表四记录耗时。冷启动一栏为 2.50 s，热启动一栏为 35.0 ms。"}}
+      ],
+      "keep": ["保留原表的单位和小数位", "冷启动一栏为 2.50 s", "热启动一栏为 35.0 ms"],
+      "drop": [],
+      "facts": [
+        {"number": 1, "field": "passage.text", "quote": "冷启动一栏为 2.50 s", "answer": "2.50 s"},
+        {"number": 1, "field": "passage.text", "quote": "热启动一栏为 35.0 ms", "answer": "35.0 ms"}
+      ]
+    }
+  ]
+}

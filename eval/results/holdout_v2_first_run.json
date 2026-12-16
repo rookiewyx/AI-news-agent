@@ -1,0 +1,413 @@
+{
+  "dataset": "holdout-v2",
+  "sha256": "eeee87050912487f551446d903b262d94b00b54f662242a42371b1189d2ba54b",
+  "as_of": "2026-10-21T14:00:00+08:00",
+  "documents": 30,
+  "cases": 64,
+  "results": {
+    "lexical": {
+      "positive_cases": 40,
+      "hit_at_1": 0.625,
+      "recall_at_5": 0.7125,
+      "mrr_at_5": 0.6708333333333333,
+      "all_at_5": 0.7,
+      "no_evidence": {
+        "passed": 6,
+        "cases": 24
+      },
+      "scope": {
+        "passed": 12,
+        "cases": 12
+      },
+      "complete": {
+        "passed": 34,
+        "cases": 64
+      },
+      "groups": {
+        "version": {
+          "passed": 8,
+          "cases": 8
+        },
+        "cross_language": {
+          "passed": 2,
+          "cases": 8
+        },
+        "compare": {
+          "passed": 5,
+          "cases": 6
+        },
+        "scope": {
+          "passed": 2,
+          "cases": 6
+        },
+        "followup": {
+          "passed": 5,
+          "cases": 6
+        },
+        "semantic": {
+          "passed": 6,
+          "cases": 6
+        },
+        "no_evidence_domain": {
+          "passed": 2,
+          "cases": 6
+        },
+        "no_evidence_entity": {
+          "passed": 0,
+          "cases": 6
+        },
+        "no_evidence_version": {
+          "passed": 0,
+          "cases": 6
+        },
+        "no_evidence_scope": {
+          "passed": 4,
+          "cases": 6
+        }
+      },
+      "guarded": {
+        "positive_cases": 40,
+        "hit_at_1": 0.65,
+        "recall_at_5": 0.6125,
+        "mrr_at_5": 0.65,
+        "all_at_5": 0.575,
+        "no_evidence": {
+          "passed": 22,
+          "cases": 24
+        },
+        "scope": {
+          "passed": 12,
+          "cases": 12
+        },
+        "complete": {
+          "passed": 45,
+          "cases": 64
+        },
+        "groups": {
+          "version": {
+            "passed": 8,
+            "cases": 8
+          },
+          "cross_language": {
+            "passed": 0,
+            "cases": 8
+          },
+          "compare": {
+            "passed": 3,
+            "cases": 6
+          },
+          "scope": {
+            "passed": 2,
+            "cases": 6
+          },
+          "followup": {
+            "passed": 5,
+            "cases": 6
+          },
+          "semantic": {
+            "passed": 5,
+            "cases": 6
+          },
+          "no_evidence_domain": {
+            "passed": 6,
+            "cases": 6
+          },
+          "no_evidence_entity": {
+            "passed": 4,
+            "cases": 6
+          },
+          "no_evidence_version": {
+            "passed": 6,
+            "cases": 6
+          },
+          "no_evidence_scope": {
+            "passed": 6,
+            "cases": 6
+          }
+        },
+        "decisions": {
+          "accept": 28,
+          "abstain": 27,
+          "empty": 9
+        },
+        "lost_positive_cases": 3
+      },
+      "backends": {
+        "off": 64
+      },
+      "cross_pairs": 0
+    },
+    "hybrid": {
+      "positive_cases": 40,
+      "hit_at_1": 0.725,
+      "recall_at_5": 0.95,
+      "mrr_at_5": 0.8104166666666666,
+      "all_at_5": 0.95,
+      "no_evidence": {
+        "passed": 6,
+        "cases": 24
+      },
+      "scope": {
+        "passed": 12,
+        "cases": 12
+      },
+      "complete": {
+        "passed": 44,
+        "cases": 64
+      },
+      "groups": {
+        "version": {
+          "passed": 8,
+          "cases": 8
+        },
+        "cross_language": {
+          "passed": 7,
+          "cases": 8
+        },
+        "compare": {
+          "passed": 6,
+          "cases": 6
+        },
+        "scope": {
+          "passed": 5,
+          "cases": 6
+        },
+        "followup": {
+          "passed": 6,
+          "cases": 6
+        },
+        "semantic": {
+          "passed": 6,
+          "cases": 6
+        },
+        "no_evidence_domain": {
+          "passed": 2,
+          "cases": 6
+        },
+        "no_evidence_entity": {
+          "passed": 0,
+          "cases": 6
+        },
+        "no_evidence_version": {
+          "passed": 0,
+          "cases": 6
+        },
+        "no_evidence_scope": {
+          "passed": 4,
+          "cases": 6
+        }
+      },
+      "guarded": {
+        "positive_cases": 40,
+        "hit_at_1": 0.825,
+        "recall_at_5": 0.8625,
+        "mrr_at_5": 0.8583333333333334,
+        "all_at_5": 0.825,
+        "no_evidence": {
+          "passed": 20,
+          "cases": 24
+        },
+        "scope": {
+          "passed": 12,
+          "cases": 12
+        },
+        "complete": {
+          "passed": 53,
+          "cases": 64
+        },
+        "groups": {
+          "version": {
+            "passed": 8,
+            "cases": 8
+          },
+          "cross_language": {
+            "passed": 7,
+            "cases": 8
+          },
+          "compare": {
+            "passed": 3,
+            "cases": 6
+          },
+          "scope": {
+            "passed": 4,
+            "cases": 6
+          },
+          "followup": {
+            "passed": 6,
+            "cases": 6
+          },
+          "semantic": {
+            "passed": 5,
+            "cases": 6
+          },
+          "no_evidence_domain": {
+            "passed": 6,
+            "cases": 6
+          },
+          "no_evidence_entity": {
+            "passed": 3,
+            "cases": 6
+          },
+          "no_evidence_version": {
+            "passed": 6,
+            "cases": 6
+          },
+          "no_evidence_scope": {
+            "passed": 5,
+            "cases": 6
+          }
+        },
+        "decisions": {
+          "accept": 41,
+          "abstain": 16,
+          "empty": 7
+        },
+        "lost_positive_cases": 2
+      },
+      "backends": {
+        "off": 64
+      },
+      "cross_pairs": 0
+    },
+    "hybrid_cross": {
+      "positive_cases": 40,
+      "hit_at_1": 0.95,
+      "recall_at_5": 0.975,
+      "mrr_at_5": 0.9625,
+      "all_at_5": 0.975,
+      "no_evidence": {
+        "passed": 6,
+        "cases": 24
+      },
+      "scope": {
+        "passed": 12,
+        "cases": 12
+      },
+      "complete": {
+        "passed": 45,
+        "cases": 64
+      },
+      "groups": {
+        "version": {
+          "passed": 8,
+          "cases": 8
+        },
+        "cross_language": {
+          "passed": 8,
+          "cases": 8
+        },
+        "compare": {
+          "passed": 6,
+          "cases": 6
+        },
+        "scope": {
+          "passed": 5,
+          "cases": 6
+        },
+        "followup": {
+          "passed": 6,
+          "cases": 6
+        },
+        "semantic": {
+          "passed": 6,
+          "cases": 6
+        },
+        "no_evidence_domain": {
+          "passed": 2,
+          "cases": 6
+        },
+        "no_evidence_entity": {
+          "passed": 0,
+          "cases": 6
+        },
+        "no_evidence_version": {
+          "passed": 0,
+          "cases": 6
+        },
+        "no_evidence_scope": {
+          "passed": 4,
+          "cases": 6
+        }
+      },
+      "guarded": {
+        "positive_cases": 40,
+        "hit_at_1": 0.9,
+        "recall_at_5": 0.8875,
+        "mrr_at_5": 0.9125,
+        "all_at_5": 0.85,
+        "no_evidence": {
+          "passed": 20,
+          "cases": 24
+        },
+        "scope": {
+          "passed": 12,
+          "cases": 12
+        },
+        "complete": {
+          "passed": 54,
+          "cases": 64
+        },
+        "groups": {
+          "version": {
+            "passed": 8,
+            "cases": 8
+          },
+          "cross_language": {
+            "passed": 8,
+            "cases": 8
+          },
+          "compare": {
+            "passed": 3,
+            "cases": 6
+          },
+          "scope": {
+            "passed": 4,
+            "cases": 6
+          },
+          "followup": {
+            "passed": 6,
+            "cases": 6
+          },
+          "semantic": {
+            "passed": 5,
+            "cases": 6
+          },
+          "no_evidence_domain": {
+            "passed": 6,
+            "cases": 6
+          },
+          "no_evidence_entity": {
+            "passed": 3,
+            "cases": 6
+          },
+          "no_evidence_version": {
+            "passed": 6,
+            "cases": 6
+          },
+          "no_evidence_scope": {
+            "passed": 5,
+            "cases": 6
+          }
+        },
+        "decisions": {
+          "accept": 42,
+          "empty": 7,
+          "abstain": 15
+        },
+        "lost_positive_cases": 2
+      },
+      "backends": {
+        "cross": 57,
+        "off": 7
+      },
+      "cross_pairs": 406
+    }
+  },
+  "files_sha256_lf": {
+    "evidence_guard.py": "385d11e90f33f3425dc31139dfea9d10237618f9ab3781492e830b5829381371",
+    "query_plan.py": "7e6fb994de6e125b3e9b8c70ef74a049093db33688493ae527d4c9dc010157c4",
+    "reranker.py": "67a82b2c377b1c9c75715df1c3cb1879fc49958d8113df32be75a74d36fb546c",
+    "store.py": "df8ef6b3e082ad7f35dcc948e4fdc79e3e86cdd3eda52e95c076cea250dc6c36",
+    "evaluate_holdout.py": "37a46dc5d09f31b6a3c4cbdb479e40cc21104ea3c17d4fda87e3719a7d4b0614"
+  }
+}

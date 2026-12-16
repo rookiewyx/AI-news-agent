@@ -22,7 +22,9 @@ RUN case "$WITH_SEARCH" in \
     && python -m pip install --no-cache-dir -r "$deps" \
     && python -m pip check
 
-COPY *.py ./
+COPY main.py ./
+COPY app/ ./app/
+COPY eval/datasets/ ./eval/datasets/
 COPY web/ ./web/
 USER radar
 EXPOSE 8765

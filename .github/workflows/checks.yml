@@ -23,21 +23,39 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: python -m pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install -r requirements-telemetry.txt
       - run: python -m pip check
       - name: Check browser modules
         run: |
           node --input-type=module --check < web/app.js
           node --input-type=module --check < web/reports.js
+          node --input-type=module --check < web/execution.js
+          node --input-type=module --check < web/improvement.js
           node --input-type=module --check < web/library.js
-      - run: python -W always::ResourceWarning -m unittest -v
-      - run: python evaluate.py --min-recall 0.90
+          node --input-type=module --check < web/dialogue.js
+          node --test tests/frontend/test_*.mjs
+      - run: python -W always::ResourceWarning -m unittest discover -v
+      - run: python -m eval.evaluate --min-recall 0.90
+      - name: Check frozen retrieval and agent fixtures
+        run: |
+          python -m app.improvement.evaluate_holdout --verify-only
+          python -m app.improvement.evaluate_holdout --dataset v2 --verify-only
+          python -m app.improvement.evaluate_holdout --dataset v3 --verify-only
+          python -m app.improvement.policy_replay --rerank light
+          python -m eval.evaluate_agent_holdout
+          python -m eval.evaluate_context
+          python -m eval.evaluate_security
+          python -m eval.evaluate_security --transfer
+          python -m eval.evaluate_privacy
       - name: Optional real embedding regression
         if: github.event_name == 'workflow_dispatch' && inputs.hybrid
         run: |
           python -m pip install -r requirements-search.txt
-          python vector_index.py
-          python evaluate.py --hybrid --min-recall 0.90
+          python -m app.retrieval.vector_index
+          python -m eval.evaluate --hybrid --min-recall 0.90
 
   container-smoke:
     runs-on: ubuntu-latest
@@ -62,13 +80,61 @@ jobs:
 
           assert os.getuid() != 0 and os.access("/app/data", os.W_OK)
           assert not Path("/app/.env").exists()
+          assert not Path("/app/tests").exists()
+          fixtures = Path("/app/eval")
+          assert {p.relative_to(fixtures).as_posix() for p in fixtures.rglob("*") if p.is_file()} == {
+              "datasets/holdout_v1.json", "datasets/holdout_v2.json", "datasets/policy_dev.json",
+          }
           with httpx.Client(base_url="http://127.0.0.1:8765", timeout=10) as client:
-              for path in ("/", "/app.js", "/reports.js", "/library.js", "/style.css", "/library.css"):
+              for path in ("/", "/app.js", "/reports.js", "/execution.js", "/improvement.js", "/library.js", "/dialogue.js", "/style.css", "/library.css"):
                   client.get(path).raise_for_status()
               state = client.get("/api/state").raise_for_status().json()
               assert state["demo"] and not state["model_enabled"]
               reply = client.post("/api/assistant", json={"question": "DeepSeek 论文"}).raise_for_status().json()
               assert reply["mode"] == "本地检索" and reply["evidence"]
+              assert reply["execution"]["model_calls"] == 0
+              job = client.post("/api/reports", json={"topic": "DeepSeek-R1 vs ReAct",
+                                "request_id": "smoke"}).raise_for_status().json()
+              result = client.post("/api/reports/" + job["id"] + "/run").raise_for_status().json()
+              assert result["status"] == "review" and len(result["steps"]) == 5
+              assert result["execution"]["status"] == "completed"
+              assert result["execution"]["limits"]["tools"] == 0
+              assert all(step["status"] == "done" for step in result["steps"])
+              metrics = client.get("/api/metrics/workflows").raise_for_status().json()
+              assert metrics["status"]["review"] >= 1
+              assert client.get("/api/improvement").raise_for_status().json()["active"]["id"] == "standard"
+          PY
+      - name: Check isolated parser and MCP entry points in the image
+        run: |
+          docker compose exec -T radar python - <<'PY'
+          import asyncio
+          import json
+          import os
+          from pathlib import Path
+          import sys
+          from tempfile import TemporaryDirectory
+          from mcp import ClientSession, StdioServerParameters, stdio_client
+          from app.ingestion.paper_text import _isolated_parse
+          from app.paths import MCP_SERVER
+
+          chunks = _isolated_parse("html", b"<article><p>Container smoke test.</p></article>")
+          assert chunks and chunks[0][2] == "Container smoke test."
+
+          async def check_mcp():
+              with TemporaryDirectory() as folder:
+                  ledger = Path(folder) / "evidence.json"
+                  ledger.write_text(json.dumps({"database": os.environ["RADAR_DB"], "demo": True, "evidence": []}))
+                  server = StdioServerParameters(command=sys.executable, cwd=folder,
+                                                 args=["-I", "-B", "-X", "utf8", str(MCP_SERVER), str(ledger)])
+                  async with stdio_client(server) as streams, ClientSession(*streams) as session:
+                      await session.initialize()
+                      tools = await session.list_tools()
+                      assert {t.name for t in tools.tools} == {"search_news"}
+                      hits = await session.call_tool("search_news", {"query": "DeepSeek", "days": 0})
+                      assert not hits.isError and hits.structuredContent["evidence"]
+                      assert all("saved" not in item for item in hits.structuredContent["evidence"])
+
+          asyncio.run(asyncio.wait_for(check_mcp(), timeout=30))
           PY
       - name: Verify SQLite data survives container replacement
         run: |

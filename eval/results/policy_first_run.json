@@ -1,0 +1,258 @@
+{
+  "protocol": "Select one feature on development fixtures with zero user votes. Validate on v3 once, never release.",
+  "v3_sha256": "f1d2b028f7cae43d3b7486489d48146642d4438d04f9dbf47c7db6f5b059b6df",
+  "runs": [
+    {
+      "signature": "8a0c54ceab83267da3bb27f928369016de3a1934dd3cabd3b028fabb56a035d7",
+      "development": {
+        "backend": "BM25 + 轻量重排",
+        "cases": 126,
+        "cross_pairs": 0,
+        "datasets": [
+          "holdout-v1",
+          "holdout-v2",
+          "policy-dev-1"
+        ],
+        "baseline": {
+          "id": "standard",
+          "label": "标准检索",
+          "complete": 90,
+          "recall": 0.6630434782608695,
+          "hit_at_1": 0.6739130434782609,
+          "negative_passed": 31,
+          "negative_total": 34,
+          "scope_violations": 0,
+          "extra_reads": 0,
+          "p95_ms": 4.79,
+          "blockers": []
+        },
+        "candidates": [
+          {
+            "id": "coverage",
+            "label": "多目标覆盖",
+            "complete": 93,
+            "recall": 0.6793478260869565,
+            "hit_at_1": 0.6739130434782609,
+            "negative_passed": 31,
+            "negative_total": 34,
+            "scope_violations": 0,
+            "extra_reads": 0,
+            "p95_ms": 4.12,
+            "blockers": [],
+            "votes": 0,
+            "utility": 3.0
+          },
+          {
+            "id": "precision",
+            "label": "中文专名核对",
+            "complete": 93,
+            "recall": 0.6630434782608695,
+            "hit_at_1": 0.6739130434782609,
+            "negative_passed": 34,
+            "negative_total": 34,
+            "scope_violations": 0,
+            "extra_reads": 0,
+            "p95_ms": 4.07,
+            "blockers": [],
+            "votes": 0,
+            "utility": 3.0
+          },
+          {
+            "id": "aliases",
+            "label": "术语补查",
+            "complete": 94,
+            "recall": 0.7065217391304348,
+            "hit_at_1": 0.717391304347826,
+            "negative_passed": 31,
+            "negative_total": 34,
+            "scope_violations": 0,
+            "extra_reads": 18,
+            "p95_ms": 7.2,
+            "blockers": [],
+            "votes": 0,
+            "utility": 4.0
+          }
+        ],
+        "winner": {
+          "id": "aliases",
+          "label": "术语补查",
+          "complete": 94,
+          "recall": 0.7065217391304348,
+          "hit_at_1": 0.717391304347826,
+          "negative_passed": 31,
+          "negative_total": 34,
+          "scope_violations": 0,
+          "extra_reads": 18,
+          "p95_ms": 7.2,
+          "blockers": [],
+          "votes": 0,
+          "utility": 4.0
+        },
+        "priority": {}
+      },
+      "validation": {
+        "backend": "BM25 + 轻量重排",
+        "cases": 90,
+        "cross_pairs": 0,
+        "datasets": [
+          "holdout-v3"
+        ],
+        "baseline": {
+          "id": "standard",
+          "label": "标准检索",
+          "complete": 78,
+          "recall": 0.921875,
+          "hit_at_1": 0.921875,
+          "negative_passed": 20,
+          "negative_total": 26,
+          "scope_violations": 0,
+          "extra_reads": 0,
+          "p95_ms": 4.08,
+          "blockers": []
+        },
+        "candidates": [
+          {
+            "id": "aliases",
+            "label": "术语补查",
+            "complete": 78,
+            "recall": 0.921875,
+            "hit_at_1": 0.921875,
+            "negative_passed": 20,
+            "negative_total": 26,
+            "scope_violations": 0,
+            "extra_reads": 18,
+            "p95_ms": 6.74,
+            "blockers": [
+              "完整通过数未提升"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "signature": "e74facff604d4e95688796d392b57e7cca135dfb607a0a8af4a17dd703fa6782",
+      "development": {
+        "backend": "混合检索 + BGE",
+        "cases": 126,
+        "cross_pairs": 682,
+        "datasets": [
+          "holdout-v1",
+          "holdout-v2",
+          "policy-dev-1"
+        ],
+        "baseline": {
+          "id": "standard",
+          "label": "标准检索",
+          "complete": 110,
+          "recall": 0.9021739130434783,
+          "hit_at_1": 0.9130434782608695,
+          "negative_passed": 29,
+          "negative_total": 34,
+          "scope_violations": 0,
+          "extra_reads": 0,
+          "p95_ms": 1324.16,
+          "blockers": []
+        },
+        "candidates": [
+          {
+            "id": "coverage",
+            "label": "多目标覆盖",
+            "complete": 114,
+            "recall": 0.9239130434782609,
+            "hit_at_1": 0.9130434782608695,
+            "negative_passed": 29,
+            "negative_total": 34,
+            "scope_violations": 0,
+            "extra_reads": 0,
+            "p95_ms": 1324.08,
+            "blockers": [],
+            "votes": 0,
+            "utility": 4.0
+          },
+          {
+            "id": "precision",
+            "label": "中文专名核对",
+            "complete": 114,
+            "recall": 0.9021739130434783,
+            "hit_at_1": 0.9130434782608695,
+            "negative_passed": 33,
+            "negative_total": 34,
+            "scope_violations": 0,
+            "extra_reads": 0,
+            "p95_ms": 1324.02,
+            "blockers": [],
+            "votes": 0,
+            "utility": 4.0
+          },
+          {
+            "id": "aliases",
+            "label": "术语补查",
+            "complete": 114,
+            "recall": 0.9456521739130435,
+            "hit_at_1": 0.9565217391304348,
+            "negative_passed": 29,
+            "negative_total": 34,
+            "scope_violations": 0,
+            "extra_reads": 17,
+            "p95_ms": 1324.03,
+            "blockers": [],
+            "votes": 0,
+            "utility": 4.0
+          }
+        ],
+        "winner": {
+          "id": "coverage",
+          "label": "多目标覆盖",
+          "complete": 114,
+          "recall": 0.9239130434782609,
+          "hit_at_1": 0.9130434782608695,
+          "negative_passed": 29,
+          "negative_total": 34,
+          "scope_violations": 0,
+          "extra_reads": 0,
+          "p95_ms": 1324.08,
+          "blockers": [],
+          "votes": 0,
+          "utility": 4.0
+        },
+        "priority": {}
+      },
+      "validation": {
+        "backend": "混合检索 + BGE",
+        "cases": 90,
+        "cross_pairs": 606,
+        "datasets": [
+          "holdout-v3"
+        ],
+        "baseline": {
+          "id": "standard",
+          "label": "标准检索",
+          "complete": 78,
+          "recall": 0.9453125,
+          "hit_at_1": 0.953125,
+          "negative_passed": 18,
+          "negative_total": 26,
+          "scope_violations": 0,
+          "extra_reads": 0,
+          "p95_ms": 1517.83,
+          "blockers": []
+        },
+        "candidates": [
+          {
+            "id": "coverage",
+            "label": "多目标覆盖",
+            "complete": 79,
+            "recall": 0.9609375,
+            "hit_at_1": 0.96875,
+            "negative_passed": 18,
+            "negative_total": 26,
+            "scope_violations": 0,
+            "extra_reads": 0,
+            "p95_ms": 1517.69,
+            "blockers": []
+          }
+        ]
+      }
+    }
+  ]
+}

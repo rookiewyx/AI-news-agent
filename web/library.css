@@ -41,6 +41,7 @@ textarea.library-input { resize: vertical; line-height: 1.65; }
 .library-note:last-child { padding-bottom: 0; border-bottom: 0; }
 .library-note summary, .library-context summary { cursor: pointer; color: #365634; }
 .library-note .pill { font-size: .75rem; margin-right: 6px; }
+.library-note .library-local { background: #f6f0de; color: #6e5220; }
 .library-copy { margin: 6px 0 10px; line-height: 1.7; white-space: pre-wrap; color: var(--text); }
 .library-context { margin-top: 10px; font-size: .87rem; overflow-wrap: anywhere; }
 .library-context .library-hint { margin: 6px 0 10px; }

@@ -1,39 +1,117 @@
+import {appendExecution} from "./execution.js";
+
 // All state that matters survives a reload on the server. Polling only reads status.
 export function reportView({api, node, link, dateText, timeFormat, toast}) {
   const form = document.querySelector("#report-form");
   const list = document.querySelector("#report-list");
   const preview = document.querySelector("#report-preview");
+  const planner = form.elements.planner;
+  const plannerHint = document.querySelector("#planner-hint");
+  planner.onchange = () => { plannerHint.hidden = planner.value !== "model"; };
+  planner.onchange();
   const labels = {pending: "待运行", running: "运行中", interrupted: "待继续", review: "待确认", approved: "已确认"};
+  const queueLabels = {queued: "排队中", running: "运行中", paused: "已暂停", cancelled: "已取消"};
+  const labelFor = job => job.queue_position ? "排队第 " + job.queue_position + " 位" :
+    queueLabels[job.queue_state] || labels[job.status];
+  const active = job => ["queued", "running"].includes(job.queue_state) ||
+    (!job.queue_state && job.status === "running");
+  const reasons = {no_candidates: "未命中资料", missing_target: "缺少指定对象或版本", low_support: "资料相关性不足"};
+  const stepLabels = {pending: "待执行", running: "执行中", done: "已完成", failed: "失败"};
+  const countLabels = {search: "命中", freeze: "保存", verify: "引用"};
   let jobs = [], selected = "", busy = "", poll, version = 0, submission;
-  const scope = (job) => job.sources[0]?.demo ? "历史样例" : job.days ? "近 " + job.days + " 天" : "全部时间";
+  function scope(job) {
+    if (job.plan_demo || job.sources[0]?.demo) return "历史样例";
+    if (job.plan_demo == null && !job.sources.length) return "待确定资料范围";
+    return job.days ? "近 " + job.days + " 天" : "全部时间";
+  }
+
+  function renderPlan(job) {
+    const steps = job.steps || [];
+    if (job.plan_note) preview.append(node("p", "report-hint", job.plan_note));
+    if (!steps.length) {
+      if (job.status === "running" || (busy === job.id && job.status === "pending")) {
+        preview.append(node("p", "", "正在准备研究计划…"));
+      }
+      return;
+    }
+    const completed = steps.filter(step => step.status === "done").length;
+    const plan = node("section", "report-plan");
+    const header = node("div", "plan-header");
+    const metrics = [job.plan_source === "model" ? "模型规划" : "本地规划"];
+    if (job.planning_ms) metrics.push("规划耗时 " + job.planning_ms + " ms");
+    if (job.planning_tokens) metrics.push(job.planning_tokens + " tokens");
+    header.append(node("h3", "", "执行计划"), node("small", "", metrics.join(" · ")),
+                  node("strong", "", completed + " / " + steps.length + " 步已完成"));
+    const progress = node("progress");
+    progress.max = steps.length;
+    progress.value = completed;
+    progress.setAttribute("aria-label", "研究步骤完成进度");
+    const timeline = node("ol");
+    for (const [index, step] of steps.entries()) {
+      const row = node("li", "plan-step " + step.status);
+      const body = node("div");
+      const meta = [];
+      if (step.hits != null && !step.replans?.length) meta.push((countLabels[step.tool] || "共") + " " + step.hits + " 条");
+      if (step.guard_filtered) meta.push("过滤 " + step.guard_filtered + " 条");
+      if (step.attempts > 1) meta.push("重试 " + (step.attempts - 1) + " 次");
+      if (step.attempts && step.ms != null && ["done", "failed"].includes(step.status)) {
+        meta.push((step.attempts > 1 ? "累计 " : "") + step.ms + " ms");
+      }
+      body.append(node("strong", "", step.label));
+      if (step.query) body.append(node("span", "step-query", step.query));
+      for (const change of step.replans || []) {
+        const result = change.hits == null ? "" : " · 命中 " + change.hits + " 条";
+        body.append(node("small", "replan-note", reasons[change.reason] + "，改用「" + change.query + "」" + result));
+      }
+      if (meta.length) body.append(node("small", "", meta.join(" · ")));
+      if (step.error) body.append(node("p", "report-error", step.error));
+      const stopped = ["paused", "cancelled"].includes(job.queue_state) && step.status === "failed";
+      const state = stopped ? labelFor(job) : step.reused && step.status === "done" ? "已复用" : stepLabels[step.status];
+      row.append(node("span", "step-number", index + 1), body, node("span", "step-status", state));
+      timeline.append(row);
+    }
+    plan.append(header, progress, timeline);
+    if (job.status === "interrupted" && completed && job.queue_state !== "cancelled" && !active(job)) {
+      const resume = busy === job.id ? "正在继续，" : "继续任务时";
+      plan.append(node("p", "report-hint", resume + "会复用已完成的 " + completed + " 步。"));
+    }
+    preview.append(plan);
+  }
 
   function render() {
     form.querySelector("button").disabled = !!busy;
     const job = jobs.find(j => j.id === selected) || jobs[0];
     selected = job?.id || "";
     list.replaceChildren();
+    const keepOpen = preview.dataset.job === selected && preview.querySelector(".execution")?.open;
+    preview.dataset.job = selected;
     preview.replaceChildren();
     if (!job) {
       list.append(node("p", "report-hint", "暂时没有任务"));
-      preview.append(node("h2", "", "研究草稿"), node("p", "", "输入主题即可开始。系统会保存最多 5 条资料，中断后可继续使用同一批资料。"));
+      preview.append(node("h2", "", "研究计划与草稿"), node("p", "", "输入一个主题，或用「A vs B」分别查找两组资料。每完成一步就会保存结果，中断后可手动继续。"));
       return;
     }
     for (const item of jobs) {
       const button = node("button", "report-item");
       button.type = "button";
       button.setAttribute("aria-pressed", String(item.id === selected));
-      button.append(node("strong", "", item.topic), node("small", "", labels[item.status] + " · " + timeFormat.format(new Date(item.created_at))));
+      button.append(node("strong", "", item.topic), node("small", "", labelFor(item) + " · " + timeFormat.format(new Date(item.created_at))));
       button.onclick = () => { selected = item.id; render(); };
       list.append(button);
     }
     const header = node("div", "section-header");
-    header.append(node("h2", "", job.topic), node("span", "pill", labels[job.status]));
-    const info = [scope(job), job.mode, job.sources.length + " 条资料"];
+    header.append(node("h2", "", job.topic), node("span", "pill", labelFor(job)));
+    const info = [scope(job), job.mode, job.sources.length ? job.sources.length + " 条资料" : ""];
     if (job.snapshot_at) info.push("取自 " + timeFormat.format(new Date(job.snapshot_at)));
     preview.append(header, node("small", "", info.filter(Boolean).join(" · ")));
+    renderPlan(job);
+    appendExecution(preview, node, job.execution, true);
+    const panel = preview.querySelector(".execution");
+    if (keepOpen && panel) panel.open = true;
     if (job.reason) preview.append(node("p", "report-hint", job.reason));
-    if (job.status === "running") preview.append(node("p", "", job.stage === "draft" ? "资料已保存，正在整理并核验草稿…" : "正在查询本地资讯…"));
-    if (job.error) preview.append(node("p", "report-error", job.error));
+    if (job.error && !job.steps?.some(step => step.error === job.error)) {
+      preview.append(node("p", "report-error", job.error));
+    }
     if (job.answer) preview.append(node("div", "report-answer", job.answer));
     if (job.sources.length) {
       preview.append(node("h3", "", "核对资料"));
@@ -52,17 +130,31 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
         preview.append(source);
       }
     }
+    const actions = node("div", "report-actions");
+    function actionButton(action, label, primary = false) {
+      const button = node("button", "button" + (primary ? " primary" : ""), label);
+      button.type = "button";
+      button.disabled = !!busy;
+      button.onclick = () => {
+        if (action === "cancel" && !window.confirm("取消后无法继续本次任务，已发出的模型请求仍可能计费。确定取消吗？")) return;
+        perform(job, action);
+      };
+      actions.append(button);
+    }
     if (job.status === "approved") {
       const download = node("a", "button primary", "导出 Markdown");
       download.href = "/api/reports/" + job.id + "/export";
-      preview.append(download);
-    } else if (job.status !== "running") {
-      const approve = job.status === "review";
-      const button = node("button", "button primary", approve ? "确认这份草稿" : (job.status === "pending" ? "开始运行" : "继续任务"));
-      button.disabled = !!busy;
-      button.onclick = () => perform(job, approve ? "approve" : "run");
-      preview.append(button);
+      actions.append(download);
+    } else if (job.status === "review") {
+      actionButton("approve", "确认这份草稿", true);
+    } else if (job.queue_state === "cancelled") {
+      preview.append(node("p", "report-hint", "如需重新研究，请新建任务。"));
+    } else {
+      if (active(job)) actionButton("pause", "暂停任务", true);
+      else actionButton("enqueue", job.queue_state === "paused" || job.status === "interrupted" ? "继续任务" : "后台运行", true);
+      actionButton("cancel", "取消任务");
     }
+    preview.append(actions);
   }
 
   async function reload() {
@@ -71,12 +163,20 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     try {
       const result = await api("reports");
       if (request !== version) return;
+      // The active item may just have finished outside the recent history window.
+      if (selected && !result.some(item => item.id === selected)) {
+        const id = selected;
+        const prior = await api("reports/" + id);
+        if (request !== version) return;
+        if (selected === id) result.push(prior);
+      }
       jobs = result;
       render();
     } catch (error) {
       toast(error.message);
     } finally {
-      if (request === version && location.hash === "#reports" && jobs.some(item => item.status === "running")) {
+      if (request === version && location.hash === "#reports" &&
+          jobs.some(active)) {
         poll = setTimeout(reload, 2500);
       }
     }
@@ -86,20 +186,18 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     busy = job.id;
     selected = job.id;
     ++version;
-    if (action === "run") {
-      job.status = "running";
-      job.error = "";
-      clearTimeout(poll);
-      poll = setTimeout(reload, 2000);
-    }
+    clearTimeout(poll);
     render();
     try {
       const result = await api("reports/" + job.id + "/" + action, "POST");
-      if (result.status === "interrupted") toast(result.error);
+      // Keep this checkpoint visible even if the next list refresh is offline.
+      jobs = jobs.map(item => item.id === result.id ? result : item);
+      if (action === "enqueue" && active(result)) toast("任务已提交，可切换页面，稍后查看进度。");
     } catch (error) {
       toast(error.message);
     } finally {
       busy = "";
+      render();
       await reload();
     }
   }
@@ -108,16 +206,16 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     event.preventDefault();
     const topic = form.elements.topic.value.trim(), days = Number(form.elements.days.value);
     if (!topic || busy) return;
-    if (submission?.topic !== topic || submission.days !== days) {
-      submission = {topic, days, request_id: crypto.randomUUID()};
+    if (submission?.topic !== topic || submission.days !== days || submission.planner !== planner.value) {
+      submission = {topic, days, planner: planner.value, request_id: crypto.randomUUID()};
     }
     busy = "creating";
     form.querySelector("button").disabled = true;
     try {
       const job = await api("reports", "POST", submission);
       submission = undefined;
-      jobs = [job, ...jobs.filter(item => item.id !== job.id)].slice(0, 20);
-      if (job.status === "pending") await perform(job, "run");
+      jobs = [job, ...jobs.filter(item => item.id !== job.id)];
+      if (job.status === "pending" && !job.queue_state) await perform(job, "enqueue");
       else { selected = job.id; await reload(); }
     } catch (error) {
       toast(error.message);

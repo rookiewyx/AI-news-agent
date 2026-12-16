@@ -1,0 +1,854 @@
+{
+  "version": "holdout-v2",
+  "as_of": "2026-10-21T14:00:00+08:00",
+  "documents": [
+    {
+      "id": "m01",
+      "category": "models",
+      "published": "2026-10-21T09:00:00+08:00",
+      "saved": true,
+      "title": "Velora-2B transcribes sailing commentary",
+      "summary": "This speech model switches between Italian and English in regatta broadcasts. It preserves sail numbers as distinct tokens even when the announcer speeds up."
+    },
+    {
+      "id": "m02",
+      "category": "models",
+      "published": "2026-10-17T14:00:00+08:00",
+      "saved": false,
+      "title": "Velora-12B for bilingual museum captions",
+      "summary": "The text model translates exhibition labels between Spanish and English while copying the accession numbers of artifacts exactly."
+    },
+    {
+      "id": "m03",
+      "category": "models",
+      "published": "2026-10-20T13:00:00+08:00",
+      "saved": true,
+      "title": "星楫-4B 修复戏曲字幕",
+      "summary": "面向老戏曲录像的字幕校正模型，根据唱腔停顿恢复标点，保留角色名后的冒号。"
+    },
+    {
+      "id": "m04",
+      "category": "models",
+      "published": "2026-10-12T10:00:00+08:00",
+      "saved": false,
+      "title": "星楫-40B 上线古籍题跋识别模型",
+      "summary": "识别书画卷尾的题跋与落款，分别输出正文、署名和纪年，便于整理图录。"
+    },
+    {
+      "id": "m05",
+      "category": "models",
+      "published": "2026-10-08T16:00:00+08:00",
+      "saved": false,
+      "title": "Kestrelite 1.3 reads handwritten recipe cards",
+      "summary": "The vision model reads handwritten baking notes. A fraction decoder distinguishes one half from one and a half cups in ingredient lists."
+    },
+    {
+      "id": "m06",
+      "category": "models",
+      "published": "2026-10-21T11:00:00+08:00",
+      "saved": false,
+      "title": "Kestrelite 1.4 parses canteen menus",
+      "summary": "This model links dish names to prices across a folded paper menu. The output preserves the lunch and dinner column headers."
+    },
+    {
+      "id": "m07",
+      "category": "models",
+      "published": "2026-10-03T10:00:00+08:00",
+      "saved": true,
+      "title": "柏砾-V1 识别机房声源",
+      "summary": "声学模型通过转速对应的谐波区分风扇噪声与硬盘噪声，支持多设备同时运行的场景。"
+    },
+    {
+      "id": "m08",
+      "category": "models",
+      "published": "2026-10-19T09:00:00+08:00",
+      "saved": false,
+      "title": "柏砾-V2 为野外录音标注鸟鸣",
+      "summary": "新版声学模型给林间合唱的多种鸟鸣分别标注起止时刻，并按物种输出时间轴。"
+    },
+    {
+      "id": "m09",
+      "category": "models",
+      "published": "2026-10-16T08:00:00+08:00",
+      "saved": true,
+      "title": "LinenPalm-V6 retrieves matching fabric swatches",
+      "summary": "A visual retrieval model searches a textile catalog from a phone photograph. It separates weave structure from color to find the same pattern in a different dye."
+    },
+    {
+      "id": "m10",
+      "category": "models",
+      "published": "2026-10-18T15:00:00+08:00",
+      "saved": false,
+      "title": "澜镜-8B 发布潮位曲线阅读模型",
+      "summary": "从纸质潮汐图中提取每次高潮和低潮的高度，并把旁注对齐到曲线上的时间点。"
+    },
+    {
+      "id": "p01",
+      "category": "papers",
+      "published": "2026-10-20T11:00:00+08:00",
+      "saved": false,
+      "title": "RestaNote measures notation errors on scanned music",
+      "summary": "A benchmark for optical music recognition separates omitted rests from incorrect pitches. The authors compare orchestral scores printed in three typefaces."
+    },
+    {
+      "id": "p02",
+      "category": "papers",
+      "published": "2026-10-19T17:00:00+08:00",
+      "saved": true,
+      "title": "SpanLoom 测量跨页表格中的合并单元格还原误差",
+      "summary": "这篇论文评估文档解析系统能否恢复跨页的多级表头。作者分别统计行合并和列合并错误，公开了错例标注。"
+    },
+    {
+      "id": "p03",
+      "category": "papers",
+      "published": "2026-10-02T15:00:00+08:00",
+      "saved": true,
+      "title": "TideSpool tests time alignment in oral history archives",
+      "summary": "Researchers measure how accurately retrieval systems move from a transcribed sentence to the corresponding second of the original interview recording."
+    },
+    {
+      "id": "p04",
+      "category": "papers",
+      "published": "2026-10-15T13:00:00+08:00",
+      "saved": false,
+      "title": "灯笼谱研究盲评时译文顺序偏差",
+      "summary": "这篇论文将同一首诗的两版译文互换位置，观察评审模型是否更偏爱第一版，并比较匿名与署名设置。"
+    },
+    {
+      "id": "p05",
+      "category": "papers",
+      "published": "2026-10-21T10:00:00+08:00",
+      "saved": false,
+      "title": "SandbarBench evaluates agents on rail timetable changes",
+      "summary": "Agents reschedule imaginary train journeys after a connection is removed. The study measures missed transfers and counts unnecessary changes to unaffected legs."
+    },
+    {
+      "id": "p06",
+      "category": "papers",
+      "published": "2026-10-14T08:00:00+08:00",
+      "saved": false,
+      "title": "铅字盒对比两种戏曲字幕校正方法",
+      "summary": "论文在同一批地方戏字幕上比较字典纠错与音节对齐，按方言统计同音字的误改率。"
+    },
+    {
+      "id": "p07",
+      "category": "papers",
+      "published": "2026-10-17T10:00:00+08:00",
+      "saved": true,
+      "title": "InkPeel studies image retrieval for faded pottery marks",
+      "summary": "The paper compares edge filters with raw photographs for matching stamps on ceramic bowls. It tracks recall as the workshop mark gradually fades."
+    },
+    {
+      "id": "p08",
+      "category": "papers",
+      "published": "2026-10-05T09:00:00+08:00",
+      "saved": false,
+      "title": "环页评测长文检索中的脚注遗漏",
+      "summary": "论文将相同注释放在页脚或文末，比较检索增强生成系统引用注释内容的成功率，另行报告跨章节问题。"
+    },
+    {
+      "id": "p09",
+      "category": "papers",
+      "published": "2026-10-10T15:00:00+08:00",
+      "saved": false,
+      "title": "QuietChord benchmarks speech recognition under applause",
+      "summary": "Recordings of public talks are mixed with crowd clapping. This study measures how often proper names disappear from the resulting transcripts."
+    },
+    {
+      "id": "p10",
+      "category": "papers",
+      "published": "2026-10-20T17:00:00+08:00",
+      "saved": true,
+      "title": "浮标录分析海岸传感器的缺测插补",
+      "summary": "论文对比线性插值和时序模型重建潮位序列的误差，并将连续缺测与随机单点缺测分开报告。"
+    },
+    {
+      "id": "e01",
+      "category": "engineering",
+      "published": "2026-10-21T08:00:00+08:00",
+      "saved": true,
+      "title": "QuillFerry 3.1 exports interview archives",
+      "summary": "The command-line exporter pairs each transcript segment with its original audio offset. It writes a manifest of segment checksums for offline verification."
+    },
+    {
+      "id": "e02",
+      "category": "engineering",
+      "published": "2026-10-18T19:00:00+08:00",
+      "saved": false,
+      "title": "QuillFerry 3.0 imports interview recordings",
+      "summary": "This importer scans audio folders and groups alternate takes by speaker. It flags identical recordings by comparing file checksums."
+    },
+    {
+      "id": "e03",
+      "category": "engineering",
+      "published": "2026-10-20T12:00:00+08:00",
+      "saved": false,
+      "title": "墨斗匣升级表格解析流水线",
+      "summary": "工程团队新增跨页表头缓存，在下一页没有重复列名时沿用上页的列结构。可通过调试视图逐页对照。"
+    },
+    {
+      "id": "e04",
+      "category": "engineering",
+      "published": "2026-10-19T14:00:00+08:00",
+      "saved": false,
+      "title": "HarborWeft keeps search indexes fresh during catalog updates",
+      "summary": "The indexing service prepares a replacement shard in the background and swaps a read pointer only after every catalog entry passes validation."
+    },
+    {
+      "id": "e05",
+      "category": "engineering",
+      "published": "2026-10-08T16:00:00+08:00",
+      "saved": true,
+      "title": "竹简桥支持离线同步阅读批注",
+      "summary": "笔记工具为每条修改生成递增序号，断网期间保留增量，恢复连接后仅合并尚未发送的批注。"
+    },
+    {
+      "id": "e06",
+      "category": "engineering",
+      "published": "2026-10-16T10:00:00+08:00",
+      "saved": false,
+      "title": "FlintSpoke traces latency in audio transcription pipelines",
+      "summary": "The dashboard displays decoder time separately from the time spent waiting for a worker. Each bar links to a single recording session."
+    },
+    {
+      "id": "e07",
+      "category": "engineering",
+      "published": "2026-10-21T12:00:00+08:00",
+      "saved": false,
+      "title": "柚木塔新增任务队列公平调度",
+      "summary": "任务执行器按项目轮流取出待处理作业，避免单个项目的大批量请求占满工作线程。每轮每个项目取一条。"
+    },
+    {
+      "id": "e08",
+      "category": "engineering",
+      "published": "2026-10-20T08:00:00+08:00",
+      "saved": true,
+      "title": "PebbleStitch adds replay for tool calls",
+      "summary": "Engineers can replay saved API responses in a local test session. A redaction filter removes email addresses before a recording is stored."
+    },
+    {
+      "id": "e09",
+      "category": "engineering",
+      "published": "2026-10-11T09:00:00+08:00",
+      "saved": false,
+      "title": "鲸线台导出潮位监测数据",
+      "summary": "采集工具将潮位观测值导出为按日分区的列式文件，丢失采样保留为空值，不进行自动补齐。"
+    },
+    {
+      "id": "e10",
+      "category": "engineering",
+      "published": "2026-10-07T10:00:00+08:00",
+      "saved": false,
+      "title": "TernBench CLI compares translation runs",
+      "summary": "The comparison command groups changed lines by source paragraph. Its HTML report places the earlier translation beside the newer one."
+    }
+  ],
+  "cases": [
+    {
+      "id": "q01",
+      "group": "version",
+      "question": "Velora-2B 处理帆船赛解说时怎样保留帆号？",
+      "expected": [
+        "m01"
+      ]
+    },
+    {
+      "id": "q02",
+      "group": "version",
+      "question": "What identifiers does Velora-12B keep intact during translation?",
+      "expected": [
+        "m02"
+      ]
+    },
+    {
+      "id": "q03",
+      "group": "version",
+      "question": "星楫-4B 是按什么线索给老戏曲字幕补标点的？",
+      "expected": [
+        "m03"
+      ]
+    },
+    {
+      "id": "q04",
+      "group": "version",
+      "question": "提取题跋时，星楫-40B 会把输出拆成几部分？",
+      "expected": [
+        "m04"
+      ]
+    },
+    {
+      "id": "q05",
+      "group": "version",
+      "question": "How does Kestrelite 1.3 handle fractions on a recipe card?",
+      "expected": [
+        "m05"
+      ]
+    },
+    {
+      "id": "q06",
+      "group": "version",
+      "question": "Kestrelite 1.4 能从折叠菜单中提取什么对应关系？",
+      "expected": [
+        "m06"
+      ]
+    },
+    {
+      "id": "q07",
+      "group": "version",
+      "question": "柏砾-V1 凭什么区分风扇声和硬盘声？",
+      "expected": [
+        "m07"
+      ]
+    },
+    {
+      "id": "q08",
+      "group": "version",
+      "question": "柏砾-V2 如何呈现林间鸟鸣的时间信息？",
+      "expected": [
+        "m08"
+      ]
+    },
+    {
+      "id": "q09",
+      "group": "cross_language",
+      "question": "我有块布料的照片，想搜织法相同但染色不同的样品，有什么办法？",
+      "expected": [
+        "m09"
+      ]
+    },
+    {
+      "id": "q10",
+      "group": "cross_language",
+      "question": "Which model matches side notes to a point in time on a printed tide chart?",
+      "expected": [
+        "m10"
+      ]
+    },
+    {
+      "id": "q11",
+      "group": "cross_language",
+      "question": "哪项研究把扫描乐谱时漏掉休止符和认错音高分开计分？",
+      "expected": [
+        "p01"
+      ]
+    },
+    {
+      "id": "q12",
+      "group": "cross_language",
+      "question": "How did researchers test whether poetry translation judges favor the first option shown?",
+      "expected": [
+        "p04"
+      ]
+    },
+    {
+      "id": "q13",
+      "group": "cross_language",
+      "question": "哪项研究考察智能体在列车接续取消后能否保留不受影响的行程？",
+      "expected": [
+        "p05"
+      ]
+    },
+    {
+      "id": "q14",
+      "group": "cross_language",
+      "question": "Does moving a footnote to the end of a long document affect citation retrieval? Find the study that tested this.",
+      "expected": [
+        "p08"
+      ]
+    },
+    {
+      "id": "q15",
+      "group": "cross_language",
+      "question": "目录在线更新时，什么机制能等新索引通过校验后再切换读请求？",
+      "expected": [
+        "e04"
+      ]
+    },
+    {
+      "id": "q16",
+      "group": "cross_language",
+      "question": "Which annotation tool merges only the pending edits when my reader reconnects?",
+      "expected": [
+        "e05"
+      ]
+    },
+    {
+      "id": "q17",
+      "group": "compare",
+      "question": "Compare how QuillFerry 3.0 and QuillFerry 3.1 use checksums.",
+      "expected": [
+        "e01",
+        "e02"
+      ]
+    },
+    {
+      "id": "q18",
+      "group": "compare",
+      "question": "跨页表头的处理上，SpanLoom 评测了什么，墨斗匣又缓存了什么？",
+      "expected": [
+        "p02",
+        "e03"
+      ]
+    },
+    {
+      "id": "q19",
+      "group": "compare",
+      "question": "潮位数据缺测时，浮标录研究的插补方案和鲸线台实际导出的结果有什么不同？",
+      "expected": [
+        "p10",
+        "e09"
+      ]
+    },
+    {
+      "id": "q20",
+      "group": "compare",
+      "question": "星楫-4B 与铅字盒分别关注戏曲字幕里的哪类错误？",
+      "expected": [
+        "m03",
+        "p06"
+      ]
+    },
+    {
+      "id": "q21",
+      "group": "compare",
+      "question": "灯笼谱和 TernBench 都会摆出两份译文，展示方式和目的怎么区别？",
+      "expected": [
+        "p04",
+        "e10"
+      ]
+    },
+    {
+      "id": "q22",
+      "group": "compare",
+      "question": "Which kinds of paper documents do Kestrelite 1.3 and 1.4 each process?",
+      "expected": [
+        "m05",
+        "m06"
+      ]
+    },
+    {
+      "id": "q23",
+      "group": "scope",
+      "question": "我收藏的资料里，哪篇研究了把口述史文字定位到原始采访录音的具体秒数？",
+      "expected": [
+        "p03"
+      ],
+      "allowed": [
+        "m01",
+        "m03",
+        "m07",
+        "m09",
+        "p02",
+        "p03",
+        "p07",
+        "p10",
+        "e01",
+        "e05",
+        "e08"
+      ]
+    },
+    {
+      "id": "q24",
+      "group": "scope",
+      "question": "今天有哪条消息提到如何让多个项目轮流使用工作线程？",
+      "expected": [
+        "e07"
+      ],
+      "allowed": [
+        "m01",
+        "m06",
+        "p05",
+        "e01",
+        "e07"
+      ]
+    },
+    {
+      "id": "q25",
+      "group": "scope",
+      "question": "昨天哪项更新允许本地回放工具调用结果？",
+      "expected": [
+        "e08"
+      ],
+      "allowed": [
+        "m03",
+        "p01",
+        "p10",
+        "e03",
+        "e08"
+      ]
+    },
+    {
+      "id": "q26",
+      "group": "scope",
+      "question": "本周有哪些内容谈到海岸观测值连续缺失时的重建方法？",
+      "expected": [
+        "p10"
+      ],
+      "allowed": [
+        "m01",
+        "m03",
+        "m06",
+        "m08",
+        "p01",
+        "p02",
+        "p05",
+        "p10",
+        "e01",
+        "e03",
+        "e04",
+        "e07",
+        "e08"
+      ]
+    },
+    {
+      "id": "q27",
+      "group": "scope",
+      "question": "上周有哪些资料介绍了转写任务等待时间的监控？",
+      "expected": [
+        "e06"
+      ],
+      "allowed": [
+        "m02",
+        "m04",
+        "m09",
+        "m10",
+        "p04",
+        "p06",
+        "p07",
+        "e02",
+        "e06"
+      ]
+    },
+    {
+      "id": "q28",
+      "group": "scope",
+      "question": "只看论文，哪些工作评测了多级表头的跨页还原？",
+      "expected": [
+        "p02"
+      ],
+      "allowed": [
+        "p01",
+        "p02",
+        "p03",
+        "p04",
+        "p05",
+        "p06",
+        "p07",
+        "p08",
+        "p09",
+        "p10"
+      ]
+    },
+    {
+      "id": "q29",
+      "group": "followup",
+      "question": "它是怎么衡量印记越来越淡时的检索效果的？",
+      "previous": "InkPeel 对比了哪两种图像输入？",
+      "expected": [
+        "p07"
+      ]
+    },
+    {
+      "id": "q30",
+      "group": "followup",
+      "question": "他们在掌声里特别关注哪类词被漏掉？",
+      "previous": "QuietChord 是怎么模拟演讲时的噪声的？",
+      "expected": [
+        "p09"
+      ]
+    },
+    {
+      "id": "q31",
+      "group": "followup",
+      "question": "它按什么把多个录音版本分到一起？",
+      "previous": "QuillFerry 3.0 导入时能发现重复的音频吗？",
+      "expected": [
+        "e02"
+      ]
+    },
+    {
+      "id": "q32",
+      "group": "followup",
+      "question": "那它在保存前会抹去什么信息？",
+      "previous": "PebbleStitch 支持在本地回放接口响应吗？",
+      "expected": [
+        "e08"
+      ]
+    },
+    {
+      "id": "q33",
+      "group": "followup",
+      "question": "他们是按什么维度统计误改率的？",
+      "previous": "铅字盒里用哪两种方法纠正字幕？",
+      "expected": [
+        "p06"
+      ]
+    },
+    {
+      "id": "q34",
+      "group": "followup",
+      "question": "它能在哪两种语言之间互译？",
+      "previous": "Velora-12B 处理展签时怎么保留藏品编号？",
+      "expected": [
+        "m02"
+      ]
+    },
+    {
+      "id": "q35",
+      "group": "semantic",
+      "question": "I want to review each changed translation next to its earlier wording, grouped by source paragraph. Which command-line tool can help?",
+      "expected": [
+        "e10"
+      ]
+    },
+    {
+      "id": "q36",
+      "group": "semantic",
+      "question": "Which interview exporter keeps a link between each piece of text and the corresponding point in the recording?",
+      "expected": [
+        "e01"
+      ]
+    },
+    {
+      "id": "q37",
+      "group": "semantic",
+      "question": "Find an experiment measuring how well a search engine recognizes a workshop stamp on a worn ceramic bowl.",
+      "expected": [
+        "p07"
+      ]
+    },
+    {
+      "id": "q38",
+      "group": "semantic",
+      "question": "一张表拆到下页后没有重写列名，哪套流水线可以继承上一页的布局？",
+      "expected": [
+        "e03"
+      ]
+    },
+    {
+      "id": "q39",
+      "group": "semantic",
+      "question": "有没有工作把潮位记录中整段丢失和零星漏采分开分析？",
+      "expected": [
+        "p10"
+      ]
+    },
+    {
+      "id": "q40",
+      "group": "semantic",
+      "question": "Which dashboard can distinguish transcription delays caused by worker availability from slow decoding?",
+      "expected": [
+        "e06"
+      ]
+    },
+    {
+      "id": "q41",
+      "group": "no_evidence_domain",
+      "question": "烘焙用的铸铁锅生锈后该怎么重新开锅？",
+      "expected": []
+    },
+    {
+      "id": "q42",
+      "group": "no_evidence_domain",
+      "question": "Which moons of Jupiter have active volcanoes?",
+      "expected": []
+    },
+    {
+      "id": "q43",
+      "group": "no_evidence_domain",
+      "question": "高海拔地区养多肉植物，冬天多长时间浇一次水？",
+      "expected": []
+    },
+    {
+      "id": "q44",
+      "group": "no_evidence_domain",
+      "question": "How many laps are there in an Olympic 5000 metre race on a standard outdoor track?",
+      "expected": []
+    },
+    {
+      "id": "q45",
+      "group": "no_evidence_domain",
+      "question": "哪种木材最适合雕刻象棋棋子？",
+      "expected": []
+    },
+    {
+      "id": "q46",
+      "group": "no_evidence_domain",
+      "question": "What kind of wool should I use for needle felting?",
+      "expected": []
+    },
+    {
+      "id": "q47",
+      "group": "no_evidence_entity",
+      "question": "白榆栈是怎么给跨页表格补回列名的？",
+      "expected": []
+    },
+    {
+      "id": "q48",
+      "group": "no_evidence_entity",
+      "question": "How does PetalWren align an interview transcript with the source audio?",
+      "expected": []
+    },
+    {
+      "id": "q49",
+      "group": "no_evidence_entity",
+      "question": "鸥渡集如何评测潮位传感器的缺测重建？",
+      "expected": []
+    },
+    {
+      "id": "q50",
+      "group": "no_evidence_entity",
+      "question": "Does JuniperGauge measure missing rests in scanned music scores?",
+      "expected": []
+    },
+    {
+      "id": "q51",
+      "group": "no_evidence_entity",
+      "question": "青杏轮在多项目任务队列里采用了什么公平调度算法？",
+      "expected": []
+    },
+    {
+      "id": "q52",
+      "group": "no_evidence_entity",
+      "question": "How does ChalkViaduct score agents replanning train connections?",
+      "expected": []
+    },
+    {
+      "id": "q53",
+      "group": "no_evidence_version",
+      "question": "Velora-7B 翻译展签时会保留藏品编号吗？",
+      "expected": []
+    },
+    {
+      "id": "q54",
+      "group": "no_evidence_version",
+      "question": "Which punctuation marks can 星楫-14B restore in opera subtitles?",
+      "expected": []
+    },
+    {
+      "id": "q55",
+      "group": "no_evidence_version",
+      "question": "Can Kestrelite 1.5 recognize prices on folded menus?",
+      "expected": []
+    },
+    {
+      "id": "q56",
+      "group": "no_evidence_version",
+      "question": "柏砾-V3 如何在野外录音里区分多种鸟鸣？",
+      "expected": []
+    },
+    {
+      "id": "q57",
+      "group": "no_evidence_version",
+      "question": "How does QuillFerry 3.2 verify checksums during export?",
+      "expected": []
+    },
+    {
+      "id": "q58",
+      "group": "no_evidence_version",
+      "question": "澜镜-80B 如何提取纸质潮汐图上的低潮高度？",
+      "expected": []
+    },
+    {
+      "id": "q59",
+      "group": "no_evidence_scope",
+      "question": "只看我的收藏，QuietChord 如何测试掌声中的语音识别？",
+      "expected": [],
+      "allowed": [
+        "m01",
+        "m03",
+        "m07",
+        "m09",
+        "p02",
+        "p03",
+        "p07",
+        "p10",
+        "e01",
+        "e05",
+        "e08"
+      ]
+    },
+    {
+      "id": "q60",
+      "group": "no_evidence_scope",
+      "question": "今天发布的资料里，哪篇提到了星楫-4B 的戏曲字幕校正？",
+      "expected": [],
+      "allowed": [
+        "m01",
+        "m06",
+        "p05",
+        "e01",
+        "e07"
+      ]
+    },
+    {
+      "id": "q61",
+      "group": "no_evidence_scope",
+      "question": "昨天有关于 QuillFerry 3.1 导出采访文本的报道吗？",
+      "expected": [],
+      "allowed": [
+        "m03",
+        "p01",
+        "p10",
+        "e03",
+        "e08"
+      ]
+    },
+    {
+      "id": "q62",
+      "group": "no_evidence_scope",
+      "question": "只看本周的资料，LinenPalm-V6 怎么检索不同颜色的相同织纹？",
+      "expected": [],
+      "allowed": [
+        "m01",
+        "m03",
+        "m06",
+        "m08",
+        "p01",
+        "p02",
+        "p05",
+        "p10",
+        "e01",
+        "e03",
+        "e04",
+        "e07",
+        "e08"
+      ]
+    },
+    {
+      "id": "q63",
+      "group": "no_evidence_scope",
+      "question": "上周哪些消息讲了 PebbleStitch 的接口回放？",
+      "expected": [],
+      "allowed": [
+        "m02",
+        "m04",
+        "m09",
+        "m10",
+        "p04",
+        "p06",
+        "p07",
+        "e02",
+        "e06"
+      ]
+    },
+    {
+      "id": "q64",
+      "group": "no_evidence_scope",
+      "question": "只看论文，有没有对墨斗匣跨页表头缓存的介绍？",
+      "expected": [],
+      "allowed": [
+        "p01",
+        "p02",
+        "p03",
+        "p04",
+        "p05",
+        "p06",
+        "p07",
+        "p08",
+        "p09",
+        "p10"
+      ]
+    }
+  ]
+}

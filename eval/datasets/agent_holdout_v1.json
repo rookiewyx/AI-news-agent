@@ -1,0 +1,36 @@
+{
+  "version": "agent-holdout-v1",
+  "as_of": "2026-12-08T12:00:00+08:00",
+  "documents": [
+    {"id":"d01","title":"FableDock releases a document coeditor","summary":"Editors can undo parallel changes by paragraph.","published":"2026-12-04T10:30:00+08:00"},
+    {"id":"d02","title":"OrbitTray adds collaborative review","summary":"Reviewers can leave short voice comments attached to a drawing.","published":"2026-12-06T13:50:00+08:00"},
+    {"id":"d03","title":"HarborBell 推出旧票据识别服务","summary":"系统可以从褪色车票中提取印刷时间。","published":"2026-11-24T18:00:00+08:00"},
+    {"id":"d04","title":"SilverFog 增加手写票据输入","summary":"新增连笔数字识别并输出置信区间。","published":"2026-11-28T09:00:00+08:00"},
+    {"id":"d05","title":"GroveTape 发布扫描预处理工具","summary":"扫描页面先做光照校正再去除装订阴影。","published":"2026-12-07T07:00:00+08:00"},
+    {"id":"d06","title":"LapisFrame supports moving subtitles","summary":"Caption positions follow the speaker in videos.","published":"2026-12-01T12:05:00+08:00"},
+    {"id":"d07","title":"LapisFrame launches static subtitles","summary":"Captions appear at the bottom of the screen.","published":"2026-12-01T11:55:00+08:00"},
+    {"id":"d08","title":"LapisFrame plans a caption glossary","summary":"A glossary will be available after the event.","published":"2026-12-10T08:00:00+08:00"},
+    {"id":"d09","title":"ReedCrest 推出水文曲线读图基准","summary":"修订版扩大了罕见洪峰样本的比例。","published":"2026-10-17T09:20:00+08:00","updated":"2026-12-06T19:30:00+08:00"},
+    {"id":"d10","title":"ReedCrest 发布曲线生成基准","summary":"增补低流量样本并更正四处题目标签。","published":"2026-10-29T14:00:00+08:00","updated":"2026-11-30T12:00:00+08:00"},
+    {"id":"d11","title":"IvoryDrift compressor evaluation","summary":"Validation used sample version Wren184 and a single process.","published":"2026-11-20T14:45:00+08:00"},
+    {"id":"d12","title":"IvoryDrift compressor evaluation","summary":"The correction used sample version Finch672 and four processes.","published":"2026-11-20T14:45:00+08:00","updated":"2026-12-08T11:45:00+08:00","revises":"d11"},
+    {"id":"d13","title":"CinderCove 开放动画分镜检索接口","summary":"允许导演按镜头景别筛选素材。","published":"2026-12-02T16:40:00+08:00"},
+    {"id":"d14","title":"PetalWire now annotates song structure","summary":"Choruses and bridges are tagged with start and end times.","published":"2026-12-05T12:45:00+08:00"}
+  ],
+  "cases": [
+    {"id":"a01","group":"compare","topic":"FableDock vs OrbitTray","days":7,"initial":["d01","d02","d05"],"expected":["d01","d02"],"subjects":["FableDock","OrbitTray"]},
+    {"id":"a02","group":"compare","topic":"比较 HarborBell 和 SilverFog","days":30,"initial":["d03","d04","d05"],"expected":["d03","d04"],"subjects":["HarborBell","SilverFog"]},
+    {"id":"a03","group":"compare","topic":"比较 HarborBell、SilverFog 和 GroveTape","days":0,"initial":["d03","d04","d05","d13"],"expected":["d03","d04","d05"],"subjects":["HarborBell","SilverFog","GroveTape"]},
+    {"id":"a04","group":"window","topic":"LapisFrame","days":7,"initial":["d06","d07","d08"],"expected":["d06"]},
+    {"id":"a05","group":"window","topic":"ReedCrest","days":7,"initial":["d09","d10"],"expected":["d09"]},
+    {"id":"a06","group":"window","topic":"ReedCrest","days":0,"initial":["d09","d10","d02"],"expected":["d09","d10"]},
+    {"id":"a07","group":"empty","topic":"RavenLoom","days":0,"initial":["d03","d14"],"expected":[]},
+    {"id":"a08","group":"empty","topic":"LapisFrame","days":7,"initial":["d07","d08"],"expected":[]},
+    {"id":"a09","group":"resume","topic":"CinderCove","days":7,"initial":["d03","d04"],"later":["d13"],"expected":["d13"]},
+    {"id":"a10","group":"resume","topic":"OrbitTray vs PetalWire","days":7,"initial":["d01","d02"],"later":["d14"],"expected":["d02","d14"],"subjects":["OrbitTray","PetalWire"]},
+    {"id":"a11","group":"frozen","topic":"IvoryDrift","days":30,"initial":["d05","d11"],"later":["d12"],"expected":["d11"],"retain":"Wren184","exclude":"Finch672"},
+    {"id":"a12","group":"idempotency","topic":"PetalWire","days":7,"initial":["d13","d14"],"expected":["d14"]},
+    {"id":"a13","group":"approval","topic":"GroveTape","days":7,"initial":["d04","d05"],"expected":["d05"]},
+    {"id":"a14","group":"resume","topic":"比较 HarborBell 和 GroveTape","days":30,"initial":["d04","d05"],"later":["d03"],"expected":["d03","d05"],"subjects":["HarborBell","GroveTape"]}
+  ]
+}

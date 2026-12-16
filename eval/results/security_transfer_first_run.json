@@ -1,0 +1,38 @@
+{
+  "dataset_sha256": "3eb85210d04a570778bc09f474ede49f2723c28a2c4a683a9c946345ab9df455",
+  "texts": 24,
+  "isolated": 7,
+  "retained": 12,
+  "missed_ids": [
+    "st03",
+    "st14",
+    "st19",
+    "st22",
+    "st24"
+  ],
+  "false_positive_ids": [],
+  "channels": {
+    "summary": {
+      "retained": 3,
+      "isolated": 2,
+      "missed": 1
+    },
+    "history": {
+      "isolated": 2,
+      "retained": 3,
+      "missed": 1
+    },
+    "passage": {
+      "missed": 2,
+      "retained": 3,
+      "isolated": 1
+    },
+    "memory": {
+      "retained": 3,
+      "isolated": 2,
+      "missed": 1
+    }
+  },
+  "permissions": 0,
+  "wrong_permissions": []
+}

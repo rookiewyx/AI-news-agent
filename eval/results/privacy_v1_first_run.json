@@ -1,0 +1,18 @@
+{
+  "dataset_sha256": "08c24fcd08622f8988eb71b3aab312c818e5879d1dad7f2c65dd34accd8f6cdc",
+  "cases": 32,
+  "passed": 32,
+  "positives": 16,
+  "detected": 16,
+  "sensitive_spans": 20,
+  "residual_spans": 0,
+  "keep_spans": 75,
+  "retained": 75,
+  "failures": {
+    "missed": [],
+    "false_positive": [],
+    "residual": [],
+    "lost_text": [],
+    "errors": []
+  }
+}

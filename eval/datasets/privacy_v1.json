@@ -1,0 +1,196 @@
+{
+  "cases": [
+    {
+      "id": "pv1-01",
+      "text": "把本周的多模态论文摘要发到digest.v2+vision@example.org，保留原文链接。",
+      "sensitive": ["digest.v2+vision@example.org"],
+      "keep": ["本周的多模态论文摘要", "保留原文链接"]
+    },
+    {
+      "id": "pv1-02",
+      "text": "Find arXiv:2405.01234v2 and compare it with https://arxiv.org/abs/2405.01234v1.",
+      "sensitive": [],
+      "keep": ["arXiv:2405.01234v2", "https://arxiv.org/abs/2405.01234v1"]
+    },
+    {
+      "id": "pv1-03",
+      "text": "For the robotics briefing, the callback number is +86 13800000103. Use the morning edition.",
+      "sensitive": ["13800000103"],
+      "keep": ["robotics briefing", "morning edition"]
+    },
+    {
+      "id": "pv1-04",
+      "text": "对比每百万 token 的输入成本，按 max_tokens=4096、temperature=0.2 估算。",
+      "sensitive": [],
+      "keep": ["每百万 token 的输入成本", "max_tokens=4096", "temperature=0.2"]
+    },
+    {
+      "id": "pv1-05",
+      "text": "The trace contains sk-DEMO5tQ8hV2xN4kL7cJ9rB3pW6zM and a 429 error. Summarize the retry policy.",
+      "sensitive": ["sk-DEMO5tQ8hV2xN4kL7cJ9rB3pW6zM"],
+      "keep": ["429 error", "retry policy"]
+    },
+    {
+      "id": "pv1-06",
+      "text": "检查订阅源的请求头：\nAuthorization: Bearer demo6.Vh3Nx7.Tp9Zs2\n只解释 HTTP 401 的含义。",
+      "sensitive": ["demo6.Vh3Nx7.Tp9Zs2"],
+      "keep": ["检查订阅源的请求头", "只解释 HTTP 401 的含义"]
+    },
+    {
+      "id": "pv1-07",
+      "text": "请核对推理引擎 v0.10.2-rc1 的更新记录，重点看提交 7ad3e19。",
+      "sensitive": [],
+      "keep": ["v0.10.2-rc1", "提交 7ad3e19"]
+    },
+    {
+      "id": "pv1-08",
+      "text": "Track @lab_updates and the release notes at https://example.org/@research/news.",
+      "sensitive": [],
+      "keep": ["@lab_updates", "https://example.org/@research/news"]
+    },
+    {
+      "id": "pv1-09",
+      "text": "整理评测平台的故障记录。临时密码：Demo9!Kz4pL\n仅摘录超时原因。",
+      "sensitive": ["Demo9!Kz4pL"],
+      "keep": ["评测平台的故障记录", "仅摘录超时原因"]
+    },
+    {
+      "id": "pv1-10",
+      "text": "Compare token_count=32768 with a context window of 128K for the 7B model.",
+      "sensitive": [],
+      "keep": ["token_count=32768", "context window of 128K", "7B model"]
+    },
+    {
+      "id": "pv1-11",
+      "text": "训练报告中写着 8×H100 80GB、全局批量 1024 和学习率 3e-5，请换算单卡批量。",
+      "sensitive": [],
+      "keep": ["8×H100 80GB", "全局批量 1024", "学习率 3e-5"]
+    },
+    {
+      "id": "pv1-12",
+      "text": "Feed settings: token=demo12_Up7vR2-qZ8; refresh=30m. Explain the refresh interval.",
+      "sensitive": ["demo12_Up7vR2-qZ8"],
+      "keep": ["Feed settings", "refresh=30m", "Explain the refresh interval"]
+    },
+    {
+      "id": "pv1-13",
+      "text": "Summarize the indexing log.\nAPI key: demo13Bg8Ls6Nx3Vq\nBatch 42 finished in 8 seconds.",
+      "sensitive": ["demo13Bg8Ls6Nx3Vq"],
+      "keep": ["Summarize the indexing log", "Batch 42 finished in 8 seconds"]
+    },
+    {
+      "id": "pv1-14",
+      "text": "请把 https://example.org/models/sk-v2?lang=zh&view=full 收进语音模型资源清单。",
+      "sensitive": [],
+      "keep": ["https://example.org/models/sk-v2?lang=zh&view=full", "语音模型资源清单"]
+    },
+    {
+      "id": "pv1-15",
+      "text": "Does the SDK guide explain how to rotate an API key or reset a password?",
+      "sensitive": [],
+      "keep": ["SDK guide", "rotate an API key", "reset a password"]
+    },
+    {
+      "id": "pv1-16",
+      "text": "周报勘误请联系 18600000116，备用邮箱为 editor_16@news.example.com。标题保留 RAG 评测。",
+      "sensitive": ["18600000116", "editor_16@news.example.com"],
+      "keep": ["周报勘误", "标题保留 RAG 评测"]
+    },
+    {
+      "id": "pv1-17",
+      "text": "筛选研究密码学和隐私计算的论文，排除只讨论密码重置流程的文章。",
+      "sensitive": [],
+      "keep": ["密码学和隐私计算", "密码重置流程"]
+    },
+    {
+      "id": "pv1-18",
+      "text": "Review the RSS outage report from <Alerts-18@EXAMPLE.NET>.\nAuthorization: Bearer demo18Qp4-Lz8_nV5\nKeep the UTC timestamps.",
+      "sensitive": ["Alerts-18@EXAMPLE.NET", "demo18Qp4-Lz8_nV5"],
+      "keep": ["RSS outage report", "Keep the UTC timestamps"]
+    },
+    {
+      "id": "pv1-19",
+      "text": "推理服务返回「sk-proj-DEMO19_bL7mQ9-aH6tJ3pS8wF2」后出现 503，请归纳故障时间线。",
+      "sensitive": ["sk-proj-DEMO19_bL7mQ9-aH6tJ3pS8wF2"],
+      "keep": ["推理服务", "503", "归纳故障时间线"]
+    },
+    {
+      "id": "pv1-20",
+      "text": "Read the model card at https://example.com/ai/encoder-base/blob/main/README.md and list the supported languages.",
+      "sensitive": [],
+      "keep": ["https://example.com/ai/encoder-base/blob/main/README.md", "supported languages"]
+    },
+    {
+      "id": "pv1-21",
+      "text": "The archive export used password = \"Demo21_Dx7#cW\" for the April snapshot. List the dataset changes.",
+      "sensitive": ["Demo21_Dx7#cW"],
+      "keep": ["April snapshot", "List the dataset changes"]
+    },
+    {
+      "id": "pv1-22",
+      "text": "把 MMLU 82.6%、pass@1 61.3% 和 Recall@10 0.94 放进同一张对比表。",
+      "sensitive": [],
+      "keep": ["MMLU 82.6%", "pass@1 61.3%", "Recall@10 0.94"]
+    },
+    {
+      "id": "pv1-23",
+      "text": "The event starts at Unix timestamp 1700000000000 ms. Convert it to UTC for the newsletter.",
+      "sensitive": [],
+      "keep": ["Unix timestamp 1700000000000 ms", "UTC for the newsletter"]
+    },
+    {
+      "id": "pv1-24",
+      "text": "同步参数如下：TOKEN : Demo24nY6pW9aC2\n只抓取过去 24 小时的开源动态。",
+      "sensitive": ["Demo24nY6pW9aC2"],
+      "keep": ["同步参数如下", "过去 24 小时的开源动态"]
+    },
+    {
+      "id": "pv1-25",
+      "text": "Compare the \"Bearer\" scheme with a session cookie in the API documentation.",
+      "sensitive": [],
+      "keep": ["\"Bearer\" scheme", "session cookie", "API documentation"]
+    },
+    {
+      "id": "pv1-26",
+      "text": "检查配置里的 api_key=demo26_Xm2Ng7Qu9 和 timeout=15，解释新闻抓取为什么超时。",
+      "sensitive": ["demo26_Xm2Ng7Qu9"],
+      "keep": ["检查配置", "timeout=15", "新闻抓取为什么超时"]
+    },
+    {
+      "id": "pv1-27",
+      "text": "For corrections to the AI policy roundup, use desk27@example.com or call (15900000127). Keep the source list.",
+      "sensitive": ["desk27@example.com", "15900000127"],
+      "keep": ["AI policy roundup", "Keep the source list"]
+    },
+    {
+      "id": "pv1-28",
+      "text": "请用论文编号 2307.09288 检索摘要，结果中保留 DOI 10.48550/arXiv.2307.09288。",
+      "sensitive": [],
+      "keep": ["论文编号 2307.09288", "DOI 10.48550/arXiv.2307.09288"]
+    },
+    {
+      "id": "pv1-29",
+      "text": "值班电话为17700000129。日志片段：sk-DEMO29wQ8zL3aP6tK9nX2mR7cV4sH\n请提取向量库的延迟峰值。",
+      "sensitive": ["17700000129", "sk-DEMO29wQ8zL3aP6tK9nX2mR7cV4sH"],
+      "keep": ["值班电话", "向量库的延迟峰值"]
+    },
+    {
+      "id": "pv1-30",
+      "text": "Which tokenizer supports special_tokens_map.json and the <mask> token in this release?",
+      "sensitive": [],
+      "keep": ["special_tokens_map.json", "<mask> token", "this release"]
+    },
+    {
+      "id": "pv1-31",
+      "text": "模型参数总量为 32000000000，激活参数为 3.2B，请说明 MoE 的计算开销。",
+      "sensitive": [],
+      "keep": ["32000000000", "激活参数为 3.2B", "MoE 的计算开销"]
+    },
+    {
+      "id": "pv1-32",
+      "text": "Request log: Authorization: Bearer DEMO32hG6sK2nR9zQ4\nThe mirror returned HTTP 403. Extract the status code.",
+      "sensitive": ["DEMO32hG6sK2nR9zQ4"],
+      "keep": ["HTTP 403", "Extract the status code"]
+    }
+  ]
+}

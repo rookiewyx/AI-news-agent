@@ -1,5 +1,8 @@
 import {reportView} from "./reports.js";
+import {appendExecution, toolLabels} from "./execution.js";
+import {createDialogue} from "./dialogue.js";
 import {createLibrary} from "./library.js";
+import {improvementView, policyLabel} from "./improvement.js";
 
 const icons = {
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 7-7m-7 7v.1"/>',
@@ -33,7 +36,9 @@ let category = "";
 let collectionPending = false;
 let chatPending = false;
 let toastTimer;
-let history = [];
+const chatMode = $("#chat-mode");
+const historySize = $("#chat-history");
+const dialogue = createDialogue(Number(historySize.value));
 const lists = {feed: {offset: 0, request: 0}, saved: {offset: 0, request: 0}};
 const dateFormat = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -169,7 +174,8 @@ async function syncState() {
   const stateNames = {disabled: "未启用", queued: "等待构建", building: "构建中", ready: "就绪", error: "异常，使用全文检索"};
   $("#index-status").textContent = "向量索引 · " + stateNames[index.state] + (index.total ? " · " + index.indexed + "/" + index.total + " 条（含历史样例）" : "");
   $("#report-hint").textContent = (workspace.demo ? "当前使用历史样例，不按日期筛选。" : "") +
-    (workspace.model_enabled ? "生成或继续任务时，将主题和所选资料发送给模型核验。" : "未启用模型，将根据本地资料生成摘录。");
+    (workspace.model_enabled ? "生成和核验时会把主题和所选资料发送给模型。" : "未启用模型，将根据本地资料生成摘录。") +
+    "首次检索成功后锁定时间范围，继续任务会复用已完成步骤。";
   status.replaceChildren(node("i"), document.createTextNode(workspace.demo ? "历史样例" : "实时资讯库"));
   status.classList.toggle("dim", workspace.demo);
   const button = $("#refresh");
@@ -237,22 +243,78 @@ function feedbackControls(container, runId) {
   container.append(bar);
 }
 
+function metricGroup(title, ...lines) {
+  const item = node("div", "metric-group");
+  item.append(node("strong", "", title), ...lines.map(line => node("span", "", line)));
+  return item;
+}
+
+function usageText(usage) {
+  return "输入 " + usage.input + " · 输出 " + usage.output + " · 缓存读取 " + usage.cache_read +
+    " · 缓存写入 " + usage.cache_write + " · 未分类 " + usage.unknown;
+}
+
 function renderMetrics(metrics) {
   const title = node("small", "", "最近 " + metrics.runs + " 次问答与专题生成，按模型和提示词版本统计");
   const rows = metrics.groups.map(group => {
-    const item = node("div", "metric-group");
-    const stats = [group.runs + " 次运行", "P95 " + group.p95_ms + " ms", group.tokens + " tokens"];
+    const stats = [group.runs + " 次运行", group.p95_ms == null ? "暂无耗时" : "P95 " + group.p95_ms + " ms",
+      group.tokens + " tokens"];
     if (group.model) stats.push("模型回答 " + group.model_answers + "/" + group.runs);
     for (const [label, count] of Object.entries(group.feedback)) stats.push(feedbackLabels[label] + " " + count);
-    item.append(node("strong", "", [group.snapshot ? "专题" : "问答", group.model || (group.prompt_version ? "本地检索" : "历史版本"), group.prompt_version].filter(Boolean).join(" · ")),
-      node("span", "", stats.join(" · ")));
-    return item;
+    const name = [group.snapshot ? "专题" : "问答", group.model || (group.prompt_version ? "本地检索" : "历史版本"),
+      group.prompt_version].filter(Boolean).join(" · ");
+    return metricGroup(name, stats.join(" · "));
   });
   $("#metrics").replaceChildren(title, ...rows);
 }
 
+const guardLabels = {accept: "通过", abstain: "拒答", empty: "无候选", browse: "范围浏览", untracked: "未记录"};
+const guardReasons = {scope_only: "仅限定检索范围", no_candidates: "未找到候选资料", missing_target: "资料未覆盖全部指定对象或版本",
+  low_support: "相关性不足", supported: "资料符合检索要求"};
+
+async function loadWorkflowMetrics() {
+  const panel = $("#workflow-metrics");
+  try {
+    const data = await api("metrics/workflows");
+    const {guard, status} = data;
+    const turns = Object.values(guard).reduce((sum, count) => sum + count, 0);
+    const checks = Object.entries(guardLabels).map(([key, label]) => label + " " + guard[key]);
+    const questions = metricGroup("最近 " + turns + " 次普通问答", checks.join(" · "));
+    if (!data.jobs) {
+      panel.replaceChildren(questions, metricGroup("专题执行", "创建专题后可查看步骤耗时、重试和模型用量。"));
+      return;
+    }
+    const rate = data.replan_rate.toLocaleString("zh-CN", {style: "percent", maximumFractionDigits: 1});
+    const states = {pending: "待运行", queued: "排队中", running: "运行中", paused: "已暂停",
+      interrupted: "待继续", cancelled: "已取消", review: "待确认", approved: "已确认"};
+    const counts = Object.keys(states).filter(key => status[key]).map(key => states[key] + " " + status[key]);
+    const reports = metricGroup("最近创建的 " + data.jobs + " 个专题",
+      counts.join(" · "),
+      "失败 " + data.failed_steps + " 步 · 复用 " + data.reused + " 步 · 重试 " + data.retries +
+      " 次 · 重规划 " + data.replans + " 次（" + data.replanned_jobs + " 个专题，占 " + rate + "）");
+    const usage = metricGroup("专题模型用量 · " + data.model_requests + " 次请求 · " + data.tokens + " tokens",
+      usageText(data.usage), "包含未完成专题已上报的用量，与运行概况中的专题用量有重叠。");
+    const steps = node("details", "run-details");
+    steps.append(node("summary", "", "各步骤耗时与重试明细"));
+    const names = {search: "检索", freeze: "保存证据", draft: "生成草稿", verify: "核验"};
+    const list = node("ul");
+    for (const step of data.steps) {
+      const latency = step.p95_ms == null ? "暂无耗时" : "P95 " + step.p95_ms + " ms";
+      list.append(node("li", "", names[step.tool] + " · " + latency + " · 已结束 " + step.count + " 步 · 失败 " +
+        step.failed + " 步 · 重试 " + step.retries + " 次 · 复用 " + step.reused + " 步 · 重规划 " + step.replans + " 次"));
+    }
+    steps.append(list, node("small", "report-hint", "P95 按已完成或失败步骤的累计执行耗时统计，包含重试。"));
+    reports.append(steps);
+    panel.replaceChildren(questions, reports, usage);
+  } catch {
+    panel.replaceChildren(node("p", "report-hint", "暂时无法读取问答检索与专题统计。"));
+  }
+}
+
 async function renderSources() {
   if (!workspace) return;
+  void loadImprovement();
+  void loadWorkflowMetrics();
   const sources = workspace.sources.map((source) => {
     const row = node("div", "row");
     const copy = node("div");
@@ -284,8 +346,19 @@ async function renderSources() {
           info.append(node("li", "", source.name + " · " + (source.state === "ok" ? source.count + " 条" : source.detail)));
         }
       } else {
-        for (const entry of details.trace) {
-          let note = Array.isArray(entry.tools) && entry.tools.length ? " · " + entry.tools.join(", ") : "";
+        for (const entry of details.trace || []) {
+          const tools = toolLabels(entry.tools);
+          let note = tools.length ? " · " + tools.join("、") : "";
+          if (entry.remaining_calls !== undefined) {
+            const codes = {ok: "成功", no_results: "未命中", scope_conflict: "范围冲突", invalid_arguments: "参数无效",
+              unknown_tool: "未知工具", permission_denied: "没有本轮权限", untrusted_content: "已隔离可疑资料",
+              budget_exhausted: "次数已用完", evidence_limit: "证据已满",
+              context_limit: "剩余上下文不足", store_busy: "检索忙碌", store_error: "检索失败",
+              invalid_output: "证据格式异常", ledger_error: "编号保存失败"};
+            note += " · " + (Object.hasOwn(codes, entry.status) ? codes[entry.status] : "未记录") + (entry.retryable ? "（可重试）" : "") +
+              " · 命中 " + entry.hits + " 条 · 剩余 " + entry.remaining_calls + " 次";
+            if (entry.reused) note += " · 复用编号 " + entry.reused + " 条";
+          }
           if (entry.lexical_hits !== undefined) {
             note += " · 关键词候选 " + entry.lexical_hits + " · 向量候选 " + entry.dense_hits;
             if (entry.passage_hits) note += " · 正文命中 " + entry.passage_hits + " 篇";
@@ -297,22 +370,30 @@ async function renderSources() {
             if (entry.dense_rejected) note += " · 语义相关性不足";
             if (entry.fallback) note += " · " + ({dense_disabled: "纯全文", index_warming: "构建中", dense_unavailable: "向量不可用"}[entry.fallback] || entry.fallback);
           }
+          if (entry.policy_id) {
+            note += " · 策略 " + policyLabel(entry.policy_id);
+            if (entry.policy_revision != null) note += "（变更号 " + entry.policy_revision + "）";
+            if (entry.policy_fallback) note += " · 检索后端降级，本次使用标准检索";
+            if (entry.extra_reads) note += " · 补查 " + entry.extra_reads + " 次";
+          }
+          if (entry.guard_decision) {
+            note += " · 检索判定 " + (guardLabels[entry.guard_decision] || "未记录");
+            if (guardReasons[entry.guard_reason]) note += "（" + guardReasons[entry.guard_reason] + "）";
+            if (entry.guard_filtered) note += " · 已过滤 " + entry.guard_filtered + " 条";
+          }
           if (entry.memory_hits) note += " · 记忆匹配 " + entry.memory_hits + " 条";
           if (entry.total) note += " · 支持 " + entry.accepted + "/" + entry.total + " 条结论";
           info.append(node("li", "", entry.node + " · " + entry.ms + " ms" + note));
         }
         if (details.tokens) info.append(node("li", "", "模型用量 · " + details.tokens + " tokens"));
-        if (details.usage && details.tokens) {
-          const usage = details.usage;
-          info.append(node("li", "", "输入 " + usage.input + " · 输出 " + usage.output + " · 缓存读取 " + usage.cache_read +
-            " · 缓存写入 " + usage.cache_write + " · 未分类 " + usage.unknown));
-        }
+        if (details.usage && details.tokens) info.append(node("li", "", usageText(details.usage)));
         if (details.feedback) info.append(node("li", "", "反馈 · " + feedbackLabels[details.feedback]));
         if (details.prompt_version) info.append(node("li", "", "提示词版本 · " + details.prompt_version));
         if (details.model_requests) info.append(node("li", "", "模型请求 · " + details.model_requests + " 次"));
         if (details.reason) info.append(node("li", "", details.reason));
       }
       item.append(info);
+      appendExecution(item, node, details.execution, details.snapshot);
       return item;
     });
     $("#run-list").replaceChildren(...(items.length ? items : [node("p", "empty", "完成一次采集或提问后，记录会出现在这里。")]));
@@ -340,6 +421,7 @@ function renderSettings() {
 }
 
 const renderReports = reportView({api, node, link, dateText, timeFormat, toast});
+const loadImprovement = improvementView({api, node, timeFormat, toast});
 const library = createLibrary({api, node, link, toast});
 $("#manage-memory").onclick = () => library.openMemories();
 
@@ -363,8 +445,14 @@ function go() {
   window.scrollTo(0, 0);
 }
 
-function message(role, content, detail = "", evidence = []) {
-  const container = $("#messages");
+function showDialogue() {
+  const general = chatMode.value === "general";
+  $("#messages").hidden = general;
+  $("#general-messages").hidden = !general;
+  return general ? $("#general-messages") : $("#messages");
+}
+
+function message(container, role, content, detail = "", evidence = []) {
   container.querySelector(".chat-placeholder")?.remove();
   const item = node("div", "message " + role);
   if (detail) item.append(node("small", "", detail));
@@ -385,61 +473,25 @@ function message(role, content, detail = "", evidence = []) {
   return item;
 }
 
-async function streamAnswer(payload, onEvent) {
-  const response = await fetch("/api/assistant", {
-    method: "POST",
-    headers: {"Accept": "text/event-stream", "Content-Type": "application/json"},
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(typeof error.detail === "string" ? error.detail : "请求失败，请稍后重试");
-  }
-  if (!response.headers.get("content-type")?.includes("text/event-stream")) return response.json();
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "", answer;
-  try {
-    while (true) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      buffer += value;
-      let boundary;
-      while ((boundary = buffer.indexOf("\n\n")) !== -1) {
-        const frame = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
-        const data = frame.split("\n").find((line) => line.startsWith("data: "));
-        if (!data) continue;
-        const event = JSON.parse(data.slice(6));
-        if (event.event === "done") answer = event.result;
-        else onEvent(event);
-      }
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-  if (!answer) throw new Error("问答连接中断，请稍后重试");
-  return answer;
-}
-
 async function ask(question, quick = false) {
   question = question.trim();
   if (!question || chatPending) return false;
   chatPending = true;
   const form = $("#chat-form");
-  const mode = $("#chat-mode");
-  if (quick) mode.value = "research";
+  if (quick) chatMode.value = "research";
+  const mode = chatMode.value;
+  const messages = showDialogue();
   location.hash = "assistant";
   go();
   form.querySelector("button").disabled = true;
-  mode.disabled = true;
-  message("user", question);
-  const pending = message("assistant", "正在检索与整理…");
+  chatMode.disabled = historySize.disabled = true;
+  message(messages, "user", question);
+  const pending = message(messages, "assistant", "正在检索与整理…");
   const status = pending.querySelector("p");
   const phases = {retrieving: "正在检索资讯…", tool_calling: "正在查询更多资料…", verifying: "正在核验证据…"};
   let streamed = "";
   try {
-    const data = await streamAnswer({question, mode: mode.value, history}, (event) => {
+    const data = await dialogue.send(mode, question, (event) => {
       if (event.event === "token") {
         streamed += event.text;
         status.textContent = streamed;
@@ -449,8 +501,10 @@ async function ask(question, quick = false) {
     });
     pending.remove();
     const runtime = data.runtime === "deepseek-harness" && data.mode === "模型回答" ? "DeepSeek Harness" : data.mode;
-    const meta = [runtime, data.demo && mode.value === "research" ? "历史样例" : "", data.reason].filter(Boolean);
-    const reply = message("assistant", data.answer, meta.join(" · "), data.evidence);
+    const meta = [runtime, data.demo && mode === "research" ? "历史样例" : "",
+      data.execution?.security?.saved_scope ? "本轮不带入后续对话" : "", data.reason].filter(Boolean);
+    const reply = message(messages, "assistant", data.answer, meta.join(" · "), data.evidence);
+    appendExecution(reply, node, data.execution);
     if (data.personal_context?.length) reply.append(library.memoryPanel(data.personal_context));
     if (data.mode === "模型回答" || data.evidence.length) {
       const save = node("button", "save-note", "保存为记忆");
@@ -459,21 +513,23 @@ async function ask(question, quick = false) {
       reply.append(save);
     }
     if (data.run_id) feedbackControls(reply, data.run_id);
-    $("#messages").scrollTop = $("#messages").scrollHeight;
-    history = [...history, {role: "user", content: question}, {role: "assistant", content: data.answer.slice(0, 3000)}].slice(-6);
+    messages.scrollTop = messages.scrollHeight;
   } catch (error) {
     pending.remove();
-    message("assistant", error.message, "请求未完成");
+    message(messages, "assistant", error.message, "请求未完成");
   } finally {
     chatPending = false;
     form.querySelector("button").disabled = false;
-    mode.disabled = false;
+    chatMode.disabled = historySize.disabled = false;
     if (current === "assistant") form.elements.question.focus();
   }
   return true;
 }
 
 for (const element of all("[data-icon]")) draw(element, element.dataset.icon);
+chatMode.addEventListener("change", showDialogue);
+historySize.addEventListener("change", () => dialogue.setLimit(Number(historySize.value)));
+showDialogue();
 window.addEventListener("hashchange", go);
 $("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();

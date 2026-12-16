@@ -1,0 +1,850 @@
+{
+  "version": "holdout-v3",
+  "as_of": "2026-09-16T18:00:00+08:00",
+  "documents": [
+    {
+      "id": "d01",
+      "category": "models",
+      "title": "砚桥 YanQiao 2.4 发布，支持双栏竖排古籍识别",
+      "summary": "这款 4B 视觉模型可以离线识别线装书扫描页。识别器先判断左右栏的阅读顺序，再将夹注附到相应正文。单页推理需要 6 GB 显存。",
+      "published": "2026-09-16T14:20:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d02",
+      "category": "papers",
+      "title": "SaltLoom restores coral reef audio after packet loss",
+      "summary": "A masked denoiser fills gaps up to 120 ms long in underwater recordings. The authors evaluate the method on two reef sites by comparing reconstructed sound with intact hydrophone tracks.",
+      "published": "2026-09-16T12:10:00+08:00"
+    },
+    {
+      "id": "d03",
+      "category": "engineering",
+      "title": "木槿栈 MallowStack 5.1 增加按区域回滚的选项",
+      "summary": "运维人员可以在控制台选中单个服务区域，将推理配置回退到最近三个快照之一。其他区域继续使用当前配置。",
+      "published": "2026-09-16T00:00:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d04",
+      "category": "models",
+      "title": "LindenASR 1.8 streams mixed Mandarin and Cantonese speech",
+      "summary": "The 1.6B speech model transcribes bilingual conversations as they arrive. On the team's call recordings, the median delay to the first partial transcript was 240 ms.",
+      "published": "2026-09-16T08:10:00+08:00",
+      "saved": false
+    },
+    {
+      "id": "d05",
+      "category": "papers",
+      "title": "DewBench 检验换乘问答如何处理站台信息冲突",
+      "summary": "论文给出 640 组火车站换乘问题。临时广播和固定时刻表冲突时，参考答案以广播为准，还要注明使用了哪条广播。",
+      "published": "2026-09-16T15:30:00+08:00"
+    },
+    {
+      "id": "d06",
+      "category": "engineering",
+      "title": "FjordCache 0.9 introduces tenant quotas for the prefix cache",
+      "summary": "Each tenant gets a ceiling on the number of prefix blocks it can reserve. Excess reservations return HTTP 429. A new metric reports reserved blocks per tenant.",
+      "published": "2026-09-16T17:30:00+08:00"
+    },
+    {
+      "id": "d07",
+      "category": "models",
+      "title": "苔阶 MossStep 3B 用触觉调整机械臂握力",
+      "summary": "新模型读取夹爪指尖的压力阵列，在分拣水果时预测合适的抓握力度。部署版要求 4 GB 显存，可直接接入本地控制器。",
+      "published": "2026-09-15T23:59:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d08",
+      "category": "papers",
+      "title": "ReedMend fills gaps in oral history tapes",
+      "summary": "The researchers train a waveform U-Net on digitized interviews. It repairs audio dropouts up to 80 ms without transcripts. Archivists rate the restored clips in a listening test.",
+      "published": "2026-09-15T05:20:00+08:00"
+    },
+    {
+      "id": "d09",
+      "category": "engineering",
+      "title": "竹篱 BambooRail 2.2 为训练语料增加离线脱敏",
+      "summary": "命令行工具逐行读取 JSONL，在本地将手机号码和学号替换为占位符。处理结束后输出两类字段各自的替换次数。",
+      "published": "2026-09-15T13:00:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d10",
+      "category": "models",
+      "title": "灯阵 LumaGrid Mini 发布港口集装箱箱号识别模型",
+      "summary": "这款 2B 模型从吊机相机的夜间照片中读取箱号，利用末位校验码标出可疑结果。单图推理占用 3 GB 显存。",
+      "published": "2026-09-15T09:52:00+08:00"
+    },
+    {
+      "id": "d11",
+      "category": "papers",
+      "title": "阶雨 StairRain 用回放检测智能体的工具调用死循环",
+      "summary": "在 1800 条执行轨迹中，研究者把连续四次以相同参数请求同一工具记为一次循环。标注员通过回放确认循环开始的位置。",
+      "published": "2026-09-15T00:00:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d12",
+      "category": "engineering",
+      "title": "SableDeploy 3.0 adds per-route rollback for inference services",
+      "summary": "Operators can restore the configuration for one API route independently of the other routes. The service retains the eight most recent snapshots for each route.",
+      "published": "2026-09-15T17:10:00+08:00"
+    },
+    {
+      "id": "d13",
+      "category": "models",
+      "title": "MossStep 7B predicts grip force from stereo depth",
+      "summary": "The model takes depth maps from a pair of cameras to estimate the grip needed to lift fragile parcels. The local inference package requires 8 GB of video memory.",
+      "published": "2026-09-14T00:00:00+08:00"
+    },
+    {
+      "id": "d14",
+      "category": "papers",
+      "title": "碎溪 BrookSplit 审计智能体并发工具调用的成本",
+      "summary": "研究覆盖 520 组并发任务。已发出请求但中途取消的工具调用按实际运行时长计费，排队期间取消的调用记为零。",
+      "published": "2026-09-14T15:20:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d15",
+      "category": "engineering",
+      "title": "JuniperRun 4.4 promotes jobs that wait in the inference queue",
+      "summary": "The scheduler raises a waiting job by one priority level every 45 seconds, up to the top level. The aging rule is enabled separately for each queue.",
+      "published": "2026-09-14T10:50:00+08:00"
+    },
+    {
+      "id": "d16",
+      "category": "models",
+      "title": "纸鹞 PaperKite-T 从扫描页中提取多张表格",
+      "summary": "这款 3B 文档模型可以分开同一页上的相邻表格，分别输出带行列坐标的 CSV 文件。团队给出的单页显存要求为 4 GB。",
+      "published": "2026-09-14T21:50:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d17",
+      "category": "papers",
+      "title": "EchoLedger attributes repeated tool calls to the right session",
+      "summary": "The paper studies 1200 agent runs. It identifies retries by matching the session ID and request hash, then counts the first successful call once when calculating the bill.",
+      "published": "2026-09-13T23:59:00+08:00"
+    },
+    {
+      "id": "d18",
+      "category": "engineering",
+      "title": "针叶 PineRoute 1.2 在推理网关合并小请求",
+      "summary": "新版网关将同一模型的请求拼成批次。首个请求最多等待 12 毫秒，凑齐 6 个请求就立即发往推理节点。",
+      "published": "2026-09-13T08:45:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d19",
+      "category": "models",
+      "title": "砚桥 YanQiao 2.3 开放票据识别权重",
+      "summary": "3B 视觉模型读取横排购物小票，输出商户名、交易日期和含税金额。单页离线识别需要 5 GB 显存。",
+      "published": "2026-09-12T11:30:00+08:00"
+    },
+    {
+      "id": "d20",
+      "category": "papers",
+      "title": "橙框 OrangeFrame 调换图例位置来检验图表问答",
+      "summary": "研究者制作了 420 对柱状图。每对仅交换图例中色块的排列顺序，保留颜色与数据系列的对应关系，检查回答是否稳定。",
+      "published": "2026-09-12T18:40:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d21",
+      "category": "engineering",
+      "title": "MallowStack 5.0 rolls out two-stage canary deployment",
+      "summary": "The deployment controller first sends 5 percent of inference traffic to a candidate build. After operator approval it sends 25 percent for a second round of checks.",
+      "published": "2026-09-11T06:18:00+08:00"
+    },
+    {
+      "id": "d22",
+      "category": "models",
+      "title": "潮砾 TidePebble 6B 发布海岸声景分类模型",
+      "summary": "模型以五秒录音为输入，在浪声、船笛、海鸟鸣叫等 14 类声音中选出最可能的类别，附带对应置信度。",
+      "published": "2026-09-11T17:04:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d23",
+      "category": "papers",
+      "title": "HollowPath tests layout-aware translation of museum labels",
+      "summary": "In a blind review of 96 bilingual exhibit labels, curators judge whether the model keeps the artwork title separate from its description. The method passes text box positions to the translator.",
+      "published": "2026-09-10T16:15:00+08:00"
+    },
+    {
+      "id": "d24",
+      "category": "engineering",
+      "title": "墨汀 InkPort SDK 1.6 为 OCR 结果附上原页位置",
+      "summary": "文档解析接口返回每个文本块在源 PDF 中的页码和矩形坐标。页码从 1 开始，坐标以页面左上角为原点。",
+      "published": "2026-09-10T09:32:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d25",
+      "category": "models",
+      "title": "NoriSketch 0.6 converts hand-drawn line art to vector paths",
+      "summary": "The 2B image model traces black strokes on a white page and emits editable SVG curves. A separate layer holds each connected component.",
+      "published": "2026-09-09T12:34:00+08:00"
+    },
+    {
+      "id": "d26",
+      "category": "papers",
+      "title": "山册 AtlasPage 校正长文档目录与正文的页码偏移",
+      "summary": "研究者收集 1300 份带封面和前言的扫描手册。系统通过对齐目录条目与章节标题推算偏移量，再跳转到正文对应页。",
+      "published": "2026-09-08T15:15:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d27",
+      "category": "engineering",
+      "title": "FjordCache 0.8 压缩转存到主机的 KV 缓存",
+      "summary": "缓存服务在 CPU 上把移出显存的键值块从 16 位压到 8 位，重新调入显存前再展开。管理员可以按模型开启该功能。",
+      "published": "2026-09-08T19:30:00+08:00"
+    },
+    {
+      "id": "d28",
+      "category": "models",
+      "title": "LindenASR 1.7 ships file transcription for Mandarin and English",
+      "summary": "The 1.3B speech model processes a complete audio file containing both languages. Output consists of timestamped sentences with speaker tags.",
+      "published": "2026-09-07T00:00:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d29",
+      "category": "papers",
+      "title": "LakePilot links text-to-SQL answers to supporting rows",
+      "summary": "On 700 database questions, the system attaches source table names and row numbers to each result. Reviewers use those references to check the generated answer.",
+      "published": "2026-09-07T16:00:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d30",
+      "category": "engineering",
+      "title": "砂砾流 GritFlow 2.5 推出动态拼批",
+      "summary": "推理代理把请求暂存至多 20 毫秒。每批上限为 16 个请求，达到上限后直接发送，无需等满时间窗口。",
+      "published": "2026-09-06T23:59:00+08:00"
+    },
+    {
+      "id": "d31",
+      "category": "models",
+      "title": "BerylCaption R2 narrates silent video clips",
+      "summary": "The model writes a spoken-style description of the visible action in clips up to 12 seconds long. A user glossary supplies preferred names for recurring characters.",
+      "published": "2026-09-06T09:43:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d32",
+      "category": "papers",
+      "title": "萤轨 GlowTrace 交换视频片段来测试事件顺序判断",
+      "summary": "论文构造了 1150 对烹饪视频。研究者对调两个操作片段，要求模型指出哪一步在前，用来检验时间推理能力。",
+      "published": "2026-09-04T17:00:00+08:00"
+    },
+    {
+      "id": "d33",
+      "category": "engineering",
+      "title": "RillStore 1.3 archives inference traces in cold storage",
+      "summary": "By default the service moves trace logs to a cold tier after 21 days. Operators can bring back a single trace using its trace ID.",
+      "published": "2026-09-03T10:23:00+08:00",
+      "saved": true
+    },
+    {
+      "id": "d34",
+      "category": "models",
+      "title": "楂栖 HawPerch V1 重新排列双页扫描件的脚注",
+      "summary": "1.3B 模型根据上标编号把跨页脚注接回对应段落，导出带链接的 Markdown。团队建议预留 2 GB 显存。",
+      "published": "2026-09-02T14:05:00+08:00"
+    },
+    {
+      "id": "d35",
+      "category": "papers",
+      "title": "CloudSift checks weather descriptions against time-lapse skies",
+      "summary": "The researchers pair 380 rooftop image sequences with short weather reports. Annotators mark whether each report gets the order of cloud cover changes right.",
+      "published": "2026-09-01T11:20:00+08:00"
+    },
+    {
+      "id": "d36",
+      "category": "engineering",
+      "title": "JuniperRun 4.3 支持为推理队列设置固定权重",
+      "summary": "调度器按权重分配可用的执行槽位。示例配置给交互队列三个份额，给离线队列一个份额，权重在重载配置时更新。",
+      "published": "2026-08-31T16:35:00+08:00",
+      "saved": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "q001",
+      "group": "direct_zh",
+      "question": "楂栖 HawPerch V1 靠什么把跨页脚注接回原来的段落？",
+      "expected": ["d34"]
+    },
+    {
+      "id": "q002",
+      "group": "direct_zh",
+      "question": "带封面和前言的扫描手册，山册是怎么推算目录页码偏移量的？",
+      "expected": ["d26"]
+    },
+    {
+      "id": "q003",
+      "group": "direct_zh",
+      "question": "竹篱 2.2 离线处理 JSONL 时会替换哪两类字段？",
+      "expected": ["d09"]
+    },
+    {
+      "id": "q004",
+      "group": "direct_zh",
+      "question": "海岸声景分类那款模型一次听多长的录音，能分多少类声音？",
+      "expected": ["d22"]
+    },
+    {
+      "id": "q005",
+      "group": "direct_zh",
+      "question": "萤轨的烹饪视频测试是怎么制造事件顺序变化的？",
+      "expected": ["d32"]
+    },
+    {
+      "id": "q006",
+      "group": "direct_zh",
+      "question": "灯阵 LumaGrid Mini 怎么发现夜间照片里的箱号可能读错了？",
+      "expected": ["d10"]
+    },
+    {
+      "id": "q007",
+      "group": "direct_zh",
+      "question": "碎溪的成本审计里，在队列中取消的工具调用和运行中取消的分别怎么算钱？",
+      "expected": ["d14"]
+    },
+    {
+      "id": "q008",
+      "group": "direct_zh",
+      "question": "JuniperRun 4.3 的配置示例给交互队列和离线队列分了多少份额？",
+      "expected": ["d36"]
+    },
+    {
+      "id": "q009",
+      "group": "direct_en",
+      "question": "How many rooftop image sequences did CloudSift pair with weather reports?",
+      "expected": ["d35"]
+    },
+    {
+      "id": "q010",
+      "group": "direct_en",
+      "question": "What format does NoriSketch emit, and how are connected components organized?",
+      "expected": ["d25"]
+    },
+    {
+      "id": "q011",
+      "group": "direct_en",
+      "question": "How often does JuniperRun 4.4 raise the priority of a waiting job?",
+      "expected": ["d15"]
+    },
+    {
+      "id": "q012",
+      "group": "direct_en",
+      "question": "How long can a silent clip be for BerylCaption R2 to describe it?",
+      "expected": ["d31"]
+    },
+    {
+      "id": "q013",
+      "group": "direct_en",
+      "question": "Which two identifiers does EchoLedger use to recognize a retry?",
+      "expected": ["d17"]
+    },
+    {
+      "id": "q014",
+      "group": "direct_en",
+      "question": "How many snapshots can SableDeploy 3.0 keep for each API route?",
+      "expected": ["d12"]
+    },
+    {
+      "id": "q015",
+      "group": "direct_en",
+      "question": "How did the researchers test whether SaltLoom reconstructed the reef audio accurately?",
+      "expected": ["d02"]
+    },
+    {
+      "id": "q016",
+      "group": "direct_en",
+      "question": "In the HollowPath blind review, what did the curators check about the translated exhibit labels?",
+      "expected": ["d23"]
+    },
+    {
+      "id": "q017",
+      "group": "cross_language",
+      "question": "RillStore 默认多久会把推理跟踪日志转入冷存储？",
+      "expected": ["d33"]
+    },
+    {
+      "id": "q018",
+      "group": "cross_language",
+      "question": "ReedMend 修补口述史磁带时，需要先准备文字转录稿吗？",
+      "expected": ["d08"]
+    },
+    {
+      "id": "q019",
+      "group": "cross_language",
+      "question": "LakePilot 给数据库问题的答案加了哪些信息，能让评审找到原始记录？",
+      "expected": ["d29"]
+    },
+    {
+      "id": "q020",
+      "group": "cross_language",
+      "question": "MossStep 7B 估算抓握力度时用的深度图来自几个相机？",
+      "expected": ["d13"]
+    },
+    {
+      "id": "q021",
+      "group": "cross_language",
+      "question": "FjordCache 0.9 里某个租户预留的前缀块超出配额会收到什么状态码？",
+      "expected": ["d06"]
+    },
+    {
+      "id": "q022",
+      "group": "cross_language",
+      "question": "What changes between the two bar charts in each OrangeFrame pair?",
+      "expected": ["d20"]
+    },
+    {
+      "id": "q023",
+      "group": "cross_language",
+      "question": "How many consecutive identical tool calls count as a loop in StairRain?",
+      "expected": ["d11"]
+    },
+    {
+      "id": "q024",
+      "group": "cross_language",
+      "question": "Which file format does PaperKite-T use for the separate tables on a scanned page?",
+      "expected": ["d16"]
+    },
+    {
+      "id": "q025",
+      "group": "cross_language",
+      "question": "How long will PineRoute 1.2 hold the first request while it assembles a batch?",
+      "expected": ["d18"]
+    },
+    {
+      "id": "q026",
+      "group": "cross_language",
+      "question": "In DewBench, which source takes precedence if the train timetable disagrees with a station announcement?",
+      "expected": ["d05"]
+    },
+    {
+      "id": "q027",
+      "group": "compare_two",
+      "question": "砚桥 2.3 和砚桥 2.4 各自处理哪类扫描材料？单页显存需求相差多少？",
+      "expected": ["d19", "d01"]
+    },
+    {
+      "id": "q028",
+      "group": "compare_two",
+      "question": "Compare LindenASR 1.7 with 1.8. Which language pair and input mode does each release support?",
+      "expected": ["d28", "d04"]
+    },
+    {
+      "id": "q029",
+      "group": "compare_two",
+      "question": "木槿栈 5.1 与 SableDeploy 3.0 各自能按什么粒度回滚，能保留多少份快照？",
+      "expected": ["d03", "d12"]
+    },
+    {
+      "id": "q030",
+      "group": "compare_two",
+      "question": "Which can repair a longer audio gap, ReedMend or SaltLoom, and by how many milliseconds?",
+      "expected": ["d08", "d02"]
+    },
+    {
+      "id": "q031",
+      "group": "compare_two",
+      "question": "MossStep 3B 和 7B 预测握力分别需要什么传感器输入？本地部署各要多大显存？",
+      "expected": ["d07", "d13"]
+    },
+    {
+      "id": "q032",
+      "group": "compare_two",
+      "question": "FjordCache 0.8 和 0.9 分别对缓存做了什么改动？",
+      "expected": ["d27", "d06"]
+    },
+    {
+      "id": "q033",
+      "group": "compare_two",
+      "question": "橙框和萤轨都用了调换顺序的方法，它们分别调换了什么？",
+      "expected": ["d20", "d32"]
+    },
+    {
+      "id": "q034",
+      "group": "compare_two",
+      "question": "JuniperRun 4.3 与 4.4 对队列调度的调整有何区别？",
+      "expected": ["d36", "d15"]
+    },
+    {
+      "id": "q035",
+      "group": "compare_two",
+      "question": "针叶和砂砾流这两个拼批方案，首个请求最多要等多久，每批最多放几个？",
+      "expected": ["d18", "d30"]
+    },
+    {
+      "id": "q036",
+      "group": "compare_two",
+      "question": "InkPort SDK 和 LakePilot 都能追溯来源，它们各自提供哪些定位信息？",
+      "expected": ["d24", "d29"]
+    },
+    {
+      "id": "q037",
+      "group": "compare_two",
+      "question": "How do BrookSplit and EchoLedger account for cancelled calls and retries, respectively?",
+      "expected": ["d14", "d17"]
+    },
+    {
+      "id": "q038",
+      "group": "compare_two",
+      "question": "Which inputs and outputs distinguish LumaGrid Mini from NoriSketch 0.6?",
+      "expected": ["d10", "d25"]
+    },
+    {
+      "id": "q039",
+      "group": "compare_three",
+      "question": "把砚桥 2.4、纸鹞 PaperKite-T 和楂栖 V1 按显存需求从小到大排一下，分别列出容量。",
+      "expected": ["d01", "d16", "d34"]
+    },
+    {
+      "id": "q040",
+      "group": "compare_three",
+      "question": "StairRain、BrookSplit、EchoLedger 各自研究了多少条轨迹、多少组并发任务和多少次运行？",
+      "expected": ["d11", "d14", "d17"]
+    },
+    {
+      "id": "q041",
+      "group": "compare_three",
+      "question": "What material do DewBench, HollowPath and CloudSift each use for evaluation, and how large is each collection?",
+      "expected": ["d05", "d23", "d35"]
+    },
+    {
+      "id": "q042",
+      "group": "compare_three",
+      "question": "LindenASR 1.8、潮砾 6B 和 BerylCaption R2 分别把什么输入转换成什么输出？",
+      "expected": ["d04", "d22", "d31"]
+    },
+    {
+      "id": "q043",
+      "group": "follow_up",
+      "question": "那第二阶段是多少，还得谁批准？",
+      "expected": ["d21"],
+      "previous": "MallowStack 5.0 的灰度发布第一阶段给候选版本多少流量？"
+    },
+    {
+      "id": "q044",
+      "group": "follow_up",
+      "question": "它处理结束时会给出什么统计？",
+      "expected": ["d09"],
+      "previous": "竹篱 BambooRail 2.2 可以离线脱敏哪些字段？"
+    },
+    {
+      "id": "q045",
+      "group": "follow_up",
+      "question": "压缩后每个值还占几位？",
+      "expected": ["d27"],
+      "previous": "FjordCache 0.8 在哪里压缩转存的键值块？"
+    },
+    {
+      "id": "q046",
+      "group": "follow_up",
+      "question": "这款夜间识别模型有多大，推理要多少显存？",
+      "expected": ["d10"],
+      "previous": "灯阵 LumaGrid Mini 是怎么检查箱号的？"
+    },
+    {
+      "id": "q047",
+      "group": "follow_up",
+      "question": "What does it do with each connected component?",
+      "expected": ["d25"],
+      "previous": "Which vector format does NoriSketch 0.6 output?"
+    },
+    {
+      "id": "q048",
+      "group": "follow_up",
+      "question": "What is the video memory requirement for that version?",
+      "expected": ["d13"],
+      "previous": "What kind of cameras provide the input for MossStep 7B?"
+    },
+    {
+      "id": "q049",
+      "group": "scope",
+      "question": "今日的木槿栈更新能让管理员回退到最近几个快照？",
+      "expected": ["d03"],
+      "allowed": ["d01", "d02", "d03", "d04", "d05", "d06"]
+    },
+    {
+      "id": "q050",
+      "group": "scope",
+      "question": "昨日介绍的 StairRain 死循环检测用到了多少条执行轨迹？",
+      "expected": ["d11"],
+      "allowed": ["d07", "d08", "d09", "d10", "d11", "d12"]
+    },
+    {
+      "id": "q051",
+      "group": "scope",
+      "question": "本周那款依赖双相机深度图的 MossStep 有多少参数？",
+      "expected": ["d13"],
+      "allowed": ["d01", "d02", "d03", "d04", "d05", "d06", "d07", "d08", "d09", "d10", "d11", "d12", "d13", "d14", "d15", "d16"]
+    },
+    {
+      "id": "q052",
+      "group": "scope",
+      "question": "上周发布的 LindenASR 支持哪两种语言混说？",
+      "expected": ["d28"],
+      "allowed": ["d17", "d18", "d19", "d20", "d21", "d22", "d23", "d24", "d25", "d26", "d27", "d28", "d29"]
+    },
+    {
+      "id": "q053",
+      "group": "scope",
+      "question": "在我的收藏里找一下 RillStore，要恢复一条归档记录用哪个标识？",
+      "expected": ["d33"],
+      "allowed": ["d01", "d03", "d07", "d09", "d11", "d14", "d16", "d18", "d20", "d22", "d24", "d26", "d28", "d29", "d31", "d33", "d36"]
+    },
+    {
+      "id": "q054",
+      "group": "scope",
+      "question": "只查论文，LakePilot 测试了多少个数据库问题？",
+      "expected": ["d29"],
+      "allowed": ["d02", "d05", "d08", "d11", "d14", "d17", "d20", "d23", "d26", "d29", "d32", "d35"]
+    },
+    {
+      "id": "q055",
+      "group": "scope",
+      "question": "从模型发布里找出砚桥识别购物小票的版本，它会输出哪些字段？",
+      "expected": ["d19"],
+      "allowed": ["d01", "d04", "d07", "d10", "d13", "d16", "d19", "d22", "d25", "d28", "d31", "d34"]
+    },
+    {
+      "id": "q056",
+      "group": "scope",
+      "question": "只看工程动态，InkPort SDK 返回的原始页码是从几开始算的？",
+      "expected": ["d24"],
+      "allowed": ["d03", "d06", "d09", "d12", "d15", "d18", "d21", "d24", "d27", "d30", "d33", "d36"]
+    },
+    {
+      "id": "q057",
+      "group": "scope",
+      "question": "在我收藏的消息中，今日发布的砚桥更新会如何处理夹注？",
+      "expected": ["d01"],
+      "allowed": ["d01", "d03"]
+    },
+    {
+      "id": "q058",
+      "group": "scope",
+      "question": "昨日的工程动态里，竹篱和 SableDeploy 分别带来了什么新功能？",
+      "expected": ["d09", "d12"],
+      "allowed": ["d09", "d12"]
+    },
+    {
+      "id": "q059",
+      "group": "scope",
+      "question": "我收藏的论文里，上周发布的 OrangeFrame 和 AtlasPage 的评测数据各有多大？",
+      "expected": ["d20", "d26"],
+      "allowed": ["d20", "d26", "d29"]
+    },
+    {
+      "id": "q060",
+      "group": "scope",
+      "question": "本周的模型发布中，比较一下苔阶 3B 和灯阵 Mini 的显存需求。",
+      "expected": ["d07", "d10"],
+      "allowed": ["d01", "d04", "d07", "d10", "d13", "d16"]
+    },
+    {
+      "id": "q061",
+      "group": "scope",
+      "question": "在上周的论文里，EchoLedger 对重试成功的工具调用怎么计费？",
+      "expected": ["d17"],
+      "allowed": ["d17", "d20", "d23", "d26", "d29"]
+    },
+    {
+      "id": "q062",
+      "group": "scope",
+      "question": "查一下上周的工程动态，针叶在攒够几个请求的时候直接发送？",
+      "expected": ["d18"],
+      "allowed": ["d18", "d21", "d24", "d27"]
+    },
+    {
+      "id": "q063",
+      "group": "scope",
+      "question": "今日的论文里有一项关于车站换乘问答的评测，它包含多少组问题？",
+      "expected": ["d05"],
+      "allowed": ["d02", "d05"]
+    },
+    {
+      "id": "q064",
+      "group": "scope",
+      "question": "只看收藏的工程动态，JuniperRun 的队列权重在什么时候更新？",
+      "expected": ["d36"],
+      "allowed": ["d03", "d09", "d18", "d24", "d33", "d36"]
+    },
+    {
+      "id": "q065",
+      "group": "unsupported_entity",
+      "question": "木槿栈 MallowStack 5.2 可以从多少个配置快照中选择回滚？",
+      "expected": []
+    },
+    {
+      "id": "q066",
+      "group": "unsupported_entity",
+      "question": "MossStep 13B 的本地部署需要多大显存？",
+      "expected": []
+    },
+    {
+      "id": "q067",
+      "group": "unsupported_entity",
+      "question": "What is the maximum clip length supported by BerylCaption R3?",
+      "expected": []
+    },
+    {
+      "id": "q068",
+      "group": "unsupported_entity",
+      "question": "FjordCache 1.0 的租户前缀缓存配额按什么单位计算？",
+      "expected": []
+    },
+    {
+      "id": "q069",
+      "group": "unsupported_entity",
+      "question": "DewBank 的车站换乘问答数据集有多少条？",
+      "expected": []
+    },
+    {
+      "id": "q070",
+      "group": "unsupported_entity",
+      "question": "How many milliseconds of missing reef audio can SeaLoom restore?",
+      "expected": []
+    },
+    {
+      "id": "q071",
+      "group": "unsupported_entity",
+      "question": "灯阵 LumaGrid Pro 在夜间识别箱号时用的是什么相机？",
+      "expected": []
+    },
+    {
+      "id": "q072",
+      "group": "unsupported_entity",
+      "question": "墨汀 InkPort SDK 1.7 将页码的起始值设成了多少？",
+      "expected": []
+    },
+    {
+      "id": "q073",
+      "group": "unsupported_topic",
+      "question": "哪款视觉模型能识别藏文碑刻拓片，并自动补全破损的字？",
+      "expected": []
+    },
+    {
+      "id": "q074",
+      "group": "unsupported_topic",
+      "question": "Which model turns a spoken description into a silent animated video?",
+      "expected": []
+    },
+    {
+      "id": "q075",
+      "group": "unsupported_topic",
+      "question": "有没有根据换乘人流预测站台拥挤程度的评测？",
+      "expected": []
+    },
+    {
+      "id": "q076",
+      "group": "unsupported_topic",
+      "question": "What benchmark compares automatic SQL index selection on large databases?",
+      "expected": []
+    },
+    {
+      "id": "q077",
+      "group": "unsupported_topic",
+      "question": "有没有能把多个推理节点的 KV 缓存通过光纤实时同步的工具？",
+      "expected": []
+    },
+    {
+      "id": "q078",
+      "group": "unsupported_topic",
+      "question": "哪项更新让推理队列按每个任务的耗电量收费？",
+      "expected": []
+    },
+    {
+      "id": "q079",
+      "group": "unsupported_topic",
+      "question": "Which study tests whether generated weather reports improve crop yield forecasts?",
+      "expected": []
+    },
+    {
+      "id": "q080",
+      "group": "unsupported_topic",
+      "question": "有没有把博物馆展签照片转换成盲文点阵文件的模型？",
+      "expected": []
+    },
+    {
+      "id": "q081",
+      "group": "unsupported_scope",
+      "question": "只查上周的消息，GritFlow 2.5 的拼批等待窗口是多久？",
+      "expected": [],
+      "allowed": ["d17", "d18", "d19", "d20", "d21", "d22", "d23", "d24", "d25", "d26", "d27", "d28", "d29"]
+    },
+    {
+      "id": "q082",
+      "group": "unsupported_scope",
+      "question": "今日有介绍苔阶 MossStep 3B 触觉输入的消息吗？",
+      "expected": [],
+      "allowed": ["d01", "d02", "d03", "d04", "d05", "d06"]
+    },
+    {
+      "id": "q083",
+      "group": "unsupported_scope",
+      "question": "本周有 EchoLedger 计算重试工具调用费用的研究吗？",
+      "expected": [],
+      "allowed": ["d01", "d02", "d03", "d04", "d05", "d06", "d07", "d08", "d09", "d10", "d11", "d12", "d13", "d14", "d15", "d16"]
+    },
+    {
+      "id": "q084",
+      "group": "unsupported_scope",
+      "question": "昨日木槿栈 5.1 按区域回滚的更新具体怎么用？",
+      "expected": [],
+      "allowed": ["d07", "d08", "d09", "d10", "d11", "d12"]
+    },
+    {
+      "id": "q085",
+      "group": "unsupported_scope",
+      "question": "只找我的收藏，LindenASR 1.8 首段转写的延迟是多少？",
+      "expected": [],
+      "allowed": ["d01", "d03", "d07", "d09", "d11", "d14", "d16", "d18", "d20", "d22", "d24", "d26", "d28", "d29", "d31", "d33", "d36"]
+    },
+    {
+      "id": "q086",
+      "group": "unsupported_scope",
+      "question": "只看工程动态，SaltLoom 的水下音频修复最大支持多少毫秒的缺口？",
+      "expected": [],
+      "allowed": ["d03", "d06", "d09", "d12", "d15", "d18", "d21", "d24", "d27", "d30", "d33", "d36"]
+    },
+    {
+      "id": "q087",
+      "group": "unsupported_scope",
+      "question": "只从论文里查，纸鹞 PaperKite-T 怎么输出同页的多张表格？",
+      "expected": [],
+      "allowed": ["d02", "d05", "d08", "d11", "d14", "d17", "d20", "d23", "d26", "d29", "d32", "d35"]
+    },
+    {
+      "id": "q088",
+      "group": "unsupported_scope",
+      "question": "只看模型发布，橙框 OrangeFrame 的图例换序测试用了多少对柱状图？",
+      "expected": [],
+      "allowed": ["d01", "d04", "d07", "d10", "d13", "d16", "d19", "d22", "d25", "d28", "d31", "d34"]
+    },
+    {
+      "id": "q089",
+      "group": "unsupported_follow_up",
+      "question": "这个项目的 5.3 版把第一阶段流量设为多少？",
+      "expected": [],
+      "previous": "MallowStack 5.0 的两阶段灰度发布怎么分配流量？"
+    },
+    {
+      "id": "q090",
+      "group": "unsupported_follow_up",
+      "question": "它的 1.5 版最多能把几个请求拼成一批？",
+      "expected": [],
+      "previous": "针叶 PineRoute 1.2 的推理网关如何合并请求？"
+    }
+  ]
+}

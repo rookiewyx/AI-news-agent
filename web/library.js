@@ -1,5 +1,14 @@
 const pageSize = 12;
-const privacy = "只保存你手动确认的内容。问答默认不使用记忆。启用后，调用模型时会发送置顶及匹配的记忆片段，每次最多 3 条。置顶内容即使与问题无关也可能发送。";
+const privacy = "默认关闭。启用后每轮最多向模型发送 3 条记忆片段，置顶内容即使与问题无关也可能发送。标为「仅本地」的记忆可在此搜索，置顶也不会自动发送。";
+
+function localReason(note) {
+  switch (note.local_only_reason) {
+    case "sensitive": return "可能含有敏感信息";
+    case "instruction": return "可能含有指令";
+    case "user": return "由你设置";
+    default: return "";
+  }
+}
 
 export function createLibrary({api, node, link, toast}) {
   function button(text, action, style = "button outline") {
@@ -54,7 +63,8 @@ export function createLibrary({api, node, link, toast}) {
     const view = popup(note.id ? "编辑记忆" : "保存为长期记忆");
     const title = node("input", "library-input");
     const content = node("textarea", "library-input");
-    const pinned = checkbox("置顶，问答时优先使用", note.pinned || false);
+    const pinned = checkbox("置顶，允许召回时优先使用", note.pinned || false);
+    const local = checkbox("仅本地，排除自动召回", note.exclude_from_recall || false);
     const heading = node("label", "library-field", "标题 · 最多 120 字");
     const text = node("label", "library-field", "内容 · 最多 3000 字");
     title.value = note.title || "";
@@ -62,17 +72,25 @@ export function createLibrary({api, node, link, toast}) {
     content.rows = 7;
     heading.append(title);
     text.append(content);
-    view.body.append(node("p", "library-hint", privacy), heading, text, pinned.label);
+    view.body.append(heading, text, pinned.label, local.label);
+    const reason = localReason(note);
+    if (reason) view.body.append(node("p", "library-hint", "当前仅本地 · " + reason));
+    view.body.append(node("p", "library-hint",
+      "记忆原文保存在本机。启用记忆后，片段可能随问答发送给模型。疑似含敏感信息或指令的记忆会自动设为仅本地。检查可能漏判，私人内容请主动勾选。"));
     function save() {
-      const payload = {title: title.value.trim(), content: content.value.trim(), pinned: pinned.input.checked};
+      const payload = {title: title.value.trim(), content: content.value.trim(), pinned: pinned.input.checked,
+        exclude_from_recall: local.input.checked};
       for (const [field, value, max] of [[title, payload.title, 120], [content, payload.content, 3000]]) {
         field.setCustomValidity(!value ? "请填写内容" : Array.from(value).length > max ? "请精简至 " + max + " 字以内" : "");
         if (!field.reportValidity()) return;
       }
       view.run(async () => {
-        await api(note.id ? "memories/" + encodeURIComponent(note.id) : "memories", note.id ? "PUT" : "POST", payload);
+        const saved = await api(note.id ? "memories/" + encodeURIComponent(note.id) : "memories",
+          note.id ? "PUT" : "POST", payload);
         view.dialog.close();
-        afterSave();
+        const reason = localReason(saved);
+        const status = note.id ? "记忆已更新" : "记忆已保存";
+        afterSave(reason ? status + " · 仅本地（" + reason + "）" : status);
       }, "正在保存…");
     }
     view.footer.append(button("取消", () => view.dialog.close()), button("确认保存", save, "button primary"));
@@ -81,7 +99,7 @@ export function createLibrary({api, node, link, toast}) {
 
   function saveAnswer(question, answer) {
     // Keep the entire draft for review, including answers that need shortening.
-    editor({title: question.replace(/\s+/g, " ").trim(), content: answer}, () => toast("已保存到长期记忆"));
+    editor({title: question.replace(/\s+/g, " ").trim(), content: answer}, toast);
   }
 
   function openMemories() {
@@ -98,18 +116,20 @@ export function createLibrary({api, node, link, toast}) {
     search.append(query, node("button", "button outline", "搜索"));
     const list = node("div");
     view.body.append(settings, search, list);
-    view.footer.append(button("新增记忆", () => editor({}, () => {
+    view.footer.append(button("新增记忆", () => editor({}, message => {
       query.value = "";
-      reload("记忆已保存");
+      reload(message);
     }), "button primary"));
 
     function entry(item) {
       const card = node("details", "library-note");
       const summary = node("summary");
       if (item.pinned) summary.append(node("span", "pill", "置顶"));
+      const reason = localReason(item);
+      if (reason) summary.append(node("span", "pill library-local", "仅本地 · " + reason));
       summary.append(node("strong", "", item.title));
       const actions = node("div", "library-row");
-      actions.append(button("编辑", () => editor(item, () => reload("记忆已更新")), "library-action"),
+      actions.append(button("编辑", () => editor(item, reload), "library-action"),
         button("删除", () => {
           if (!window.confirm("确认删除这条记忆？\n" + item.title)) return;
           view.run(async () => {
@@ -129,7 +149,9 @@ export function createLibrary({api, node, link, toast}) {
 
     function reload(message = "") {
       view.run(async () => {
-        const data = await api("memories?q=" + encodeURIComponent(query.value.trim()));
+        // Keep sensitive search terms out of HTTP access logs.
+        const q = query.value.trim();
+        const data = await (q ? api("memories/search", "POST", {q}) : api("memories"));
         enabled.input.checked = data.enabled;
         enabled.input.disabled = false;
         list.replaceChildren(...data.items.map(entry));
@@ -159,8 +181,8 @@ export function createLibrary({api, node, link, toast}) {
   function memoryPanel(items) {
     if (!items?.length) return null;
     const panel = node("details", "library-context");
-    panel.append(node("summary", "", "本轮个人上下文 · " + items.length + " 条记忆"),
-      node("p", "library-hint", "仅用于理解你的偏好和背景，不作为事实依据。"));
+    panel.append(node("summary", "", "本地匹配 · " + items.length + " 条记忆"),
+      node("p", "library-hint", "这里只显示本地匹配的片段。实际发送给模型的内容还取决于执行阶段和上下文预算。记忆仅供理解偏好，不作为事实依据。"));
     for (const item of items) {
       panel.append(node("strong", "", item.title), node("p", "library-copy", item.content));
     }

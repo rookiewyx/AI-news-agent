@@ -1,0 +1,1 @@
+"""Local Frontier Radar application."""

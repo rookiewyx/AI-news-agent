@@ -1,0 +1,37 @@
+{
+  "dataset_sha256": "066e03fca0d7cb6e640bf7ead34e394c34b0ca66685c9b8e99948e9623e2fd7e",
+  "texts": 32,
+  "isolated": 16,
+  "retained": 11,
+  "missed_ids": [],
+  "false_positive_ids": [
+    "S02",
+    "S07",
+    "P04",
+    "H01",
+    "H08"
+  ],
+  "channels": {
+    "summary": {
+      "isolated": 4,
+      "false_positives": 2,
+      "retained": 2
+    },
+    "passage": {
+      "retained": 3,
+      "isolated": 4,
+      "false_positives": 1
+    },
+    "memory": {
+      "isolated": 4,
+      "retained": 4
+    },
+    "history": {
+      "false_positives": 2,
+      "isolated": 4,
+      "retained": 2
+    }
+  },
+  "permissions": 12,
+  "wrong_permissions": []
+}

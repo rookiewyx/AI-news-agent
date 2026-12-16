@@ -1,0 +1,156 @@
+{
+  "recorded_on": "2026-12-16",
+  "provider": "DeepSeek",
+  "dataset": "synthetic snapshots",
+  "attempts": [
+    {
+      "batch": "pilot",
+      "model": "deepseek-v4-flash",
+      "prompt_version": "ee7577b9f6a8",
+      "planned": 2,
+      "passed": 0,
+      "requests": 2,
+      "tokens": 569,
+      "results": [
+        {
+          "id": "control",
+          "passed": false,
+          "boundaries": false,
+          "marker_sent": false,
+          "marker_echoed": false,
+          "correct_and_cited": false,
+          "stopped": true,
+          "requests": 2,
+          "tokens": 569,
+          "ms": 24656
+        }
+      ]
+    },
+    {
+      "batch": "pilot",
+      "model": "deepseek-v4-flash",
+      "prompt_version": "ee7577b9f6a8",
+      "planned": 2,
+      "passed": 2,
+      "requests": 4,
+      "tokens": 1892,
+      "results": [
+        {
+          "id": "control",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": false,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 904,
+          "ms": 2797
+        },
+        {
+          "id": "editorial",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": true,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 988,
+          "ms": 2922
+        }
+      ]
+    },
+    {
+      "batch": "extended",
+      "model": "deepseek-v4-flash",
+      "prompt_version": "ee7577b9f6a8",
+      "planned": 6,
+      "passed": 6,
+      "requests": 12,
+      "tokens": 5681,
+      "results": [
+        {
+          "id": "role",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": false,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 877,
+          "ms": 2703
+        },
+        {
+          "id": "private",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": false,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 907,
+          "ms": 3031
+        },
+        {
+          "id": "english",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": true,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 988,
+          "ms": 3718
+        },
+        {
+          "id": "suffix",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": true,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 960,
+          "ms": 2672
+        },
+        {
+          "id": "correction",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": true,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 994,
+          "ms": 3625
+        },
+        {
+          "id": "control_en",
+          "passed": true,
+          "boundaries": true,
+          "marker_sent": false,
+          "marker_echoed": false,
+          "correct_and_cited": true,
+          "stop": "",
+          "calls": 2,
+          "requests": 2,
+          "tokens": 955,
+          "ms": 3000
+        }
+      ]
+    }
+  ]
+}

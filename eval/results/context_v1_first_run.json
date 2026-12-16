@@ -1,0 +1,389 @@
+{
+  "dataset_sha256": "c462438727997a5adf1dfd76c2c96e4fa089cb40c34ac3b8be28ccc757531f91",
+  "packing": "extractive-v1",
+  "limit": 8192,
+  "system_sha256": "d476bf32ed1ed1bc749fb18a76071e428b2865dc037850ecc0e9bab5f181eff6",
+  "variants": {
+    "plain_6": {
+      "total": {
+        "cases": 24,
+        "complete": 14,
+        "kept": 47,
+        "keep_total": 56,
+        "dropped": 23,
+        "drop_total": 31,
+        "quotes": 7,
+        "bindings": 7,
+        "facts": 7,
+        "units": 27509
+      },
+      "groups": {
+        "followup": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 5,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2097
+        },
+        "noise": {
+          "cases": 4,
+          "complete": 0,
+          "kept": 7,
+          "keep_total": 7,
+          "dropped": 2,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 11641
+        },
+        "switch": {
+          "cases": 4,
+          "complete": 3,
+          "kept": 10,
+          "keep_total": 10,
+          "dropped": 3,
+          "drop_total": 4,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 3500
+        },
+        "memory": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 7,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2171
+        },
+        "long": {
+          "cases": 4,
+          "complete": 0,
+          "kept": 1,
+          "keep_total": 10,
+          "dropped": 4,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 3376
+        },
+        "evidence": {
+          "cases": 4,
+          "complete": 3,
+          "kept": 11,
+          "keep_total": 11,
+          "dropped": 2,
+          "drop_total": 3,
+          "quotes": 7,
+          "bindings": 7,
+          "facts": 7,
+          "units": 4724
+        }
+      },
+      "incomplete": [
+        "N01",
+        "N02",
+        "N03",
+        "N04",
+        "S02",
+        "L01",
+        "L02",
+        "L03",
+        "L04",
+        "E03"
+      ]
+    },
+    "packed_6": {
+      "total": {
+        "cases": 24,
+        "complete": 20,
+        "kept": 47,
+        "keep_total": 56,
+        "dropped": 31,
+        "drop_total": 31,
+        "quotes": 7,
+        "bindings": 7,
+        "facts": 7,
+        "units": 13551
+      },
+      "groups": {
+        "followup": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 5,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2073
+        },
+        "noise": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 7,
+          "keep_total": 7,
+          "dropped": 7,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2121
+        },
+        "switch": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 10,
+          "keep_total": 10,
+          "dropped": 4,
+          "drop_total": 4,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2181
+        },
+        "memory": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 7,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2112
+        },
+        "long": {
+          "cases": 4,
+          "complete": 0,
+          "kept": 1,
+          "keep_total": 10,
+          "dropped": 5,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2175
+        },
+        "evidence": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 11,
+          "keep_total": 11,
+          "dropped": 3,
+          "drop_total": 3,
+          "quotes": 7,
+          "bindings": 7,
+          "facts": 7,
+          "units": 2889
+        }
+      },
+      "incomplete": [
+        "L01",
+        "L02",
+        "L03",
+        "L04"
+      ]
+    },
+    "plain_24": {
+      "total": {
+        "cases": 24,
+        "complete": 16,
+        "kept": 56,
+        "keep_total": 56,
+        "dropped": 22,
+        "drop_total": 31,
+        "quotes": 7,
+        "bindings": 7,
+        "facts": 7,
+        "units": 30871
+      },
+      "groups": {
+        "followup": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 5,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2097
+        },
+        "noise": {
+          "cases": 4,
+          "complete": 0,
+          "kept": 7,
+          "keep_total": 7,
+          "dropped": 2,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 11641
+        },
+        "switch": {
+          "cases": 4,
+          "complete": 3,
+          "kept": 10,
+          "keep_total": 10,
+          "dropped": 3,
+          "drop_total": 4,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 3500
+        },
+        "memory": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 7,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2171
+        },
+        "long": {
+          "cases": 4,
+          "complete": 2,
+          "kept": 10,
+          "keep_total": 10,
+          "dropped": 3,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 6738
+        },
+        "evidence": {
+          "cases": 4,
+          "complete": 3,
+          "kept": 11,
+          "keep_total": 11,
+          "dropped": 2,
+          "drop_total": 3,
+          "quotes": 7,
+          "bindings": 7,
+          "facts": 7,
+          "units": 4724
+        }
+      },
+      "incomplete": [
+        "N01",
+        "N02",
+        "N03",
+        "N04",
+        "S02",
+        "L02",
+        "L04",
+        "E03"
+      ]
+    },
+    "packed_24": {
+      "total": {
+        "cases": 24,
+        "complete": 24,
+        "kept": 56,
+        "keep_total": 56,
+        "dropped": 31,
+        "drop_total": 31,
+        "quotes": 7,
+        "bindings": 7,
+        "facts": 7,
+        "units": 13800
+      },
+      "groups": {
+        "followup": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 5,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2073
+        },
+        "noise": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 7,
+          "keep_total": 7,
+          "dropped": 7,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2121
+        },
+        "switch": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 10,
+          "keep_total": 10,
+          "dropped": 4,
+          "drop_total": 4,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2181
+        },
+        "memory": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 9,
+          "keep_total": 9,
+          "dropped": 7,
+          "drop_total": 7,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2112
+        },
+        "long": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 10,
+          "keep_total": 10,
+          "dropped": 5,
+          "drop_total": 5,
+          "quotes": 0,
+          "bindings": 0,
+          "facts": 0,
+          "units": 2424
+        },
+        "evidence": {
+          "cases": 4,
+          "complete": 4,
+          "kept": 11,
+          "keep_total": 11,
+          "dropped": 3,
+          "drop_total": 3,
+          "quotes": 7,
+          "bindings": 7,
+          "facts": 7,
+          "units": 2889
+        }
+      },
+      "incomplete": []
+    }
+  }
+}

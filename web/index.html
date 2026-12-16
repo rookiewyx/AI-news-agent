@@ -109,9 +109,20 @@
               <strong><i data-icon="spark"></i> 前沿雷达</strong>
               <button type="button" class="button outline" id="manage-memory">长期记忆</button>
               <label>对话模式 <select id="chat-mode"><option value="research">资讯研究</option><option value="general">通用问答</option></select></label>
+              <label>携带历史
+                <select id="chat-history" aria-describedby="history-hint" autocomplete="off">
+                  <option value="6" selected>最近 6 条</option>
+                  <option value="24">最近 24 条</option>
+                  <option value="0">不携带</option>
+                </select>
+              </label>
+              <small id="history-hint">仅本页有效，每轮问答计 2 条。两种模式各自保留历史，缩小范围会清除两边超出的缓存。长期记忆单独设置。</small>
             </header>
-            <div class="messages" id="messages" aria-live="polite">
+            <div class="messages" id="messages" aria-live="polite" aria-label="资讯研究">
               <p class="chat-placeholder">可以从「本周有哪些新论文」或「整理我收藏的 Agent 动态」开始。</p>
+            </div>
+            <div class="messages" id="general-messages" aria-live="polite" aria-label="通用问答" hidden>
+              <p class="chat-placeholder">可以在这里改写文本、制定计划或讨论技术问题。</p>
             </div>
             <form id="chat-form" class="chat-form">
               <input name="question" placeholder="输入问题" aria-label="输入问题" maxlength="600" required>
@@ -120,13 +131,15 @@
           </section>
         </div>
         <div class="view" data-view="reports" hidden>
-          <div class="page-title"><h1>专题研究</h1><p>选一个主题，核对简报中的结论和出处，确认后导出 Markdown。</p></div>
+          <div class="page-title"><h1>专题研究</h1><p>提交后可切换页面，任务会在后台执行。暂停或重启服务后，可手动继续。</p></div>
           <section class="panel">
             <form id="report-form" class="report-form">
-              <label>研究主题<input name="topic" placeholder="例如 Agent 工具调用、推理模型" maxlength="160" required></label>
+              <label>研究主题<input name="topic" placeholder="例如 DeepSeek-R1 vs ReAct" maxlength="160" required></label>
               <label>发布或更新于<select name="days"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="0">全部时间</option></select></label>
-              <button class="button primary" type="submit"><i data-icon="spark"></i> 生成草稿</button>
+              <label>规划方式<select name="planner" aria-describedby="planner-hint"><option value="local">本地规划</option><option value="model">模型规划</option></select></label>
+              <button class="button primary" type="submit"><i data-icon="spark"></i> 提交到后台</button>
             </form>
+            <p class="report-hint" id="planner-hint" aria-live="polite" hidden>模型规划会将主题发送给模型，最多增加一次规划请求。模型不可用或返回的计划无效时，会自动改用本地规划。</p>
             <p class="report-hint" id="report-hint"></p>
           </section>
           <div class="reports-layout">
@@ -137,11 +150,23 @@
         <div class="view" data-view="sources" hidden>
           <div class="page-title"><h1>来源与运行记录</h1><p>查看最近一次采集的来源状态，以及 Agent 的检索和引用步骤。</p></div>
           <section class="panel"><h2>运行概况</h2><p id="index-status"></p><div id="metrics"></div></section>
+          <section class="panel runs-panel policy-panel" aria-labelledby="policy-title">
+            <div class="section-header">
+              <h2 id="policy-title">检索策略优化</h2>
+              <button id="refresh-policy" type="button" class="more">刷新策略</button>
+            </div>
+            <div id="policy-notice" role="status"></div>
+            <div id="policy-content"><p class="report-hint">正在读取策略…</p></div>
+          </section>
+          <section class="panel runs-panel">
+            <h2>问答检索与专题执行</h2>
+            <div id="workflow-metrics" aria-live="polite"><p class="report-hint">正在读取统计…</p></div>
+          </section>
           <section class="panel runs-panel"><h2>资讯来源</h2><div id="sources-list"></div></section>
           <section class="panel runs-panel"><h2>最近运行</h2><div id="run-list"></div></section>
         </div>
         <div class="view" data-view="settings" hidden>
-          <div class="page-title"><h1>偏好设置</h1><p>关注主题会影响简报中的优先排序。</p></div>
+          <div class="page-title"><h1>偏好设置</h1><p>关注主题用于简报排序。启用模型后，资讯研究和通用问答生成回答时也会发送这些主题，独立于笔记召回开关。</p></div>
           <form id="prefs-form" class="panel settings-panel">
             <fieldset><legend>关注主题</legend><div id="topic-options" class="topic-options"></div></fieldset>
             <fieldset>
