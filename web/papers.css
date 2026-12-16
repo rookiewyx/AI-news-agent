@@ -1,0 +1,115 @@
+.papers-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 23vw, 340px);
+  align-items: start; gap: 18px;
+}
+.papers-main, .papers-side, .papers-layout .panel { min-width: 0; }
+.papers-layout fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.papers-layout legend { font-size: .85rem; font-weight: 650; padding: 0; }
+.papers-layout summary {
+  cursor: pointer; color: var(--text); font-size: .88rem; font-weight: 650; overflow-wrap: anywhere;
+}
+.papers-layout summary span { color: var(--muted); font-size: .8rem; font-weight: 500; margin-left: 4px; }
+.papers-layout .papers-hint { font-size: .81rem; color: var(--muted); margin: 9px 0 0; overflow-wrap: anywhere; }
+.papers-layout .papers-hint:empty { display: none; }
+.papers-layout .papers-error { color: #994426; }
+.papers-layout button:disabled { cursor: default; }
+.papers-switch {
+  display: flex; align-items: center; gap: 16px; margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.papers-switch button {
+  background: none; display: inline-flex; align-items: center; gap: 6px; font-size: .93rem;
+  font-weight: 680; color: var(--muted); padding: 0 4px 12px; margin-bottom: -1px;
+  border: 0; border-bottom: 3px solid transparent;
+}
+.papers-switch button[aria-pressed="true"] { border-color: #58822e; color: var(--forest); }
+.papers-search .search-form { background: #fcfdf9; border-radius: 10px; }
+.papers-search .search-form input { font-size: .94rem; }
+.papers-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.papers-options label {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; color: var(--text);
+  background: #fafbf7; border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; cursor: pointer;
+}
+.papers-options label:has(input:checked) { background: var(--lime-soft); border-color: #cfdfb8; color: #305226; }
+.papers-options input { margin: 0; accent-color: #456634; }
+#papers-fields { margin-top: 14px; }
+#papers-fields summary { font-size: .85rem; }
+#papers-online-form .search-form { margin-top: 14px; }
+.papers-results-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 21px 0 10px; flex-wrap: wrap;
+}
+.papers-results-head h2 { font-size: 1.06rem; }
+.papers-results-head label { font-size: .83rem; color: var(--muted); }
+.papers-results-head select {
+  border: 1px solid var(--line); padding: 6px 9px; margin-left: 3px; border-radius: 8px;
+  color: var(--text); background: white;
+}
+#papers-status { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+#papers-status:not(:empty) { margin-bottom: 12px; }
+#papers-status.papers-error { color: #994426; }
+#papers-status:has(div) { padding: 12px 14px; background: #fbfcf8; border-radius: 9px; border: 1px solid var(--line); }
+#papers-status > div { margin-top: 5px; }
+#papers-status .papers-source { color: #345d30; }
+.papers-main .article { padding: 16px 17px; overflow-wrap: anywhere; }
+.papers-main .article p { -webkit-line-clamp: 3; line-height: 1.65; }
+.paper-authors, .paper-metadata, .paper-reasons { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; }
+.paper-authors { color: var(--text); }
+.paper-metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; }
+.paper-metadata .more { font-size: inherit; }
+.paper-references {
+  grid-column: 1 / -1; margin-top: 5px; background: #f7f9f4; padding: 9px 12px; border-radius: 8px;
+}
+.paper-references summary { font-size: .83rem; color: #3b6130; }
+.paper-reference { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.paper-reference summary { font-weight: 500; color: var(--text); line-height: 1.55; }
+.paper-reference .article { margin-top: 8px; padding: 12px; border-radius: 8px; }
+.paper-reasons {
+  order: 1; border-top: 1px solid var(--line); margin-top: 5px;
+  padding-top: 8px; color: #486335;
+}
+.papers-side { display: grid; gap: 12px; }
+.papers-side .panel > summary { font-size: .98rem; color: var(--ink); }
+.papers-side .panel > summary span { float: right; line-height: 1.8; }
+.papers-side .button { width: 100%; font-size: .86rem; min-height: 36px; padding: 7px 10px; }
+.papers-side .button.primary, .papers-side .library-action { margin-top: 10px; }
+.papers-side .button.outline:hover { background: var(--lime-soft); }
+.papers-ratio {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 7px; margin-top: 12px;
+  color: var(--text); font-size: .81rem; font-variant-numeric: tabular-nums;
+}
+.papers-ratio progress {
+  width: 100%; height: 6px; grid-column: 1 / -1; accent-color: #779f40;
+  border: 0; border-radius: 6px; background: var(--paper); overflow: hidden;
+}
+.papers-ratio progress::-webkit-progress-bar { background: var(--paper); }
+.papers-ratio progress::-webkit-progress-value { background: #779f40; border-radius: 6px; }
+.papers-sources, #papers-backfill-area { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.papers-sources table {
+  margin-top: 8px; width: 100%; font-size: .79rem;
+  font-variant-numeric: tabular-nums; text-align: right; border-collapse: collapse;
+}
+.papers-sources th, .papers-sources td { padding: 4px 2px; overflow-wrap: anywhere; }
+.papers-sources th:first-child, .papers-sources td:first-child { text-align: left; }
+.papers-sources th { color: var(--muted); font-weight: 550; }
+#papers-backfill-area .papers-hint { margin-top: 0; }
+#papers-rss-list { display: grid; }
+@media (min-width: 681px) and (max-height: 700px) {
+  .sidebar { overflow-y: auto; }
+}
+@media (max-width: 1000px) {
+  .papers-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .papers-side { grid-row: 1; gap: 7px; }
+  .papers-side .panel { padding: 11px 14px; }
+  #papers-rss-list { display: flex; }
+}
+@media (max-width: 550px) {
+  .papers-layout .panel, .papers-main .article { padding: 12px; }
+  .papers-layout .search-form { gap: 0; padding: 5px; }
+  .papers-layout .search-form input { font-size: .87rem; }
+  .papers-layout .search-form .button { padding: 8px; font-size: .8rem; }
+  .papers-layout .search-form > span { display: none; }
+  .papers-options label { font-size: .8rem; padding: 5px 7px; }
+  .papers-switch button { padding-inline: 0; font-size: .85rem; }
+  .papers-main .article .meta { font-size: .74rem; }
+}

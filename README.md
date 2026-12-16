@@ -1,6 +1,8 @@
 # 前沿雷达 · 个人 AI 情报工作台
 
-从六个公开来源跟踪 AI 论文和工程动态。可以按日期追问、逐条核对回答的原文依据，也可以把一个主题保存为研究任务，核对草稿后导出 Markdown。
+面向需要持续跟踪 AI 技术的开发者和研究者。订阅论文与工程动态，主动补查漏掉的论文，按原文核对结论，最后把专题研究导出为带来源的 Markdown。资料、全文索引和个人记忆保存在本地。
+
+**查一组论文**　在「论文库 → 联网检索」输入 `agent memory`，勾选平台后点「检索并入库」。在卡片上查看来源、推荐依据和本库收录的参考文献。切回「本地论文」按作者、标题或编号复查。需要持续跟踪时，展开「arXiv 订阅」保存关注的学科。
 
 **快速演示**　在历史样例工作区打开「专题研究」，用默认的本地规划运行 `DeepSeek-R1 vs ReAct`。页面显示两次检索、去重并保存证据、生成草稿、核验共五步。没有模型密钥时生成本地摘录并核对来源。实时工作区请换成库中确实存在的两个主题。确认草稿后可导出 Markdown。
 
@@ -29,6 +31,23 @@ python -m venv .venv
 默认每天北京时间 08:00 采集。可以在 **偏好设置** 修改时间、关闭自动采集、设置关注主题。服务需要保持运行。当天成功过的来源会跳过后续定时补采。失败的来源先在 5 分钟后重试，仍失败则再等 30 分钟试一次。源状态、最近成功时间及同日补采计划保存在数据库中，重启后继续执行。手动采集会尝试所有来源。使用 `python main.py --no-schedule` 可临时禁用后台轮询。
 
 [OpenAPI 调试页面](http://127.0.0.1:8765/docs) 提供采集、检索、问答、收藏、偏好和运行记录接口。默认单实例，仅监听 `127.0.0.1`。数据库位于 `data/radar.sqlite3`，可在停止服务后备份。
+
+### 论文发现与数据质量
+
+| 入口 | 作用 | 访问外部平台的时机 |
+| --- | --- | --- |
+| arXiv 订阅 | 默认保留 `cs.AI`，可增减 `cs.CL`、`cs.LG`、`cs.IR`、`cs.MA`、`cs.SE`、`cs.CV`，至少保留一门 | 下次采集生效。Hugging Face Papers 和四个资讯源继续采集，取消订阅不会删除旧论文 |
+| 联网检索 | 在 [arXiv](https://info.arxiv.org/help/api/user-manual.html)、[OpenReview](https://openreview-py.readthedocs.io/en/stable/_modules/openreview/api/client.html#OpenReviewClient.search_notes)、[OpenAlex](https://help.openalex.org/api/authentication/) 中任选，默认只选 arXiv | 每次手动提交或翻页将关键词发给所选平台，每个平台每页最多 10 篇，网页最多查 10 页。成功的结果自动去重入库 |
+| 本地论文 | 按标题、摘要、作者、会议、arXiv 编号、DOI 或平台编号检索，按综合相关性或最近发布与修订排序 | 本地查询和展开本库参考文献都不联网。打开外链和主动解析全文会访问外部网站 |
+| 数据质量 | 统计实际收录的论文、独有来源、日期和作者等元数据覆盖、全文解析结果 | 仅在点击「补齐首发日期」时向 arXiv 发出最多 20 个缺日期的编号，轮换补查，保留原有修订与正文 |
+
+主动检索不用大模型。OpenAlex 可以匿名尝试，遇到配额限制可在 `.env` 中单独设置 `OPENALEX_API_KEY`，重启生效。arXiv 的 RSS、检索和补查在本进程内串行，相邻请求起始时间至少间隔 3 秒，见 [arXiv 访问规则](https://info.arxiv.org/help/api/tou.html)。各平台的相关性和字段完整度不同，OpenReview 只读取公开顶层投稿，缺少明确录用信息时不推测决定。OpenAlex 每篇最多保留 100 条有效参考文献编号，卡片最多展示 5 篇能在本库按 OpenAlex ID 匹配的论文。
+
+**合并与推荐**　优先按规范化的 arXiv 编号、DOI 和平台标识合并。仅标题相同不足以合并，需再核对首位作者或足够长的相同摘要。遇到指向多个既有条目的标识冲突时跳过，保留原收藏和引用。论文库综合排序结合检索词、关注方向、近期发布或修订、代码、公开录用或发表信息、被引次数，引用次数加分有上限。卡片列出命中的理由。该排序仅用于论文库，问答和专题继续走各自的证据检索流程。
+
+**指标口径**　统计排除演示数据。今日新增按北京时间首次入库日期计数。独有按来源通道计数，每门 RSS 学科、arXiv API 等分别计算。同篇被多个通道收录只增加一次总数。最近一批仅计有可入库记录的采集或检索，批内重复率为同批重复命中次数除以收到的有效记录数，标识冲突单列。重复采集同一批资料不会重复新增。全文解析成功率只统计升级后实际发起的非缓存解析，与当前可读全文覆盖率分开。
+
+**从旧版本升级**　建议先停服备份数据库。重启时自动创建论文元数据、来源和引用表，已有记录只回填可推断的信息，未知的首次入库时间留空。补查日期需要手动触发。检索实现指纹已变化，旧待审候选会过期，已启用的非默认策略会按既有规则回到标准检索，保留历史审核记录。
 
 ### 论文全文与长期记忆
 
@@ -240,7 +259,7 @@ flowchart LR
 
 | 模块 | 实现 |
 | --- | --- |
-| 数据采集 | 六个公开来源，采用条件请求和三个并发槽。HTTP 304 更新来源成功状态，保留已有条目。单源失败仍提交其他来源。arXiv 按 GUID 版本更新摘要和全文索引，保留原条目及收藏。 |
+| 数据采集 | 默认六个订阅源，最多十二个，采用条件请求和三个并发槽。HTTP 304 更新来源成功状态，保留已有条目。单源失败仍提交其他来源。arXiv 按 GUID 版本更新摘要和全文索引，保留原条目及收藏。主动检索不改订阅进度。 |
 | 检索 | 中文分词、加权 BM25、正文片段和向量 RRF、按需追问改写、轻量与可选交叉编码重排。 |
 | 执行控制 | 每次执行独立计量。只读事件供观察器订阅，专题检查点和结果通过同一事务提交。 |
 | Agent | DeepSeek Harness SDK 执行模型请求及工具调用循环。应用准备检索上下文、校验引用原文，通过 Harness 审核结论并在需要时修复一次。 |
@@ -284,7 +303,8 @@ docker compose up -d --wait --force-recreate
 
 ```powershell
 .\.venv\Scripts\python.exe -W always::ResourceWarning -m unittest discover -v
-node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs
+node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs
+.\.venv\Scripts\python.exe -m eval.evaluate_papers
 .\.venv\Scripts\python.exe -m eval.evaluate_context
 .\.venv\Scripts\python.exe -m eval.evaluate_security
 .\.venv\Scripts\python.exe -m eval.evaluate_security --transfer
@@ -295,6 +315,16 @@ node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mj
 ```
 
 测试覆盖旧库迁移、失败补采、条件请求、修订入库、SSE 事件、跨轮旧编号、逐条核验和降级。集成测试使用真实 Harness SDK、MCP 进程与本机模型模拟服务，无需 API 密钥。自动评测基于合成资料和人工标注用例，覆盖中文检索、指代、时效陷阱、引文和无证据拒答。GitHub Actions 运行回归测试与离线 BM25 门槛，预先准备模型后可在本机对照混合检索。离线评测结果以该数据集为准，真实模型的语义核验准确率需单独建立人工基线。 [arXiv RSS 规范](https://info.arxiv.org/help/rss_specifications.html)
+
+### 第十一轮论文覆盖回归
+
+[固定合成样本](eval/datasets/papers_v1.json)包含 18 条模拟来源记录和 10 个目标。默认两个论文来源在样本内覆盖 4 个目标，加入其他通道后共得到 14 篇论文，其中 2 篇有多个来源。10 个目标均在各自查询前五，重复导入新增和更新均为 0。样本由开发时构造，主要检查跨来源合并、同名论文区分、检索排序和重放，不能据此估计真实平台覆盖率。
+
+也可以对已经升级的工作区做只读检查。新建 `targets.json`，例如 `[{"query":"attention","arxiv_id":"1706.03762"}]`。每项填一个查询词及一个规范编号，支持 `arxiv_id`、`doi`、`openalex_id` 或 `openreview_id`。运行以下命令会按当前关注方向统计目标数、已收录数和前五命中数。缺失的论文也计入分母，不会联网补查。
+
+```powershell
+.\.venv\Scripts\python.exe -m eval.evaluate_papers --database data/radar.sqlite3 --targets targets.json
+```
 
 ### 第十轮隐私与模型行为
 

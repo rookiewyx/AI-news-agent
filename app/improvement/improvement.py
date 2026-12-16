@@ -54,6 +54,7 @@ _POLICY_SOURCES = (
     "improvement/policy_replay.py", "retrieval/retrieval_policy.py", "retrieval/evidence_guard.py",
     "retrieval/query_plan.py", "retrieval/retrieval.py", "retrieval/reranker.py",
     "retrieval/vector_index.py", "improvement/evaluate_holdout.py", "ingestion/catalog.py", "storage/store.py",
+    "storage/papers.py",
 )
 
 # One exact relocation only. Never refresh this hash for later code changes.

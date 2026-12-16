@@ -9,6 +9,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/library.css">
+  <link rel="stylesheet" href="/papers.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -21,6 +22,7 @@
       <nav class="nav" aria-label="工作区">
         <a href="#brief" data-route="brief"><i data-icon="grid"></i> 每日简报</a>
         <a href="#feed" data-route="feed"><i data-icon="stack"></i> 资讯库</a>
+        <a href="#papers" data-route="papers"><i data-icon="book"></i> 论文库</a>
         <a href="#saved" data-route="saved"><i data-icon="bookmark"></i> 我的收藏</a>
         <a href="#assistant" data-route="assistant"><i data-icon="spark"></i> Agent 助手</a>
         <a href="#reports" data-route="reports"><i data-icon="file"></i> 专题研究</a>
@@ -96,6 +98,88 @@
           </div>
           <div id="feed-list" class="articles" aria-live="polite"></div>
           <button type="button" id="load-more" class="button outline" hidden>显示更多</button>
+        </div>
+        <div class="view" data-view="papers" hidden>
+          <div class="page-title">
+            <h1>论文库</h1>
+            <p>检索本地论文，或从学术平台补充资料。入库后可用于 Agent 问答和专题研究。</p>
+          </div>
+          <div class="papers-layout">
+            <section class="papers-main" aria-label="学术检索">
+              <div class="panel papers-search">
+                <div class="papers-switch" role="group" aria-label="检索方式">
+                  <button id="papers-local" type="button" aria-pressed="true" aria-controls="papers-local-form"><i data-icon="disk"></i>本地论文</button>
+                  <button id="papers-online" type="button" aria-pressed="false" aria-controls="papers-online-form"><i data-icon="globe"></i>联网检索</button>
+                </div>
+                <form id="papers-local-form">
+                  <div class="search-form">
+                    <span data-icon="search"></span>
+                    <input id="papers-query" type="search" aria-label="本地论文关键词" placeholder="输入关键词，留空浏览全部" maxlength="160">
+                    <button class="button primary" type="submit">搜索本地</button>
+                  </div>
+                  <p class="papers-hint">仅查本机已入库的论文，不含历史样例。联网检索使用独立的输入框。</p>
+                </form>
+                <form id="papers-online-form" hidden>
+                  <fieldset id="papers-online-options">
+                    <legend>检索平台</legend>
+                    <div class="papers-options">
+                      <label><input type="checkbox" id="papers-arxiv" checked>arXiv</label>
+                      <label><input type="checkbox" id="papers-openreview">OpenReview</label>
+                      <label><input type="checkbox" id="papers-openalex">OpenAlex</label>
+                    </div>
+                    <p class="papers-hint" id="papers-alex-hint" hidden>OpenAlex 匿名请求受平台额度限制，可在服务端配置 OPENALEX_API_KEY。</p>
+                    <details id="papers-fields">
+                      <summary>arXiv 学科筛选 <span id="papers-field-count">不限</span></summary>
+                      <div class="papers-options" id="papers-fields-list"></div>
+                      <p class="papers-hint">仅影响本次 arXiv 检索。留空时查询所有学科。</p>
+                    </details>
+                    <div class="search-form">
+                      <span data-icon="search"></span>
+                      <input id="papers-web-query" aria-label="联网论文关键词" aria-describedby="papers-disclosure" type="search" minlength="2" maxlength="160" placeholder="例如 agent memory" autocomplete="off" required>
+                      <button class="button primary" type="submit" id="papers-fetch">检索并入库</button>
+                    </div>
+                    <p id="papers-disclosure" class="papers-hint">提交或翻页会将关键词发送给所选平台，请勿输入私人信息。每个平台每页最多取 10 篇，结果去重后自动入库。arXiv 请求可能需要排队。</p>
+                  </fieldset>
+                </form>
+              </div>
+              <div class="papers-results-head">
+                <h2 id="papers-results-title">本地论文</h2>
+                <label id="papers-sort-label">排序
+                  <select id="papers-sort">
+                    <option value="relevance">综合相关性</option>
+                    <option value="recent">最近发布或修订</option>
+                  </select>
+                </label>
+              </div>
+              <div id="papers-status" role="status"></div>
+              <div id="papers-list" class="articles" aria-labelledby="papers-results-title"></div>
+              <button type="button" id="papers-more" class="button outline" hidden>显示更多</button>
+            </section>
+            <aside class="papers-side" aria-label="论文库管理">
+              <details class="panel" id="papers-quality" open>
+                <summary>数据质量 <span id="papers-total"></span></summary>
+                <div id="papers-coverage"></div>
+                <p class="papers-hint" id="papers-quality-status" role="status"></p>
+                <button type="button" id="papers-retry" class="library-action" hidden>重试</button>
+                <div id="papers-backfill-area" hidden>
+                  <p class="papers-hint" id="papers-missing"></p>
+                  <button type="button" id="papers-backfill" class="button outline" aria-describedby="papers-missing">补齐首发日期</button>
+                </div>
+                <p class="papers-hint" id="papers-backfill-status" role="status"></p>
+              </details>
+              <details class="panel" id="papers-rss">
+                <summary>arXiv 订阅 <span id="papers-rss-count"></span></summary>
+                <p class="papers-hint">订阅至少一门学科。保存后从下次手动或定时采集开始生效。</p>
+                <form id="papers-subscriptions">
+                  <fieldset id="papers-rss-options" disabled>
+                    <div id="papers-rss-list" class="papers-options"></div>
+                    <button class="button primary" type="submit">保存订阅</button>
+                  </fieldset>
+                  <p class="papers-hint" id="papers-rss-status" role="status"></p>
+                </form>
+              </details>
+            </aside>
+          </div>
         </div>
         <div class="view" data-view="saved" hidden>
           <div class="page-title"><h1>我的收藏</h1><p>回看已保存的论文、模型发布与实践文章。</p></div>

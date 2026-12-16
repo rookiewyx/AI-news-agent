@@ -1,5 +1,30 @@
 # 变更记录
 
+## 2026-12-16　第十一轮 · 多源论文库与覆盖评测
+
+### 功能与迁移
+
+- 新增「论文库」，默认本地浏览。可手动在 arXiv、OpenReview、OpenAlex 检索并入库，保留各平台结果和失败提示。新增六门可选 arXiv 学科，原默认订阅不变。
+- 首次启动补建 `paper_metadata`、`paper_sources`、`paper_references`。保留原文章 ID、收藏、正文和历史快照。未知首次入库时间留空。可分批补查首发日期。既有非默认检索策略需要在新版重新评测和审批。
+- 展示作者、会议、公开决定、代码、被引次数、已收录参考文献和排序理由。质量面板区分首次入库、批内重复、来源重合、有效全文与实际解析成功次数。
+
+### 按模块查看修改
+
+| 文件 | 变更 |
+| --- | --- |
+| [catalog.py](app/ingestion/catalog.py)、[paper_providers.py](app/ingestion/paper_providers.py) | 订阅列表、论文源完整批次、公式保留、跨平台协议、日期查询和有界响应 |
+| [api.py](app/api.py)、[paper_api.py](app/paper_api.py) | 路由、参数限制、请求互斥、arXiv 访问间隔和 HTTPX 日志保护 |
+| [store.py](app/storage/store.py)、[papers.py](app/storage/papers.py) | 升级、稳定标识、来源与引用合并、批次统计及索引失效 |
+| [paper_library.py](app/storage/paper_library.py)、[paper_text.py](app/ingestion/paper_text.py) | 本地查询和评分、补查、全文计数及缓存复用 |
+| [harness_runtime.py](app/agent/harness_runtime.py)、[improvement.py](app/improvement/improvement.py) | 隔离采集密钥，为新入库逻辑更新策略指纹范围 |
+| [index.html](web/index.html)、[app.js](web/app.js)、[library.js](web/library.js)、[papers.js](web/papers.js)、[papers.css](web/papers.css) | 论文工作区、跨视图收藏状态同步、来源链接和本地引用展开 |
+| [.env.example](.env.example)、[compose.yaml](compose.yaml)、[CI](.github/workflows/checks.yml) | 可选 OpenAlex 配置、离线评测与容器资源检查 |
+| [评测入口](eval/evaluate_papers.py)、[样本](eval/datasets/papers_v1.json) | 固定合成回归和用户目标清单只读检查 |
+
+### 验证
+
+新增[采集协议](tests/integration/test_paper_providers.py)、[存储](tests/integration/test_paper_storage.py)、[工作区 API](tests/integration/test_paper_api.py)、[前端](tests/frontend/test_papers.mjs)测试，并补充[密钥隔离断言](tests/integration/test_security.py)。本地通过 286 项 Python 测试和 31 项前端测试。离线 Docker 验证覆盖新页面资源、工作区、全文解析和 MCP。固定样本结果及限制见[论文回归](README.md#第十一轮论文覆盖回归)，外部数据边界见[安全说明](docs/security.md#论文检索的外部请求)。
+
 ## 2026-12-16　第十轮 · 工具风险分级、隐私保护与真实模型评测
 
 ### 用户可见的变化

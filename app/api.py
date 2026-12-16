@@ -23,11 +23,13 @@ from app.agent.agent_runtime import ExecutionLimits
 from app.agent.assistant import Assistant, Question, needs_saved_approval
 from app.agent.harness_runtime import HarnessRuntime
 from app.improvement.improvement import Conflict, Improvement, Review, Revision
-from app.ingestion.catalog import SHANGHAI, SOURCES, TOPICS, fetch_source
+from app.ingestion.catalog import ARXIV_FEEDS, SHANGHAI, TOPICS, fetch_source
+from app.ingestion.paper_providers import protect_query_logs
 from app.ingestion.paper_text import PaperError, fetch_paper, paper_info, read_passages
 from app.memory.memory_store import MemoryNote, MemoryStore, NoteError
 from app.observability.run_metrics import Feedback, record_feedback, summary, workflow_summary
 from app.observability.telemetry import Tracing, trace_fields
+from app.paper_api import ArxivGate, router as paper_router
 from app.paths import ROOT, WEB
 from app.retrieval.index_worker import IndexWorker
 from app.retrieval.reranker import Reranker
@@ -76,6 +78,7 @@ class Workspace:
         self.assistant.policy_provider = self.improvement.current
         self.reports = ResearchJobs(store, assistant)
         self.refresh_lock = asyncio.Lock()
+        self.arxiv_gate = ArxivGate()
         self.paper_lock = asyncio.Lock()
         self.agent_slots = asyncio.Semaphore(2)
         self.saved_approvals = SavedApprovals()
@@ -85,16 +88,19 @@ class Workspace:
     async def fetch(self, source, validators):
         async with self.source_slots:
             with self.assistant.tracing.span("radar.source", source=source.key) as span:
-                result = await fetch_source(self.client, source, validators)
+                gate = self.arxiv_gate if source in ARXIV_FEEDS.values() else None
+                result = await fetch_source(self.client, source, validators, gate=gate)
                 if span:
                     span.set_attribute("source.result", result[0]["state"])
                     span.set_attribute("source.not_modified", result[0].get("not_modified", False))
                 return result
 
-    async def refresh(self, trigger, sources=SOURCES, *, checked_at=None):
+    async def refresh(self, trigger, sources=None, *, checked_at=None):
         if self.refresh_lock.locked():
             raise HTTPException(status_code=409, detail="采集正在进行")
         async with self.refresh_lock:
+            if sources is None:
+                sources = await asyncio.to_thread(self.store.sources)
             with self.assistant.tracing.span("radar.collection", trigger=trigger, sources=len(sources)) as span:
                 start = perf_counter()
                 validators = await asyncio.to_thread(self.store.validators)
@@ -141,8 +147,10 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         memory = await asyncio.to_thread(MemoryStore, store)
         tracer = tracing if tracing is not None else Tracing.from_env()
         harness = HarnessRuntime.from_env()
-        async with httpx.AsyncClient(transport=transport, follow_redirects=True, max_redirects=3,
-                                     headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}) as feeds:
+        async with protect_query_logs(), httpx.AsyncClient(
+            transport=transport, follow_redirects=True, max_redirects=3,
+            headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}
+        ) as feeds:
             workspace = Workspace(store, feeds, Assistant(store, harness, tracing=tracer, memory=memory, limits=limits))
             app.state.workspace = workspace
             await asyncio.to_thread(workspace.reports.initialize)
@@ -166,6 +174,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
                     await asyncio.to_thread(tracer.shutdown)
 
     app = FastAPI(title="Frontier Radar API", version="1.0.0", lifespan=lifespan)
+    app.include_router(paper_router)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
     @app.middleware("http")
@@ -421,6 +430,14 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
     @app.get("/library.js", include_in_schema=False)
     async def library_script():
         return FileResponse(WEB / "library.js", media_type="text/javascript")
+
+    @app.get("/papers.js", include_in_schema=False)
+    async def paper_script():
+        return FileResponse(WEB / "papers.js", media_type="text/javascript")
+
+    @app.get("/papers.css", include_in_schema=False)
+    async def paper_style():
+        return FileResponse(WEB / "papers.css", media_type="text/css")
 
     @app.get("/dialogue.js", include_in_schema=False)
     async def dialogue_script():

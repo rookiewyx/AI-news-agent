@@ -282,11 +282,25 @@ async def _download(client, fmt, paper_id, revision):
 
 async def fetch_paper(store, client, article_id):
     """Download only on explicit user request, never in the background collection loop."""
-    import httpx
+    from app.storage.paper_library import record_parse
 
     original, paper_id, existing = await asyncio.to_thread(_prepare, store, article_id)
     if existing and existing["revision"] == original["revision"]:
         return existing
+    if article_id.startswith("demo-"):
+        return await _fetch_uncached(store, client, article_id, original, paper_id)
+    try:
+        result = await _fetch_uncached(store, client, article_id, original, paper_id)
+    except PaperError:
+        await asyncio.to_thread(record_parse, store, False)
+        raise
+    await asyncio.to_thread(record_parse, store, True)
+    return result
+
+
+async def _fetch_uncached(store, client, article_id, original, paper_id):
+    import httpx
+
     for fmt in ("html", "pdf"):
         try:
             async with asyncio.timeout(60):

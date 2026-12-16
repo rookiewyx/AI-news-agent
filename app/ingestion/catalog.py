@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -39,6 +40,12 @@ class Source:
 
 
 ARXIV_SOURCE = Source("arxiv", "arXiv cs.AI", "https://rss.arxiv.org/rss/cs.AI", "papers")
+ARXIV_FEEDS = {
+    "cs.AI": ARXIV_SOURCE,
+    **{code: Source(f"arxiv-{code}", f"arXiv {code}", f"https://rss.arxiv.org/rss/{code}", "papers")
+       for code in ("cs.CL", "cs.LG", "cs.IR", "cs.MA", "cs.SE", "cs.CV")},
+}
+DEFAULT_SUBSCRIPTIONS = ("cs.AI",)
 SOURCES = (
     Source("openai", "OpenAI News", "https://openai.com/news/rss.xml", "models"),
     Source("deepmind", "Google DeepMind", "https://deepmind.google/blog/rss.xml", "models"),
@@ -47,6 +54,12 @@ SOURCES = (
     ARXIV_SOURCE,
     Source("langgraph", "LangGraph Releases", "https://github.com/langchain-ai/langgraph/releases.atom", "engineering"),
 )
+
+
+def subscribed_sources(categories) -> tuple[Source, ...]:
+    """Resolve only known feeds. Keep the old cs.AI key, validators and retry state."""
+    feeds = tuple(feed for code, feed in ARXIV_FEEDS.items() if code in categories)
+    return tuple(source for source in SOURCES if source != ARXIV_SOURCE) + (feeds or (ARXIV_SOURCE,))
 
 
 class TextParser(HTMLParser):
@@ -60,8 +73,16 @@ class TextParser(HTMLParser):
 
 def clean(value: str, limit: int) -> str:
     parser = TextParser()
-    parser.feed(value[:50000])
+    try:
+        parser.feed(value[:50000])
+    except AssertionError as error:
+        raise ValueError("Malformed feed markup") from error
     return " ".join(" ".join(parser.parts).split())[:limit]
+
+
+def plain(value: str, limit: int) -> str:
+    """Preserve mathematical comparisons in plain-text academic fields."""
+    return " ".join(value[:50000].split())[:limit]
 
 
 def normalize_url(raw: str) -> str:
@@ -89,7 +110,10 @@ def parse_date(value: str) -> str | None:
             stamp = parsedate_to_datetime(value)
         except (ValueError, TypeError, OverflowError):
             return None
-    return stamp.replace(tzinfo=stamp.tzinfo or timezone.utc).astimezone(timezone.utc).isoformat(timespec="seconds")
+    try:
+        return stamp.replace(tzinfo=stamp.tzinfo or timezone.utc).astimezone(timezone.utc).isoformat(timespec="seconds")
+    except (OverflowError, ValueError):
+        return None
 
 
 def topics_in(text: str) -> list[str]:
@@ -104,8 +128,9 @@ def topics_in(text: str) -> list[str]:
 
 
 def make_article(source: Source, title: str, summary: str, url: str, published: str, *,
-                 updated: str = "", version_link: str = "") -> dict | None:
-    title = clean(title, 350)
+                 updated: str = "", version_link: str = "", plain_text: bool = False) -> dict | None:
+    normalize = plain if plain_text else clean
+    title = normalize(title, 350)
     canonical_url = normalize_url(url)
     if not title or not canonical_url:
         return None
@@ -116,7 +141,7 @@ def make_article(source: Source, title: str, summary: str, url: str, published: 
                 match = PAPER_PATH.fullmatch(urlsplit(link.strip()).path)
                 if match and match[2]:
                     revision = max(revision, int(match[2]))
-    summary = clean(summary, 1800)
+    summary = normalize(summary, 1800)
     category = source.category
     if source.key in {"openai", "deepmind"} and not re.search(
         r"\b(?:introducing|releasing|release[sd]?|launch(?:ing|ed)?|unveils|new|update[sd]?)\b",
@@ -151,11 +176,9 @@ def parse_feed(content: bytes, source: Source) -> list[dict]:
     if root.tag not in ("rss", "feed", "RDF"):
         raise ValueError("Unexpected feed root")
     items = root.findall(".//item") or root.findall(".//entry")
-    selected = items[:FEED_ITEM_LIMIT]
-    is_arxiv = source.key == ARXIV_SOURCE.key
-    if is_arxiv:
-        # arXiv lists replacements alongside new announcements in the same feed.
-        selected.extend(item for item in items[FEED_ITEM_LIMIT:] if _arxiv_replacement(item))
+    is_arxiv = source in ARXIV_FEEDS.values()
+    # A 304 can cover a whole day. Never discard new announcements in the tail.
+    selected = items if is_arxiv else items[:FEED_ITEM_LIMIT]
     articles = []
     for item in selected:
         links = [link.get("href") or link.text or "" for link in item.findall("link")
@@ -175,28 +198,52 @@ def parse_feed(content: bytes, source: Source) -> list[dict]:
                 # The RSS pubDate here dates the replacement announcement, not the first publication.
                 updated, published = updated or published, ""
         article = make_article(source, item.findtext("title", ""), summary, next(iter(links), ""), published,
-                               updated=updated, version_link=version_link)
+                               updated=updated, version_link=version_link, plain_text=is_arxiv)
+        if article and is_arxiv:
+            if not article["url"].startswith("https://arxiv.org/abs/"):
+                continue
+            subjects = [el.get("term") or el.text or "" for el in item.findall("category")]
+            categories = [s for s in subjects if re.fullmatch(r"[A-Za-z-]+(?:\.[A-Z]{2})?", s)]
+            creators = [name.strip() for creator in item.findall("creator")
+                        for name in (creator.text or "").split(",") if name.strip()]
+            article["paper"] = {"categories": list(dict.fromkeys([source.name.split()[-1], *categories])),
+                                "authors": creators, "doi": item.findtext("doi", "")}
         if article:
             articles.append(article)
     return articles
 
 
 def parse_papers(content: bytes, source: Source) -> list[dict]:
+    def text(value):
+        if isinstance(value, str) and not re.search(r"[\x00\ud800-\udfff]", value):
+            return value
+        return ""
+
     entries = json.loads(content)
     if not isinstance(entries, list):
         raise ValueError("Unexpected papers response")
     articles = []
-    for entry in entries[:FEED_ITEM_LIMIT]:
-        paper = entry.get("paper", {})
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("paper"), dict):
+            continue
+        paper = entry["paper"]
         paper_id = paper.get("id", "")
-        if not re.fullmatch(r"\d{4}\.\d{4,5}(?:v\d+)?", paper_id):
+        if not isinstance(paper_id, str) or not re.fullmatch(r"[0-9]{4}\.[0-9]{4,5}(?:v[1-9][0-9]{0,8})?", paper_id):
             continue
         article = make_article(
-            source, entry.get("title") or paper.get("title", ""),
-            entry.get("summary") or paper.get("summary", ""),
-            f"https://arxiv.org/abs/{paper_id}", paper.get("publishedAt") or entry.get("publishedAt", ""),
+            source, text(entry.get("title")) or text(paper.get("title")),
+            text(entry.get("summary")) or text(paper.get("summary")),
+            f"https://arxiv.org/abs/{paper_id}", text(paper.get("publishedAt")) or text(entry.get("publishedAt")),
+            plain_text=True,
         )
         if article:
+            authors = paper["authors"] if isinstance(paper.get("authors"), list) else []
+            code = text(paper.get("githubRepo")) or text(entry.get("githubRepo"))
+            article["paper"] = {
+                "authors": [text(a.get("name")) for a in authors[:100] if isinstance(a, dict)],
+                "code_url": code if re.fullmatch(r"https://github\.com/[\w-]+/[\w.-]+/?", code, re.ASCII) else "",
+                "source_url": f"https://huggingface.co/papers/{paper_id}",
+            }
             articles.append(article)
     return articles
 
@@ -204,14 +251,14 @@ def parse_papers(content: bytes, source: Source) -> list[dict]:
 RETRY_CODES = {429, 502, 503, 504}
 
 
-async def fetch_source(client: httpx.AsyncClient, source: Source, validators=None) -> tuple[dict, list[dict]]:
+async def fetch_source(client: httpx.AsyncClient, source: Source, validators=None, *, gate=None) -> tuple[dict, list[dict]]:
     status = asdict(source)
     validators = validators or {}
     headers = {name: validators[key] for name, key in (("If-None-Match", "etag"), ("If-Modified-Since", "last_modified"))
                if validators.get(key)}
     for attempt in range(2):
         try:
-            async with asyncio.timeout(9):
+            async with gate or nullcontext(), asyncio.timeout(9):
                 async with client.stream("GET", source.url, headers=headers) as response:
                     current = {"etag": response.headers.get("etag"), "last_modified": response.headers.get("last-modified")}
                     if response.status_code == 304 and headers:

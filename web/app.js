@@ -1,7 +1,8 @@
 import {reportView} from "./reports.js";
 import {appendExecution, toolLabels} from "./execution.js";
 import {createDialogue} from "./dialogue.js";
-import {createLibrary} from "./library.js";
+import {createBookmarks, createLibrary} from "./library.js";
+import {paperView, appendPaperMetadata} from "./papers.js";
 import {improvementView, policyLabel} from "./improvement.js";
 
 const icons = {
@@ -19,11 +20,13 @@ const icons = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
   file: '<path d="M6 3h8l4 4v14H6V3Zm8 0v5h4M9 13h6m-6 4h6"/>',
+  book: '<path d="M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/>',
   cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9v9m-8-13.5 8 4.5 8-4.5"/>',
   send: '<path d="m4 4 16 8-16 8 3-8-3-8Zm3 8h13"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/>',
 };
-const labels = {brief: "每日简报", feed: "资讯库", saved: "我的收藏", assistant: "Agent 助手", reports: "专题研究", sources: "来源与运行记录", settings: "偏好设置"};
+const labels = {brief: "每日简报", feed: "资讯库", papers: "论文库", saved: "我的收藏", assistant: "Agent 助手", reports: "专题研究", sources: "来源与运行记录", settings: "偏好设置"};
 const categories = {models: "模型发布", papers: "研究论文", engineering: "Agent 与工程"};
 const topics = ["Agent", "RAG", "推理", "多模态", "评测", "开源模型"];
 const pageSize = 24;
@@ -60,7 +63,7 @@ function link(text, url, className) {
   const anchor = node("a", className, text);
   try {
     const parsed = new URL(url);
-    if (["https:", "http:"].includes(parsed.protocol)) {
+    if (["https:", "http:"].includes(parsed.protocol) && !parsed.username && !parsed.password) {
       anchor.href = parsed.href;
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
@@ -98,7 +101,8 @@ function dateText(value) {
 function articleCard(row) {
   const card = node("article", "article");
   const meta = node("div", "meta");
-  meta.append(node("span", "pill " + row.category, categories[row.category]), node("span", "", row.source),
+  const sources = row.academic?.sources?.join(" · ") || row.source;
+  meta.append(node("span", "pill " + row.category, categories[row.category]), node("span", "", sources),
     node("span", "", "· " + dateText(row.published_at)));
   if (row.revision > 0) {
     const revision = row.updated_at ? " · 更新 " + dateText(row.updated_at) : "";
@@ -108,30 +112,9 @@ function articleCard(row) {
   const title = node("h3");
   title.append(link(row.title, row.url));
   const button = draw(node("button", "bookmark"), "bookmark");
-  const setSaveLabel = () => {
-    button.setAttribute("aria-pressed", String(row.saved));
-    button.setAttribute("aria-label", row.saved ? "取消收藏" : "收藏");
-    button.title = row.saved ? "取消收藏" : "收藏";
-  };
-  button.type = "button";
-  setSaveLabel();
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    try {
-      const result = await api("bookmarks/" + encodeURIComponent(row.id), "PUT", {saved: !row.saved});
-      row.saved = result.saved;
-      const highlight = workspace?.digest.highlights.find((item) => item.id === row.id);
-      if (highlight) highlight.saved = result.saved;
-      setSaveLabel();
-      toast(result.saved ? "已加入收藏" : "已取消收藏");
-      if (current === "saved" && !result.saved) await loadList("saved", true);
-    } catch (error) {
-      toast(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  });
+  bindBookmark(button, row);
   card.append(meta, title, button);
+  if (row.academic) appendPaperMetadata(card, row, node, link);
   if (row.summary) card.append(node("p", "", row.summary));
   if (row.passage) {
     const {section, locator, url, text} = row.passage;
@@ -182,10 +165,13 @@ async function syncState() {
   button.disabled = collectionPending || workspace.refreshing;
   button.querySelector("span").textContent = button.disabled ? "采集中…" : "采集资讯";
   const changed = !previous || previous.refresh?.time !== workspace.refresh?.time || previous.digest.date !== workspace.digest.date
+    || previous.demo !== workspace.demo || previous.digest.count !== workspace.digest.count
+    || previous.sources.map(s => s.key).join() !== workspace.sources.map(s => s.key).join()
     || JSON.stringify(previous.preferences) !== JSON.stringify(workspace.preferences);
   if (changed) renderBrief();
   if (current === "sources" && changed) await renderSources();
   if (current === "feed" && previous && changed) await loadList("feed", true);
+  if (current === "papers" && previous && previous.refresh?.time !== workspace.refresh?.time) void papers.refresh();
   if (current === "settings" && !previous) renderSettings();
 }
 
@@ -422,7 +408,15 @@ function renderSettings() {
 
 const renderReports = reportView({api, node, link, dateText, timeFormat, toast});
 const loadImprovement = improvementView({api, node, timeFormat, toast});
-const library = createLibrary({api, node, link, toast});
+const bindBookmark = createBookmarks({api, toast, buttons: () => all("button.bookmark"), onChange: (id, saved) => {
+  const highlight = workspace?.digest.highlights.find(item => item.id === id);
+  if (highlight) highlight.saved = saved;
+  if (current === "saved") return loadList("saved", true);
+}});
+const papers = paperView({api, node, articleCard, $, dateText, onChange: () => syncState().catch(error => toast(error.message))});
+const library = createLibrary({api, node, link, toast, onParseAttempt: () => {
+  if (current === "papers") void papers.quality();
+}});
 $("#manage-memory").onclick = () => library.openMemories();
 
 function go() {
@@ -439,6 +433,7 @@ function go() {
   document.title = labels[view] + " · 前沿雷达";
   if (view === "brief" && workspace) renderBrief();
   if (view === "feed" || view === "saved") void loadList(view, true);
+  if (view === "papers") void papers.refresh();
   if (view === "sources") void renderSources();
   if (view === "reports") void renderReports();
   if (view === "settings") renderSettings();

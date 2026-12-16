@@ -156,6 +156,7 @@ class ModelBoundaryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_sdk_failure_keeps_the_tool_audit_but_never_logs_raw_fields(self):
         def sdk(**options):
+            self.assertEqual(options["env"]["OPENALEX_API_KEY"], "")
             ledger = Path(options["cwd"]) / "evidence.json"
             data = json.loads(ledger.read_text(encoding="utf-8"))
             data.update(calls=2, trace=[

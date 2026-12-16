@@ -154,7 +154,8 @@ class HarnessRuntime:
                 profile="sdk-minimal", patches=(str(patch),), dsh_home=str(root / "dsh"),
                 cwd=str(root), runtime_cwd=str(root), base_url=self.base_url, api_key=self.api_key,
                 initialize_timeout_seconds=min(12, timeout), request_timeout_seconds=6, shutdown_timeout_seconds=2,
-                env={"DSH_SYSTEM_PROMPT": system, "DSH_TELEMETRY_DISABLED": "1", "PYTHONUTF8": "1"},
+                env={"DSH_SYSTEM_PROMPT": system, "DSH_TELEMETRY_DISABLED": "1", "PYTHONUTF8": "1",
+                     "OPENALEX_API_KEY": ""},
             )
             try:
                 try:

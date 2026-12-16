@@ -8,10 +8,13 @@ import re
 import sqlite3
 
 from app.ingestion import paper_text
-from app.ingestion.catalog import ARXIV_SOURCE, SHANGHAI, SOURCES, TOPICS, Source, make_article
+from app.ingestion.catalog import (
+    ARXIV_SOURCE, DEFAULT_SUBSCRIPTIONS, SHANGHAI, TOPICS, Source, make_article, subscribed_sources,
+)
 from app.ingestion.collection_schedule import advance, is_due
 from app.retrieval.retrieval import chinese_terms, reciprocal_rank, segmented
 from app.retrieval.vector_index import ENCODING, MAX_COSINE_DISTANCE, SCHEMA as VECTOR_SCHEMA, VectorIndex, fingerprint
+from app.storage import papers
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -93,7 +96,7 @@ class Store:
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
-            db.executescript(SCHEMA + VECTOR_SCHEMA + paper_text.SCHEMA)
+            db.executescript(SCHEMA + VECTOR_SCHEMA + paper_text.SCHEMA + papers.SCHEMA)
             db.execute("BEGIN IMMEDIATE")
             self._migrate(db)
             records = []
@@ -119,6 +122,7 @@ class Store:
             db.execute("ALTER TABLE articles ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
         if "updated_at" not in columns:
             db.execute("ALTER TABLE articles ADD COLUMN updated_at TEXT")
+        papers.migrate(db)
         if self._read(db, "vector_encoding") != ENCODING:
             # Preserve compatible vectors from older databases. Future text edits
             # invalidate their own vector in the same transaction as the FTS update.
@@ -140,31 +144,52 @@ class Store:
             for source in report["sources"]:
                 self._save_source_progress(db, source, checked_at, scheduled=False)
 
-    def _save_articles(self, db, records, demo=False):
+    def _save_articles(self, db, records, demo=False, *, matched=None, seen_at=None):
         inserted, updated = set(), set()
+        seen_at = seen_at or datetime.now(SHANGHAI).isoformat()
         for article in records:
             article_id = ("demo-" if demo else "") + article["id"]
-            existing = db.execute(
-                """SELECT * FROM articles WHERE id=? OR (demo=? AND title_key=?)
-                   ORDER BY id=? DESC LIMIT 1""",
-                (article_id, demo, article["title_key"], article_id),
-            ).fetchone()
+            title_key = article["title_key"]
+            if not demo and article["category"] == "papers":
+                info = papers.describe(article)
+                existing, safe = papers.resolve(db, article, info)
+                if not safe:
+                    continue
+                # Keep the legacy unique constraint without discarding distinct
+                # publications that happen to have the same normalized title.
+                if not existing and db.execute(
+                    "SELECT 1 FROM articles WHERE demo=0 AND title_key=?", (title_key,)
+                ).fetchone():
+                    title_key += "#" + article_id
+            else:
+                info = None
+                existing = db.execute(
+                    """SELECT * FROM articles WHERE id=? OR (demo=? AND title_key=?)
+                       ORDER BY id=? DESC LIMIT 1""",
+                    (article_id, demo, title_key, article_id),
+                ).fetchone()
             if existing:
-                if self._update_article(db, existing, article) and article_id not in inserted:
-                    updated.add(article_id)
-                continue
-            topics = json.dumps(article["topics"], ensure_ascii=False)
-            result = db.execute(
-                """INSERT INTO articles
-                   (id, title_key, title, summary, url, published_at, source, category, topics, demo, revision, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(demo, title_key) DO NOTHING""",
-                (article_id, article["title_key"], article["title"], article["summary"], article["url"],
-                 article["published_at"], article["source"], article["category"], topics, demo,
-                 article["revision"], article["updated_at"]),
-            )
-            if result.rowcount:
+                article_id = existing["id"]
+                changed = self._update_article(db, existing, article)
+            else:
+                topics = json.dumps(article["topics"], ensure_ascii=False)
+                db.execute(
+                    """INSERT INTO articles
+                       (id, title_key, title, summary, url, published_at, source, category, topics, demo, revision, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (article_id, title_key, article["title"], article["summary"], article["url"],
+                     article["published_at"], article["source"], article["category"], topics, demo,
+                     article["revision"], article["updated_at"]),
+                )
                 self._index_article(db, article_id, article["title"], article["summary"], article["topics"])
                 inserted.add(article_id)
+                changed = False
+            if info is not None:
+                changed |= papers.record(db, article_id, article, info, seen_at)
+                if matched is not None:
+                    matched.append(article_id)
+            if changed and article_id not in inserted:
+                updated.add(article_id)
         return len(inserted), len(updated)
 
     @staticmethod
@@ -174,7 +199,8 @@ class Store:
 
     def _update_article(self, db, existing, article):
         preferred = prefer_content(existing, article)
-        if existing["url"] != article["url"]:
+        if (existing["url"] != article["url"]
+                and (existing["category"] != "papers" or article["category"] != "papers")):
             return False
         # A paper's publication date and stable ID survive revisions and source changes.
         dates = [date for date in (existing["published_at"], article["published_at"]) if date]
@@ -192,15 +218,15 @@ class Store:
             # Keep the deduplication key when another article already owns the revised title.
             title_key = existing["title_key"]
         topics = json.dumps(article["topics"], ensure_ascii=False)
-        payload = (title_key, article["title"], article["summary"], published_at, article["source"],
+        payload = (title_key, article["title"], article["summary"], published_at, article["url"], article["source"],
                    article["category"], topics, article["revision"], article["updated_at"])
-        fields = ("title_key", "title", "summary", "published_at", "source", "category", "topics", "revision", "updated_at")
+        fields = ("title_key", "title", "summary", "published_at", "url", "source", "category", "topics", "revision", "updated_at")
         if payload == tuple(existing[field] for field in fields):
             return False
-        db.execute("""UPDATE articles SET title_key=?, title=?, summary=?, published_at=?, source=?, category=?,
+        db.execute("""UPDATE articles SET title_key=?, title=?, summary=?, published_at=?, url=?, source=?, category=?,
                       topics=?, revision=?, updated_at=? WHERE id=?""", (*payload, existing["id"]))
         text_changed = any(article[field] != existing[field] for field in ("title", "summary"))
-        if text_changed or (existing["revision"], existing["updated_at"]) != (article["revision"], article["updated_at"]):
+        if text_changed or any(existing[key] != article[key] for key in ("url", "revision", "updated_at")):
             paper_text.invalidate(db, existing["id"])
         if text_changed:
             db.execute("DELETE FROM article_vectors WHERE article_id=?", (existing["id"],))
@@ -274,10 +300,13 @@ class Store:
                    (source["key"], day, attempts, last_success, retry_at, json.dumps(status, ensure_ascii=False)))
         return status
 
+    def sources(self):
+        return subscribed_sources(self.read("paper_subscriptions", DEFAULT_SUBSCRIPTIONS))
+
     def due_sources(self, now):
         with self.connection() as db:
             previous = {row["key"]: row for row in db.execute("SELECT * FROM source_progress")}
-        return [source for source in SOURCES if is_due(previous.get(source.key), now.astimezone(SHANGHAI))]
+        return [source for source in self.sources() if is_due(previous.get(source.key), now.astimezone(SHANGHAI))]
 
     def validators(self):
         with self.connection() as db:
@@ -285,12 +314,25 @@ class Store:
         return {key: {name: status[name] for name in ("etag", "last_modified") if status.get(name)}
                 for key, status in snapshots.items()}
 
+    @staticmethod
+    def _record_paper_import(db, raw, matched, elapsed, at):
+        """A duplicate is a repeated ID in this batch, never a conflicting identity or a replay."""
+        count = len(set(matched))
+        summary = dict(raw=raw, matched=count, duplicates=len(matched) - count,
+                       skipped=raw - len(matched), duration_ms=elapsed, at=at)
+        Store._set(db, "paper_last_import", summary)
+        return summary
+
     def refresh_report(self, results, elapsed, trigger, *, checked_at=None, trace=None):
         records = [row for _, rows in results for row in rows]
         now = (checked_at or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            added, updated = self._save_articles(db, records)
+            matched = []
+            added, updated = self._save_articles(db, records, matched=matched, seen_at=now.isoformat(timespec="seconds"))
+            paper_count = sum(record["category"] == "papers" for record in records)
+            if paper_count:
+                self._record_paper_import(db, paper_count, matched, elapsed, now.isoformat(timespec="seconds"))
             sources = [self._save_source_progress(db, source, now, scheduled=trigger == "schedule")
                        for source, _ in results]
             status = {
@@ -455,19 +497,32 @@ class Store:
             "sources": [
                 states.get(source.key, {"key": source.key, "name": source.name, "url": source.url,
                                         "state": "pending", "count": 0, "detail": ""})
-                for source in SOURCES
+                for source in self.sources()
             ],
         }
 
 
 def prefer_content(existing, candidate):
     """Newer explicit paper versions win, even when feeds list an older version later."""
+    both_papers = existing["category"] == candidate["category"] == "papers"
     if existing["url"] != candidate["url"]:
-        # A title conflict alone does not establish that two URLs name the same paper.
-        return False
+        # Identity was established by papers.resolve. Prefer a full-text capable
+        # landing page, but keep the ID referenced by bookmarks and snapshots.
+        if not both_papers or existing["url"].startswith("https://arxiv.org/abs/"):
+            return False
+        return (candidate["url"].startswith("https://arxiv.org/abs/")
+                or (not existing["summary"] and bool(candidate["summary"])))
     if candidate["revision"] != existing["revision"]:
         return candidate["revision"] > existing["revision"]
+    if both_papers and bool(existing["summary"]) != bool(candidate["summary"]):
+        return bool(candidate["summary"])
     if candidate["source"] != existing["source"]:
+        if both_papers:
+            # Prefer the explicit Atom version over an RSS announcement. Two
+            # subscriptions for the same version must not swap owners on every refresh.
+            def priority(source):
+                return 2 if source == "arXiv API" else int(source.startswith("arXiv"))
+            return priority(candidate["source"]) > priority(existing["source"])
         return candidate["source"] == ARXIV_SOURCE.name
     if existing["updated_at"]:
         return bool(candidate["updated_at"] and candidate["updated_at"] >= existing["updated_at"])

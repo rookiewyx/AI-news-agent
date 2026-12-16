@@ -1,0 +1,35 @@
+{
+  "rows": [
+    ["cs.AI","2301.01001","Agent memory over long conversations","Interaction traces for personal assistants.",{"authors":["Lei Mo"]}],
+    ["hf","2301.01001","Agent memory over long conversations","Interaction traces for personal assistants.",{}],
+    ["cs.AI","2301.01002","Planning with delayed rewards","An agent benchmark for planning.",{}],
+    ["hf","2301.01003","Efficient multimodal inference","A multimodal model serving benchmark.",{}],
+    ["cs.AI","2301.01004","Shopping assistant","Benchmarking retrieval and memory for an agent.",{}],
+    ["cs.AI","2301.01005","Retrieval benchmark for shopping","An agent for memory retention.",{}],
+    ["cs.AI","2301.01006","Tool use with memory","A benchmark for agent planning with retrieval.",{}],
+    ["cs.CL","2301.01001","Agent memory over long conversations","Interaction traces for personal assistants.",{"authors":["Lei Mo"]}],
+    ["cs.IR","2301.01007","Retrieval under temporal drift","A planning benchmark for an agent with memory.",{"doi":"10.1234/Time-IR"}],
+    ["cs.MA","2301.01008","Multi-agent negotiation","Examining memory and planning.",{}],
+    ["cs.SE","2301.01009","Planning after tool failure","An agent with a memory buffer.",{}],
+    ["cs.LG","2301.01010","Learning a memory policy","A benchmark for an agent using retrieval.",{}],
+    ["cs.CV","2301.01011","Vision agent planning","Grounded planning with memory.",{}],
+    ["arxiv","2301.01007v2","Retrieval under temporal drift","A planning benchmark for an agent with memory.",{"doi":"10.1234/time-ir"}],
+    ["openalex","W111","Time drift in information retrieval","Revised paper.",{"doi":"https://doi.org/10.1234/Time-IR","citation_count":43}],
+    ["openreview","forum17","Agent memory over long conversations","Independent experiment.",{"authors":["Nan Li"],"review_status":"accepted"}],
+    ["openreview","forum19","Learning a memory policy","A separate study.",{"authors":["M. Lai"]}],
+    ["openalex","W222","Memory budget benchmark","Agent retrieval on devices.",{"doi":"10.4321/BUDGET","citation_count":2}]
+  ],
+  "targets": [
+    {"query":"agent memory","arxiv_id":"2301.01001"},
+    {"query":"planning delayed rewards","arxiv_id":"2301.01002"},
+    {"query":"multimodal inference","arxiv_id":"2301.01003"},
+    {"query":"retrieval benchmark","arxiv_id":"2301.01005"},
+    {"query":"temporal drift","doi":"10.1234/time-ir"},
+    {"query":"negotiation","arxiv_id":"2301.01008"},
+    {"query":"tool failure","arxiv_id":"2301.01009"},
+    {"query":"vision agent","arxiv_id":"2301.01011"},
+    {"query":"agent memory","openreview_id":"forum17"},
+    {"query":"memory budget benchmark","openalex_id":"W222"}
+  ],
+  "expected": {"total":14,"overlap":2,"with_doi":2,"with_authors":3,"first_covered":4}
+}

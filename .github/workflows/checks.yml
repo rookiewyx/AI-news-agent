@@ -35,6 +35,7 @@ jobs:
           node --input-type=module --check < web/execution.js
           node --input-type=module --check < web/improvement.js
           node --input-type=module --check < web/library.js
+          node --input-type=module --check < web/papers.js
           node --input-type=module --check < web/dialogue.js
           node --test tests/frontend/test_*.mjs
       - run: python -W always::ResourceWarning -m unittest discover -v
@@ -50,6 +51,7 @@ jobs:
           python -m eval.evaluate_security
           python -m eval.evaluate_security --transfer
           python -m eval.evaluate_privacy
+          python -m eval.evaluate_papers
       - name: Optional real embedding regression
         if: github.event_name == 'workflow_dispatch' && inputs.hybrid
         run: |
@@ -86,7 +88,8 @@ jobs:
               "datasets/holdout_v1.json", "datasets/holdout_v2.json", "datasets/policy_dev.json",
           }
           with httpx.Client(base_url="http://127.0.0.1:8765", timeout=10) as client:
-              for path in ("/", "/app.js", "/reports.js", "/execution.js", "/improvement.js", "/library.js", "/dialogue.js", "/style.css", "/library.css"):
+              for path in ("/", "/app.js", "/reports.js", "/execution.js", "/improvement.js", "/library.js", "/dialogue.js",
+                           "/style.css", "/library.css", "/papers.js", "/papers.css", "/api/papers/quality"):
                   client.get(path).raise_for_status()
               state = client.get("/api/state").raise_for_status().json()
               assert state["demo"] and not state["model_enabled"]

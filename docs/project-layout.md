@@ -12,6 +12,7 @@
 | 谁能把收藏发给模型 | [权限与数据边界](security.md) → [单次确认](../app/security/approvals.py) → [工具授权](../app/security/governance.py) → [输入筛查](../app/security/content.py) |
 | 专题如何断点恢复 | [任务队列](../app/workflow/report_queue.py) → [执行器](../app/workflow/research_jobs.py) → [计划与检查点](../app/workflow/research_plan.py) |
 | 论文如何进入本地库 | [采集源](../app/ingestion/catalog.py) → [全文解析](../app/ingestion/paper_text.py) → [数据存储](../app/storage/store.py) → [索引任务](../app/retrieval/index_worker.py) |
+| 如何主动查论文与核对来源 | [论文库页面](../web/papers.js) → [论文 API](../app/paper_api.py) → [外部适配器](../app/ingestion/paper_providers.py) → [标识、元数据与引用](../app/storage/papers.py) → [本地排序与质量统计](../app/storage/paper_library.py) |
 | 回答如何使用用户笔记 | [笔记保存和召回](../app/memory/memory_store.py) → [问答流程](../app/agent/assistant.py) |
 | 如何复盘一次失败 | [运行指标](../app/observability/run_metrics.py) → [链路追踪](../app/observability/telemetry.py) → [经验归因](../app/improvement/experience.py) |
 | 如何发布策略 | [开发集回放](../app/improvement/policy_replay.py) → [审核与回滚](../app/improvement/improvement.py) |
@@ -27,7 +28,8 @@
 | ASGI 工厂 | `python -m uvicorn main:create_app --factory --host 127.0.0.1 --port 8765 --workers 1` |
 | 全量 Python 测试 | `python -B -W always::ResourceWarning -m unittest discover -v` |
 | 只测一个模块 | `python -m unittest -v tests.integration.test_improvement` |
-| 前端测试 | `node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs` |
+| 前端测试 | `node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs` |
+| 论文覆盖、合并与重放 | `python -m eval.evaluate_papers`，也可[只读评测本地目标清单](../README.md#第十一轮论文覆盖回归) |
 | 基础检索与规则 | `python -m eval.evaluate --min-recall 0.90` |
 | Agent 专题流程 | `python -m eval.evaluate_agent_holdout` |
 | 上下文保真 | `python -m eval.evaluate_context` |
@@ -50,10 +52,22 @@
 - **子进程**　Harness 在临时目录中运行。它通过绝对路径以隔离模式启动 MCP，只有直接启动脚本时才从脚本位置添加项目导入目录。论文解析器继续以隔离模式读取标准输入，顶层导入须能在独立 Python 进程中运行。
 - **部署**　新增运行包时同时核对 [.dockerignore](../.dockerignore)、[Dockerfile](../Dockerfile) 和 [CI](../.github/workflows/checks.yml)。容器检查涵盖静态资源、数据库持久化、离线问答、专题、独立解析和 MCP 检索。
 
+## 论文库接口
+
+| 方法与路径 | 用途 | 数据范围 |
+| --- | --- | --- |
+| `GET /api/papers/quality` | 学科、覆盖率、独有来源、最近批次和解析计数 | 本地真实论文，排除历史样例 |
+| `POST /api/papers/browse` | `query`、`sort`、`offset`、`limit`，全量候选打分后分页 | 本地库，每页最多 60 篇。传入精确文章 ID 可以展开已收录的参考文献 |
+| `PUT /api/papers/subscriptions` | `{"categories":["cs.AI","cs.IR"]}` | 保存订阅，不立即发起请求 |
+| `POST /api/papers/search` | `{"query":"agent memory","providers":["arxiv","openalex","openreview"],"page":1,"limit":10}` | 仅提交给选中的平台。`categories` 只过滤 arXiv。每平台最多 20 篇，每次提交一页，最多 10 页 |
+| `POST /api/papers/backfill` | 空请求体或 `{}`，最多 20 个缺失日期的 arXiv ID | 服务端选择编号，按批轮换。仅写入缺失的首发日期和年份 |
+
+采集、联网检索、日期补查共享工作区互斥锁。并发提交返回 `409`。单个平台失败时，响应的 `sources` 逐一说明状态，调用方须检查 `state`。`matched` 表示本次命中的不同论文数，`added` 和 `updated` 是实际变更。主动检索不覆盖定时任务进度。
+
 ## 策略指纹为什么需要兼容
 
 策略审批与检索实现及后端配置绑定。第八轮改写了导入和资源路径，直接按新文件计算指纹会让同一套逻辑的旧审批失效。
 
-[策略模块](../app/improvement/improvement.py) 只对本轮迁移完成时的十份源文件组合及对应的六种原后端标识复用旧指纹。保持原有文件顺序并统一换行符。其他组合继续根据源码与后端计算签名，待审结果和已发布策略仍按原规则失效。该处理不改写历史审批记录。
+[策略模块](../app/improvement/improvement.py) 只对第八轮迁移完成时的十份源文件组合及对应的六种原后端标识复用旧指纹。第十一轮改变了实际入库规则，并将 `storage/papers.py` 纳入计算范围。启动时旧待审候选过期，已启用的非默认策略回到标准检索。保留原有审核记录。
 
 后续修改检索实现时，保留这次迁移的固定摘要，不能把新代码的摘要填进兼容表。可以用 [审批回归测试](../tests/integration/test_improvement.py) 检查旧记录保留、代码变化和后端切换三种情形。

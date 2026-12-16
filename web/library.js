@@ -10,7 +10,44 @@ function localReason(note) {
   }
 }
 
-export function createLibrary({api, node, link, toast}) {
+// One paper can be visible in several retained views, including a network result that
+// cannot be refreshed implicitly. Keep every mounted button in sync with a single PUT.
+export function createBookmarks({api, buttons, toast, onChange}) {
+  const pending = new Set();
+  function paint(button, saved) {
+    button.setAttribute("aria-pressed", String(saved));
+    button.title = saved ? "取消收藏" : "收藏";
+    button.setAttribute("aria-label", button.title);
+  }
+  return (button, row) => {
+    const id = row.id;
+    const matching = () => buttons().filter(item => item.dataset.article === id);
+    button.dataset.article = id;
+    button.type = "button";
+    button.disabled = pending.has(id);
+    paint(button, row.saved);
+    button.onclick = async () => {
+      if (pending.has(id)) return;
+      pending.add(id);
+      for (const item of matching()) item.disabled = true;
+      try {
+        const saved = button.getAttribute("aria-pressed") !== "true";
+        const result = await api("bookmarks/" + encodeURIComponent(id), "PUT", {saved});
+        row.saved = result.saved;
+        for (const item of matching()) paint(item, result.saved);
+        toast(result.saved ? "已加入收藏" : "已取消收藏");
+        await onChange(id, result.saved);
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        pending.delete(id);
+        for (const item of matching()) item.disabled = false;
+      }
+    };
+  };
+}
+
+export function createLibrary({api, node, link, toast, onParseAttempt}) {
   function button(text, action, style = "button outline") {
     const control = node("button", style, text);
     control.type = "button";
@@ -202,7 +239,11 @@ export function createLibrary({api, node, link, toast}) {
       function load(offset, parse = !article.paper) {
         view.run(async () => {
           if (parse) {
-            article.paper = await api(path, "POST");
+            try {
+              article.paper = await api(path, "POST");
+            } finally {
+              onParseAttempt?.();
+            }
             trigger.textContent = "阅读全文";
             if (!view.dialog.open) return;
           }
