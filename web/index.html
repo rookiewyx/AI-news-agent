@@ -103,7 +103,7 @@
         <div class="view" data-view="papers" hidden>
           <div class="page-title">
             <h1>论文库</h1>
-            <p>检索或补充论文。勾选 2–5 篇即可对比方法、实验结果和局限。</p>
+            <p>检索或补充论文。可分批解析 arXiv 全文，勾选 2–5 篇对比方法、实验结果和局限。</p>
           </div>
           <div class="papers-layout">
             <section class="papers-main" aria-label="学术检索">
@@ -153,6 +153,31 @@
                 </label>
               </div>
               <div id="papers-status" role="status"></div>
+              <details id="batch-panel" class="batch-panel">
+                <summary>批量解析全文 <span id="batch-overview" aria-live="polite">最多 10 篇</span></summary>
+                <p class="papers-hint" id="batch-hint">在 arXiv 论文卡片上点「加入批量」，可跨页选择 1–10 篇。提交、继续或重试时会向 arXiv 请求未缓存的论文，解析结果保存在本机，不调用模型。</p>
+                <div id="batch-selection" hidden>
+                  <div class="batch-toolbar">
+                    <button type="button" id="batch-clear" class="library-action">清空本批</button>
+                    <button type="button" id="batch-start" class="button primary" aria-describedby="batch-hint" disabled>确认并开始解析</button>
+                  </div>
+                  <ol id="batch-picked" class="batch-rows" aria-label="待提交的论文"></ol>
+                </div>
+                <div id="batch-history" hidden>
+                  <div class="batch-toolbar">
+                    <select id="batch-select" aria-label="查看解析批次"></select>
+                    <button type="button" id="batch-action" class="library-action" aria-describedby="batch-hint" hidden></button>
+                  </div>
+                  <div class="papers-ratio">
+                    <span id="batch-state"></span><b id="batch-count"></b>
+                    <progress id="batch-progress" aria-label="本批处理进度"></progress>
+                  </div>
+                  <p class="papers-hint" id="batch-message"></p>
+                  <ol id="batch-items" class="batch-rows" aria-label="逐篇解析状态"></ol>
+                </div>
+                <p id="batch-error" role="status" class="papers-hint papers-error"></p>
+                <button type="button" class="library-action" id="batch-reload">刷新批次</button>
+              </details>
               <section id="compare-picker" class="compare-picker" aria-label="论文对比" hidden>
                 <details id="compare-details">
                   <summary><span id="compare-count" aria-live="polite"></span></summary>

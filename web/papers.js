@@ -119,7 +119,7 @@ function coverage(container, data, node, dateText) {
   container.append(sourceList);
 }
 
-export function paperView({api, node, articleCard, $, dateText, onChange}) {
+export function paperView({api, node, articleCard, $, dateText, onChange, batches}) {
   const el = name => $("#papers-" + name);
   const list = el("list"), feedback = el("status"), more = el("more");
   let online = false, busy = false, saving = false, backfillable = 0;
@@ -388,5 +388,5 @@ export function paperView({api, node, articleCard, $, dateText, onChange}) {
     }
   };
 
-  return {quality, refresh: () => Promise.all([quality(), !online && browse()])};
+  return {quality, refresh: () => Promise.all([quality(), !online && browse(), batches?.reload()])};
 }

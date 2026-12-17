@@ -158,10 +158,80 @@ function excerpts(node, link, paper, source) {
   item("方法", paper.method);
   for (const result of paper.results) item("实验结果", result);
   item("局限", paper.limitation);
-  if (!paper.method && !paper.results.length && !paper.limitation) {
+  if (paper.experiments?.length) {
+    panel.append(node("p", "report-hint", "上方实验表包含该论文的 " + paper.experiments.length + " 行数据与原文。"));
+  } else if (!paper.method && !paper.results.length && !paper.limitation) {
     panel.append(node("p", "report-hint", "未提取到相关原文，可在下方核对资料。"));
   }
   return panel;
+}
+
+function experimentRows(section, papers, node, link, sources) {
+  const rows = papers.flatMap(p => (p.experiments || []).map(row => ({number: p.number, row})));
+  if (!rows.length) return;
+  section.append(node("h3", "", "实验表数据"),
+    node("p", "report-hint", "包含论文列出的基线模型。展开可核对表头、原行和评测条件。"));
+  const group = node("div", "experiment-list");
+  for (const {number, row} of rows) {
+    const item = node("details", "experiment-row"), summary = node("summary");
+    const point = m => m.metric + " " + numberText(m.value, m.unit);
+    summary.append(node("strong", "", "[" + number + "] " + row.model + " · " + (row.dataset || "数据集未标明")),
+      node("span", "", row.metrics.map(point).join("　")));
+    item.append(summary);
+    if (row.conditions.length) item.append(node("p", "", row.conditions.join(" · ")));
+    item.append(node("p", "report-hint", row.metrics.map(m => "第 " + m.column + " 列 " + point(m)).join("　")));
+    for (const [label, url, quote] of [["表头", row.header_url, row.header_quote], ["原行", row.url, row.quote]]) {
+      const address = evidenceUrl({ordinal: row.ordinal, url}, sources.get(number));
+      const name = label + " · " + (label === "表头" ? row.header_locator : row.locator);
+      item.append(address ? link(name, address, "more") : node("small", "", name),
+        node("blockquote", "", quote));
+    }
+    group.append(item);
+  }
+  section.append(group);
+}
+
+// Only direct edges already present in the frozen snapshot. Arrows run from citing to cited.
+function citationMap(section, sources, edges, node) {
+  if (!edges.length) return;
+  const graph = node("div", "citation-map"), choices = node("div", "citation-choices");
+  const connections = node("div", "citation-links");
+  connections.setAttribute("aria-live", "polite");
+  const buttons = new Map();
+  const label = n => "[" + n + "] " + shorten(sources.get(n).title, 38);
+  function show(number) {
+    for (const [n, button] of buttons) button.setAttribute("aria-pressed", String(n === number));
+    function column(title, related) {
+      const col = node("div", "citation-column");
+      col.append(node("small", "", title));
+      for (const n of related) {
+        const jump = node("button", "citation-neighbor", label(n));
+        jump.type = "button";
+        jump.onclick = () => { show(n); buttons.get(n).focus(); };
+        col.append(jump);
+      }
+      if (!related.length) col.append(node("span", "", "暂无记录"));
+      return col;
+    }
+    const from = edges.filter(e => e.to_number === number).map(e => e.from_number);
+    const to = edges.filter(e => e.from_number === number).map(e => e.to_number);
+    connections.dataset.incoming = String(Boolean(from.length));
+    connections.dataset.outgoing = String(Boolean(to.length));
+    connections.replaceChildren(column("引用它的论文", from), node("strong", "citation-center", label(number)),
+      column("它引用的论文", to));
+  }
+  for (const [n, source] of sources) {
+    const button = node("button", "citation-pivot", "[" + n + "]");
+    button.type = "button";
+    button.title = source.title;
+    button.setAttribute("aria-label", "查看引用关系 " + label(n));
+    button.onclick = () => show(n);
+    choices.append(button);
+    buttons.set(n, button);
+  }
+  show(edges[0].from_number);
+  graph.append(node("p", "report-hint", "选择编号查看直接引用，仅包含本次选中的论文。"), choices, connections);
+  section.append(graph);
 }
 
 export function appendComparison(preview, job, {node, link, dateText, opened = []}) {
@@ -204,13 +274,16 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
       row.append(field);
     }
     cell(paper.method ? [shorten(paper.method.quote, 88)] : []);
-    cell(paper.results.map(resultText));
+    const findings = paper.results.map(resultText);
+    if (paper.experiments?.length) findings.push("实验表 " + paper.experiments.length + " 行，见下方");
+    cell(findings);
     cell(paper.limitation ? [shorten(paper.limitation.quote, 88)] : []);
     body.append(row);
   }
   table.append(head, body);
   section.append(node("h3", "", "论文对比"), node("p", "report-hint", "点选论文标题可查看完整摘录与原文位置。"), table);
-  section.append(node("h3", "", "共同实验指标"));
+  const hasTables = papers.some(p => p.experiments?.length);
+  if (shared_metrics.length || !hasTables) section.append(node("h3", "", "共同实验指标"));
   if (shared_metrics.length) {
     section.append(node("p", "report-hint", "同一数据集和指标下的实验设置仍可能不同，请结合原文核对。"));
     for (const group of shared_metrics) {
@@ -221,9 +294,10 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
       }
       section.append(line);
     }
-  } else {
+  } else if (!hasTables) {
     section.append(node("p", "report-hint", "未找到数据集、指标及单位均匹配的实验数值。"));
   }
+  experimentRows(section, papers, node, link, sources);
   section.append(node("h3", "", "首发时间与引用关系"));
   const history = node("ol", "compare-timeline");
   for (const event of timeline) {
@@ -233,6 +307,7 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
     history.append(step);
   }
   section.append(history);
+  citationMap(section, sources, references, node);
   const edges = references.map(ref => "[" + ref.from_number + "] 引用 [" + ref.to_number + "]");
   section.append(node("p", "compare-edges", edges.join("　") || "所选论文之间暂无已知的直接引用记录。"));
   for (const note of notes) section.append(node("p", "report-hint", note));

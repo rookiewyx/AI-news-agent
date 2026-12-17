@@ -31,6 +31,34 @@
 .compare-report { font-size: .88rem; color: var(--text); margin: 0 0 24px; }
 .compare-report h3 { color: var(--ink); margin: 20px 0 6px; }
 .compare-report p + p { margin-top: 5px; }
+.experiment-list, .citation-map { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
+.experiment-row { padding: 10px 12px; overflow-wrap: anywhere; }
+.experiment-row + .experiment-row { border-top: 1px solid var(--line); }
+.experiment-row summary { cursor: pointer; color: #365634; }
+.experiment-row summary span { display: block; margin: 4px 0 0 1.1em; font-variant-numeric: tabular-nums; }
+.experiment-row blockquote { margin: 4px 0 8px; padding-left: 10px; border-left: 2px solid #cdddb8; white-space: pre-wrap; }
+.experiment-row .more { display: inline-block; margin-top: 8px; font-size: .8rem; }
+.citation-map { padding: 12px; }
+.citation-choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.citation-pivot, .citation-neighbor {
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: white; color: #365634;
+}
+.citation-pivot[aria-pressed=true] { background: #365634; color: white; }
+.citation-links { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 22px; align-items: center; }
+.citation-column { display: grid; gap: 5px; min-width: 0; text-align: center; }
+.citation-column span, .citation-neighbor { font-size: .8rem; overflow-wrap: anywhere; }
+.citation-center { position: relative; padding: 9px; border-radius: 8px; background: var(--lime-soft); text-align: center; overflow-wrap: anywhere; }
+.citation-center::before, .citation-center::after { position: absolute; top: calc(50% - .8em); content: "→"; color: #678a47; }
+.citation-center::before { left: -18px; }
+.citation-center::after { right: -18px; }
+.citation-links[data-incoming=false] .citation-center::before,
+.citation-links[data-outgoing=false] .citation-center::after { display: none; }
+@media (max-width: 620px), (min-width: 951px) and (max-width: 1120px) {
+  .citation-links { grid-template-columns: 1fr; }
+  .citation-center::before, .citation-center::after { content: "↓"; left: 50%; right: auto; }
+  .citation-center::before { top: -22px; }
+  .citation-center::after { top: 100%; }
+}
 .compare-matrix {
   width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 10px; font-size: .83rem; text-align: left;
 }

@@ -36,6 +36,7 @@ from app.retrieval.reranker import Reranker
 from app.retrieval.vector_index import VectorIndex
 from app.security.approvals import SavedApprovals
 from app.storage.store import Store
+from app.workflow.fulltext_batches import FulltextBatches
 from app.workflow.report_queue import ReportQueue
 from app.workflow.research_jobs import ReportError, ReportSpec, ResearchJobs
 
@@ -80,6 +81,7 @@ class Workspace:
         self.refresh_lock = asyncio.Lock()
         self.arxiv_gate = ArxivGate()
         self.paper_lock = asyncio.Lock()
+        self.batches = FulltextBatches(store, client, self.paper_lock, self.arxiv_gate)
         self.agent_slots = asyncio.Semaphore(2)
         self.saved_approvals = SavedApprovals()
         self.queue = ReportQueue(self.reports, self.agent_slots)
@@ -154,6 +156,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
             workspace = Workspace(store, feeds, Assistant(store, harness, tracing=tracer, memory=memory, limits=limits))
             app.state.workspace = workspace
             await asyncio.to_thread(workspace.reports.initialize)
+            await asyncio.to_thread(workspace.batches.initialize)
             await asyncio.to_thread(workspace.improvement.initialize)
             await workspace.queue.start()
             workspace.index.start()
@@ -167,6 +170,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
+                await workspace.batches.close()
                 await workspace.improvement.close()
                 await workspace.queue.close()
                 await workspace.index.close()
@@ -233,7 +237,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         if workspace.paper_lock.locked():
             raise HTTPException(status_code=429, detail="已有论文正在解析，请稍后再试")
         async with workspace.paper_lock:
-            return await fetch_paper(workspace.store, workspace.client, article_id)
+            return await fetch_paper(workspace.store, workspace.client, article_id, gate=workspace.arxiv_gate)
 
     @app.get("/api/articles/{article_id}/fulltext")
     def article_passages(request: Request, article_id: str, offset: int = Query(default=0, ge=0),
@@ -434,6 +438,10 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
     @app.get("/papers.js", include_in_schema=False)
     async def paper_script():
         return FileResponse(WEB / "papers.js", media_type="text/javascript")
+
+    @app.get("/fulltext.js", include_in_schema=False)
+    async def fulltext_script():
+        return FileResponse(WEB / "fulltext.js", media_type="text/javascript")
 
     @app.get("/comparison.js", include_in_schema=False)
     async def comparison_script():

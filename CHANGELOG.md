@@ -1,5 +1,28 @@
 # 变更记录
 
+## 2026-12-17　第十三轮 · 批量全文、实验表与直接引用图
+
+在「论文库」点击「加入批量」，展开「批量解析全文」，确认后逐篇下载并解析。每批 1–10 篇。完成后可选择 2–5 篇新建对比，在实验表中核对模型、条件、列号和原文。点击编号查看选中论文之间的直接引用。
+
+### 按模块查看修改
+
+| 文件 | 变更 |
+| --- | --- |
+| [api.py](app/api.py)、[paper_api.py](app/paper_api.py)、[fulltext_batches.py](app/workflow/fulltext_batches.py) | 新增批量创建、列表、暂停、继续和临时失败重试。创建时校验论文范围，提交去重，断线后继续派发。服务重启后需手动恢复。 |
+| [paper_text.py](app/ingestion/paper_text.py) | 单篇与批量共享限速和缓存。绑定入队时的编号与已知版本。HTML 按单元格、PDF 按可核对的文本列保留表头与行，提取失败时保留可读正文。 |
+| [paper_extract.py](app/workflow/paper_extract.py)、[experiment_tables.py](app/workflow/experiment_tables.py)、[paper_comparison.py](app/workflow/paper_comparison.py) | 区分 Pass@k 和准确率，保留部分任务名，按表头提取模型、数据集、实验条件与数值。表头与原行一起冻结，Markdown 可追溯到两处来源。 |
+| [index.html](web/index.html)、[app.js](web/app.js)、[papers.js](web/papers.js)、[papers.css](web/papers.css)、[fulltext.js](web/fulltext.js) | 批次勾选、确认、历史、逐篇状态和覆盖率更新。仅对正在运行的批次轮询，离开论文库后停止轮询。 |
+| [comparison.js](web/comparison.js)、[comparison.css](web/comparison.css) | 对比中展示实验表、逐行原文和直接引用图，区分表格基线与正文结论。 |
+| [真实摘要片段](eval/datasets/comparison_real_v1.json)、[标注说明](eval/REAL_PAPERS_V1.md)、[离线回归](eval/evaluate_real_papers.py)、[可选全文实测](eval/evaluate_fulltext.py)、[CI](.github/workflows/checks.yml) | 10 篇公开摘要片段纳入离线回归。可选的联网脚本仅访问固定的三篇公开论文，使用临时库。 |
+| [解析器](tests/unit/test_paper_tables.py)、[实验表](tests/unit/test_experiment_tables.py)、[指标](tests/unit/test_paper_extract.py)、[批次](tests/integration/test_fulltext_batches.py)、[专题](tests/integration/test_paper_comparison.py)、[批次界面](tests/frontend/test_fulltext.mjs)、[引用图](tests/frontend/test_comparison.mjs) | 覆盖 PDF 页码、错列、范围、缓存、限流、重启、断线恢复、版本切换、批次轮询、点击切换与导出。 |
+| [README](README.md#批量解析全文)、[开发指南](docs/project-layout.md#批量全文接口)、[安全说明](docs/security.md#论文检索的外部请求) | 操作步骤、批次 API、快照、外部访问范围和复现方式。 |
+
+### 数据与验证
+
+- 服务首次启动会新增 SQLite 表 `fulltext_batches` 和运行批次唯一索引，无新增 Python 依赖。旧正文仍可读，原缓存缺失的列边界不会自动补算。表格提取依赖明确的列结构，暂不支持扫描件 OCR。
+- 本地 332 项 Python 测试和 44 项前端测试通过，未观察到资源关闭警告。浏览器用临时库和模拟下载验证从批次到论文对比的流程。Docker 断网验证覆盖解析、引用与审核导出。
+- [真实摘要片段回归](eval/REAL_PAPERS_V1.md)中，数值和任务完整匹配由 2/4 提升到 4/4。[三篇公开全文实测](README.md#第十三轮公开全文实测)共识别出 40 条候选行，展示的结构化行从 5 条增至 17 条。均为已用于调试的小样本，不代表总体准确率。
+
 ## 2026-12-17　第十二轮 · 跨论文对比与证据核验
 
 在「论文库」跨页选择 2–5 篇已入库论文，点「对比研究」。专题页展示方法、实验结果、局限、共同指标、首发时间线和所选论文之间的直接引用。点击标题展开逐字摘录，人工确认后可导出 Markdown。未提交的选择仅在本页保留。沿用原有专题队列和 SQLite 表，无新增依赖或迁移。

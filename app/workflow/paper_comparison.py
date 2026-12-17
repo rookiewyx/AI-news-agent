@@ -8,6 +8,7 @@ from urllib.parse import quote
 from app.ingestion.paper_text import MAX_CHUNKS, read_passages
 from app.security.content import risky_evidence
 from app.tools.research_tools import Evidence, cite
+from app.workflow.experiment_tables import experiments
 from app.workflow.paper_extract import extract, valid_measurement
 
 
@@ -42,7 +43,7 @@ def collect(store, paper_ids):
             refs = db.execute("SELECT openalex_id FROM paper_references WHERE article_id=? ORDER BY openalex_id",
                               (row["id"],))
             row["cites"] = [wid for wid, in refs if wid in works and wid != row["openalex_id"]]
-            row["passages"] = read_passages(db, row["id"], limit=MAX_CHUNKS) if row["sha256"] else []
+            row["passages"] = read_passages(db, row["id"], limit=MAX_CHUNKS, layout=True) if row["sha256"] else []
 
     for row in rows:
         excluded = 0
@@ -61,6 +62,8 @@ def collect(store, paper_ids):
         row["excluded"] = excluded + len(passages) - len(usable)
         findings = extract(row["summary"], usable)
         retain = {item["ordinal"] for item in _facts(findings)}
+        for item in experiments(usable):
+            retain.update((item["ordinal"], item["header_ordinal"]))
         row["findings"] = findings
         row["passages"] = [p for p in usable if p["ordinal"] in retain]
     return rows
@@ -99,7 +102,7 @@ def _bind(row, source):
     findings = row["findings"]
     return dict(number=source["number"], has_fulltext=bool(row["sha256"]),
                 method=anchor(findings["method"]), limitation=anchor(findings["limitation"]),
-                results=[anchor(f) for f in findings["results"]])
+                results=[anchor(f) for f in findings["results"]], experiments=experiments(row["passages"]))
 
 
 def _shared(papers):
@@ -137,6 +140,8 @@ def compare(rows, paper_ids):
         notes.append(f"已隔离 {skipped} 项可能含指令或敏感信息的内容。")
     if any(not p["has_fulltext"] for p in papers):
         notes.append("部分论文缺少当前版本的全文。解析后可新建对比，已保存的快照保持不变。")
+    if any(p["experiments"] for p in papers):
+        notes.append("实验表按原文顺序每篇最多列出 8 行，含基线与对照模型。表内数据不作为论文主结果参与排名。")
     return dict(papers=papers, timeline=timeline, references=edges, shared_metrics=list(_shared(papers)), notes=notes)
 
 
@@ -186,11 +191,17 @@ def summarize(comparison):
         lines.append(f"{_numbers(methods)} 有方法摘录，可逐项核对技术路线。")
     if missing := [p["number"] for p in papers if not p["method"]]:
         lines.append(f"{_numbers(missing)} 缺少可确认的方法摘录。")
+    table_ids = [p["number"] for p in papers if p.get("experiments")]
+    if table_ids:
+        count = sum(len(p.get("experiments", [])) for p in papers)
+        lines.append(f"{_numbers(table_ids)} 共提取 {count} 行实验表数据，按表中模型分别列出，可能包含基线。")
     if comparison["shared_metrics"]:
         for group in comparison["shared_metrics"]:
             values = "、".join(f"[{v['number']}] {v['value']}{group['unit']}" for v in group["values"])
             lines.append(f"在 {group['dataset']} 上报告的 {group['metric']} 分别为 {values}。")
         lines.append("数据划分、训练条件和评测协议尚未对齐，不能据此判定优劣。")
+    elif table_ids:
+        lines.append("正文和摘要中缺少可直接并列的实测值。请按实验表核对模型和条件。")
     else:
         lines.append("没有提取到可按同一数据集、指标和单位并列的数值。")
     if gaps := [p["number"] for p in papers if not p["limitation"]]:
@@ -205,8 +216,23 @@ def markdown(job, escape, local_time):
     for paper, source in zip(data["papers"], job["sources"], strict=True):
         def cell(facts):
             return " / ".join(escape(f["quote"]) for f in facts if f) or "未提取"
+        results = [escape(f["quote"]) for f in paper["results"]]
+        if paper.get("experiments"):
+            results.append(f"另见实验表 {len(paper['experiments'])} 行")
         lines.append(f"| [{paper['number']}] {escape(source['title'])} | {cell([paper['method']])} | "
-                     f"{cell(paper['results'])} | {cell([paper['limitation']])} |")
+                     f"{' / '.join(results) or '未提取'} | {cell([paper['limitation']])} |")
+    if any(p.get("experiments") for p in data["papers"]):
+        lines.extend(["", "## 实验表与原文", ""])
+        for paper in data["papers"]:
+            for row in paper.get("experiments", []):
+                labels = [row["model"], row["dataset"] or "数据集未标明", *row["conditions"]]
+                metrics = [f"{m['metric']} {m['value']}{m['unit']}（第 {m['column']} 列）" for m in row["metrics"]]
+                lines.extend([f"- [{paper['number']}] " + escape(" · ".join(labels + metrics)) + "  ",
+                              "  表头 " + escape(row["header_quote"]) + "  ",
+                              "  " + escape(row["header_locator"]) + " <" + quote(row["header_url"], safe=":/?&=%#+,;~@") + ">  ",
+                              "  原行 " + escape(row["quote"]) + "  ",
+                              "  " + escape(row["locator"]) + " <" + quote(row["url"], safe=":/?&=%#+,;~@") + ">",
+                              ""])
     lines.extend(["", "## 首发时间与引用关系", ""])
     for entry in data["timeline"]:
         title = job["sources"][entry["number"] - 1]["title"]

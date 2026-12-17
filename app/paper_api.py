@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import nullcontext
 from time import monotonic, perf_counter
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -140,3 +140,23 @@ async def search(request: Request, body: Search):
 @router.post("/backfill")
 async def backfill(request: Request, body: Contract | None = None):
     return await _discover(request.app.state.workspace, None)
+
+
+class FulltextSelection(Contract):
+    request_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    paper_ids: list[Annotated[str, Field(pattern=r"^[0-9a-f]{24}$")]] = Field(min_length=1, max_length=10)
+
+
+@router.get("/batches")
+def fulltext_batches(request: Request):
+    return {"items": request.app.state.workspace.batches.list()}
+
+
+@router.post("/batches", status_code=202)
+async def start_batch(request: Request, body: FulltextSelection):
+    return await request.app.state.workspace.batches.submit(body.paper_ids, body.request_id)
+
+
+@router.post("/batches/{key}/{action}")
+async def manage_batch(request: Request, key: str, action: Literal["pause", "resume", "retry"]):
+    return await request.app.state.workspace.batches.change(key, action)

@@ -12,6 +12,7 @@
 | 谁能把收藏发给模型 | [权限与数据边界](security.md) → [单次确认](../app/security/approvals.py) → [工具授权](../app/security/governance.py) → [输入筛查](../app/security/content.py) |
 | 专题如何断点恢复 | [任务队列](../app/workflow/report_queue.py) → [执行器](../app/workflow/research_jobs.py) → [计划与检查点](../app/workflow/research_plan.py) |
 | 如何指定论文进行对比 | [选择与预览](../web/comparison.js) → [专题执行器](../app/workflow/research_jobs.py) → [逐句抽取](../app/workflow/paper_extract.py) → [证据绑定与并列](../app/workflow/paper_comparison.py) → [可选模型综合](../app/workflow/paper_synthesis.py) |
+| 批量全文与表格 | [批次面板](../web/fulltext.js) → [论文 API](../app/paper_api.py) → [逐篇执行与恢复](../app/workflow/fulltext_batches.py) → [隔离解析](../app/ingestion/paper_text.py) → [实验表](../app/workflow/experiment_tables.py) |
 | 论文如何进入本地库 | [采集源](../app/ingestion/catalog.py) → [全文解析](../app/ingestion/paper_text.py) → [数据存储](../app/storage/store.py) → [索引任务](../app/retrieval/index_worker.py) |
 | 如何主动查论文与核对来源 | [论文库页面](../web/papers.js) → [论文 API](../app/paper_api.py) → [外部适配器](../app/ingestion/paper_providers.py) → [标识、元数据与引用](../app/storage/papers.py) → [本地排序与质量统计](../app/storage/paper_library.py) |
 | 回答如何使用用户笔记 | [笔记保存和召回](../app/memory/memory_store.py) → [问答流程](../app/agent/assistant.py) |
@@ -29,7 +30,9 @@
 | ASGI 工厂 | `python -m uvicorn main:create_app --factory --host 127.0.0.1 --port 8765 --workers 1` |
 | 全量 Python 测试 | `python -B -W always::ResourceWarning -m unittest discover -v` |
 | 只测一个模块 | `python -m unittest -v tests.integration.test_improvement` |
-| 前端测试 | `node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs tests/frontend/test_comparison.mjs` |
+| 前端测试 | `node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs tests/frontend/test_comparison.mjs tests/frontend/test_fulltext.mjs` |
+| 批量全文与表格测试 | `python -m unittest tests.integration.test_fulltext_batches tests.unit.test_paper_tables tests.unit.test_experiment_tables` |
+| 真实论文样本 | `python -m eval.evaluate_real_papers` 离线复现短摘要测试。`python -m eval.evaluate_fulltext` 列出公开全文样本，带 `--live` 才联网 |
 | 论文对比与证据归属 | `python -m eval.evaluate_comparison`，另可运行 `python -m unittest tests.unit.test_paper_extract tests.integration.test_paper_comparison` |
 | 论文覆盖、合并与重放 | `python -m eval.evaluate_papers`，也可[只读评测本地目标清单](../README.md#第十一轮论文覆盖回归) |
 | 基础检索与规则 | `python -m eval.evaluate --min-recall 0.90` |
@@ -65,6 +68,20 @@
 | `POST /api/papers/backfill` | 空请求体或 `{}`，最多 20 个缺失日期的 arXiv ID | 服务端选择编号，按批轮换。仅写入缺失的首发日期和年份 |
 
 采集、联网检索、日期补查共享工作区互斥锁。并发提交返回 `409`。单个平台失败时，响应的 `sources` 逐一说明状态，调用方须检查 `state`。`matched` 表示本次命中的不同论文数，`added` 和 `updated` 是实际变更。主动检索不覆盖定时任务进度。
+
+## 批量全文接口
+
+| 请求 | 行为 |
+| --- | --- |
+| `POST /api/papers/batches` | 传 `{"request_id":"batch-001","paper_ids":["0123456789abcdef01234567"]}`，将示例编号替换为真实文章 ID。1–10 篇，返回 202 和批次，自动启动。同一请求编号重放不会启动第二次，变更顺序或选择返回 409 |
+| `GET /api/papers/batches` | `items` 包括最近五批及更早未结束的任务。每批含 `id`、`request_id`、`status`、`message` 及逐篇的 `items` |
+| `POST /api/papers/batches/{id}/pause` | 进入 `pausing`，处理完当前篇后暂停，若已无待处理项则完成 |
+| `POST /api/papers/batches/{id}/resume` | 只继续 `paused` 中的未完成项。重启恢复时先检查已提交的全文缓存 |
+| `POST /api/papers/batches/{id}/retry` | 在 `completed` 后仅重试 `retryable=true` 的临时错误，每篇最多重试一次 |
+
+SQLite 表 `fulltext_batches` 在服务初始化时创建。运行中批次通过唯一索引互斥，下载不持有数据库事务。`completed` 表示已处理完所有条目，需逐篇检查 `done`、`cached` 或 `failed`。遇到 429 时先结束当前篇，剩余条目暂停，不自动重放请求。历史批次记录提交时的版本，当前库的有效全文以 `GET /api/papers/quality` 为准。
+
+解析器在内部定位串中保留表头编号和各列长度，不改变原始段落正文。`read_passages(..., layout=True)` 只供结构化提取使用。专题冻结表头和行，`comparison.papers[].experiments` 保留原文、位置、列号、模型、数据集、条件与数值。表格基线单独展示，不混入 `shared_metrics`。
 
 ## 指定论文的专题请求
 

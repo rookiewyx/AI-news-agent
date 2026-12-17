@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from itertools import islice
 import re
 
-from app.ingestion.paper_text import CHUNK_SIZE, MAX_CHUNKS
+from app.ingestion.paper_text import CHUNK_SIZE, MAX_CHUNKS, is_table_passage
 
 
 # Keep whole sentences, including qualifications. A decimal point isn't a boundary.
@@ -54,6 +54,7 @@ _LABELS = {
     "NDCG": r"ndcg",
     "MRR": r"mrr",
     "Hits": r"hits(?=\s*@\d)",
+    "Pass": r"pass(?=\s*@\s*\d)",
     "BLEU": r"bleu",
     "Exact Match": r"exact match|em|精确匹配率",
     "Success Rate": r"success rate|成功率",
@@ -62,8 +63,8 @@ _LABELS = {
 _METRIC = re.compile(
     r"(?<![a-z0-9])(?:(?P<stat>p50|p95|p99|mean|average|median|top[- ]?[0-9]+|平均|中位)\s*)?"
     r"(?P<name>" + "|".join(_LABELS.values()) + r")(?![a-z])"
-    r"(?:\s*@\s*(?P<k>[0-9]{1,4}))?(?:[- ]?score|得分|分数)?", re.I)
-_VALUE = (r"(?<![+\-±−.\da-z])(?P<value>[0-9]{1,6}(?:\.[0-9]{1,6})?)"
+    r"(?:\s*@\s*(?P<k>[0-9]{1,4})(?!\d)(?:\s+accuracy\b)?)?(?:[- ]?score|得分|分数)?", re.I)
+_VALUE = (r"(?<![+@\-±−.\da-z])(?P<value>[0-9]{1,6}(?:\.[0-9]{1,6})?)"
           r"(?:\s*(?:\$?\\)?(?P<unit>[%％]|percent|ms|milliseconds?|seconds?|s|毫秒|秒))?(?![a-z\d]|[.,]\d)")
 _AFTER = re.compile(r"\s*(?:[:：=]|of|is|was|at|equals|reaches|reached|为|达到|达|是)?\s*" + _VALUE, re.I)
 _BEFORE = re.compile(_VALUE + r"\s*的?\s*$", re.I)
@@ -71,12 +72,12 @@ _BEFORE = re.compile(_VALUE + r"\s*的?\s*$", re.I)
 # Only a dataset in this very sentence can qualify a result. Never attach a dataset
 # from a heading or another passage, even if the paper has a single main benchmark.
 _VERSION = r"(?: (?:(?i:v(?:ersion\s+)?)[0-9]{1,4}(?:\.[0-9]{1,2})?|[0-9]\.[0-9]{1,2})(?![0-9%％]))?"
-_NAME = (r"(?:MS MARCO|Natural Questions|(?:Dataset|Task|Benchmark) [A-Z0-9]\b|"
+_NAME = (r"(?:MS MARCO|Natural Questions|Game of 24|(?:Dataset|Task|Benchmark) [A-Z0-9]\b|"
          r"[A-Z][A-Za-z0-9_-]{1,47}(?:\.[0-9]{1,2})?)" + _VERSION)
 _DATA = re.compile(
     rf"(?:(?i:\bon\s+(?:the\s+)?|\bdataset\s*[:=]\s*)|在\s*)({_NAME}|[\u3400-\u9fff]{{2,16}}?(?=数据集|基准))"
     rf"|(?<![a-zA-Z0-9])({_NAME})(?=\s*(?:dataset\b|benchmark\b|数据集|基准|测试集))"
-    r"|(?<![a-zA-Z0-9])((?:GSM8K|MMLU|SQuAD|HotpotQA|HumanEval|CIFAR|ImageNet|MNIST|BEIR)"
+    r"|(?<![a-zA-Z0-9])((?:GSM8K|MMLU|SQuAD|HotpotQA|HumanEval|CIFAR|ImageNet|MNIST|BEIR|Game of 24)"
     r"(?:[-_.][a-zA-Z0-9]+)*" + _VERSION + r")(?![a-zA-Z0-9])")
 _NON_DATA = re.compile(r"[AHV]-?\d{2,3}\w*|NVIDIA|Tesla|GPU\w*|CPU\w*|TPU\w*|The|Our|This|Training|Test|"
                        r"Dataset|Task|Benchmark|Figure|Table|Model", re.I)
@@ -94,6 +95,16 @@ def _dataset(sentence):
     return names.pop() if len(names) == 1 else ""
 
 
+def metric_name(metric):
+    name = next(label for label, pattern in _LABELS.items()
+                if re.match(pattern, metric.string[metric.start("name"):], re.I))
+    if metric["stat"]:
+        name = metric["stat"] + " " + name
+    if metric["k"]:
+        name += "@" + metric["k"]
+    return name
+
+
 def _numbers(sentence, metrics):
     if _AMBIGUOUS.search(sentence) or _BASELINE.search(sentence) or _LIMIT.search(sentence):
         return
@@ -104,7 +115,7 @@ def _numbers(sentence, metrics):
     for metric in metrics:
         number = _AFTER.match(sentence, metric.end()) or _BEFORE.search(sentence, boundary, metric.start())
         boundary = metric.end()
-        if not number:
+        if not number or re.search(r"@\s*$", sentence[:number.start()]):
             continue
         # "Accuracy 82% F1" cannot bind the same numeric token to both labels.
         if number.span("value") in used:
@@ -112,18 +123,13 @@ def _numbers(sentence, metrics):
         used.add(number.span("value"))
         pairs.append((metric, number))
     for metric, number in pairs:
-        name = next(label for label, pattern in _LABELS.items()
-                    if re.match(pattern, sentence[metric.start("name"):], re.I))
+        name = metric_name(metric)
         unit = number["unit"] or ""
-        if name == "Latency":
+        if name.endswith("Latency"):
             if not unit or unit.lower() in ("%", "％", "percent"):
                 continue
         elif unit.lower() not in ("", "%", "％", "percent") or float(number["value"]) > 100:
             continue
-        if metric["stat"]:
-            name = metric["stat"] + " " + name
-        if metric["k"]:
-            name += "@" + metric["k"]
         yield dict(metric=name, value=number["value"], unit=unit, dataset=dataset)
 
 
@@ -195,6 +201,8 @@ def extract(summary: str, passages: Iterable[dict]) -> dict:
                 del results[3:]
 
     for passage in islice(passages, MAX_CHUNKS):
+        if is_table_passage(passage):
+            continue
         consider(passage["text"][:CHUNK_SIZE], passage["section"][:240], passage["ordinal"])
     consider(summary[:1800], "", 0)
     for _, result in results:

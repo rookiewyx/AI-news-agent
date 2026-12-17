@@ -10,6 +10,12 @@ def passage(ordinal, section, text):
 
 
 class PaperExtractTests(TestCase):
+    def test_pass_cutoff_is_not_accuracy(self):
+        result, = extract("On HumanEval, we achieve 87% pass@5 accuracy.", [])["results"]
+        self.assertEqual((result["metric"], result["value"], result["dataset"]), ("Pass@5", "87", "HumanEval"))
+        for phrase in ("Other@10 accuracy", "Other@ 10 accuracy", "Pass@5 accuracy"):
+            self.assertFalse(any(r["value"] for r in extract(phrase, [])["results"]))
+
     def test_relative_changes_and_mixed_units_stay_as_verbatim_results(self):
         text = r"The method reduces costs by 42$\%$ and improves throughput by 1.8x."
         result, = extract(text, [])["results"]

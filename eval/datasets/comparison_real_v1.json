@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "id": "R01",
+      "url": "https://arxiv.org/abs/1706.03762v7",
+      "kind": "method",
+      "excerpt": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely."
+    },
+    {
+      "id": "R02",
+      "url": "https://arxiv.org/abs/2005.11401v4",
+      "kind": "method",
+      "excerpt": "We introduce RAG models where the parametric memory is a pre-trained seq2seq model and the non-parametric memory is a dense vector index of Wikipedia,"
+    },
+    {
+      "id": "R03",
+      "url": "https://arxiv.org/abs/2203.11171v4",
+      "kind": "method",
+      "excerpt": "In this paper, we propose a new decoding strategy, self-consistency, to replace the naive greedy decoding used in chain-of-thought prompting."
+    },
+    {
+      "id": "R04",
+      "url": "https://arxiv.org/abs/2305.10601v2",
+      "kind": "measurement",
+      "excerpt": "in Game of 24, while GPT-4 with chain-of-thought prompting only solved 4% of tasks, our method achieved a success rate of 74%.",
+      "expected": {
+        "dataset": "Game of 24",
+        "metric": "Success Rate",
+        "value": "74",
+        "unit": "%"
+      }
+    },
+    {
+      "id": "R05",
+      "url": "https://arxiv.org/abs/2303.11366v4",
+      "kind": "measurement",
+      "excerpt": "For example, Reflexion achieves a 91% pass@1 accuracy on the HumanEval coding benchmark,",
+      "expected": {
+        "dataset": "HumanEval",
+        "metric": "Pass@1",
+        "value": "91",
+        "unit": "%"
+      }
+    },
+    {
+      "id": "R06",
+      "url": "https://arxiv.org/abs/1905.11946v5",
+      "kind": "measurement",
+      "excerpt": "In particular, our EfficientNet-B7 achieves state-of-the-art 84.3% top-1 accuracy on ImageNet,",
+      "expected": {
+        "dataset": "ImageNet",
+        "metric": "Top-1 Accuracy",
+        "value": "84.3",
+        "unit": "%"
+      }
+    },
+    {
+      "id": "R07",
+      "url": "https://arxiv.org/abs/2602.02842v1",
+      "kind": "measurement",
+      "excerpt": "we demonstrate that CoS achieves 71.5% accuracy on GSM8K",
+      "expected": {
+        "dataset": "GSM8K",
+        "metric": "Accuracy",
+        "value": "71.5",
+        "unit": "%"
+      }
+    },
+    {
+      "id": "R08",
+      "url": "https://arxiv.org/abs/2210.03629v3",
+      "kind": "gain",
+      "excerpt": "ReAct outperforms imitation and reinforcement learning methods by an absolute success rate of 34% and 10% respectively,"
+    },
+    {
+      "id": "R09",
+      "url": "https://arxiv.org/abs/2211.12588v4",
+      "kind": "gain",
+      "excerpt": "Under both few-shot and zero-shot settings, PoT can show an average performance gain over CoT by around 12\\% across all the evaluated datasets."
+    },
+    {
+      "id": "R10",
+      "url": "https://arxiv.org/abs/2605.02363v1",
+      "kind": "range",
+      "excerpt": "it reaches 84-87% output accuracy on GSM8K and 34-40% on MATH across five independent runs per model,"
+    }
+  ]
+}

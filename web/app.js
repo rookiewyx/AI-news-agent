@@ -4,6 +4,7 @@ import {appendExecution, toolLabels} from "./execution.js";
 import {createDialogue} from "./dialogue.js";
 import {createBookmarks, createLibrary} from "./library.js";
 import {paperView, appendPaperMetadata} from "./papers.js";
+import {fulltextBatches} from "./fulltext.js";
 import {improvementView, policyLabel} from "./improvement.js";
 
 const icons = {
@@ -128,7 +129,10 @@ function articleCard(row, selectPaper) {
   if (selectPaper) {
     const actions = node("div", "paper-actions");
     actions.append(selectPaper(row));
-    if (paper) actions.append(paper);
+    if (paper) {
+      actions.append(paper);
+      if (!row.demo) actions.append(batches.button(row, paper));
+    }
     card.append(actions);
   } else if (paper) card.append(paper);
   return card;
@@ -421,7 +425,8 @@ const bindBookmark = createBookmarks({api, toast, buttons: () => all("button.boo
   if (highlight) highlight.saved = saved;
   if (current === "saved") return loadList("saved", true);
 }});
-const papers = paperView({api, node, $, dateText, articleCard: row => articleCard(row, comparison.checkbox),
+const batches = fulltextBatches({api, node, $, onChange: () => papers.quality()});
+const papers = paperView({api, node, $, dateText, batches, articleCard: row => articleCard(row, comparison.checkbox),
   onChange: () => syncState().catch(error => toast(error.message))});
 const library = createLibrary({api, node, link, toast, onParseAttempt: () => {
   if (current === "papers") void papers.quality();

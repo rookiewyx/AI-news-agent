@@ -166,6 +166,24 @@ test("matrix and timeline preserve source numbers, full-text version links and u
   assert.match(text(fallback), /未找到.*暂无已知的直接引用/);
 });
 
+test("citation neighborhood changes direction and table cells keep both original links", () => {
+  const pane = node("article");
+  const row = {model: "GPT-4", dataset: "MMLU", conditions: ["Split = dev"], ordinal: 3,
+    header_url: fact.url, header_locator: "第 2 段", header_quote: "Model Accuracy (%)",
+    url: fact.url + "a", locator: "第 3 段", quote: "GPT 4 81", metrics: [{metric: "Accuracy", value: "81", unit: "%", column: 2}]};
+  const papers = [{...comparison.papers[0], results: [], experiments: [row]}, comparison.papers[1]];
+  appendComparison(pane, {comparison: {...comparison, papers, shared_metrics: []}, sources}, {node, link, dateText: String});
+  assert.match(text(pane), /实验表 1 行/);
+  assert.doesNotMatch(text(pane), /未找到数据集/);
+  const data = pane.querySelector(".experiment-row");
+  assert.match(text(data), /GPT-4 · MMLU.*Accuracy 81%.*Split = dev.*第 2 列.*第 2 段.*第 3 段.*GPT 4 81/);
+  assert.deepEqual(walk(data).filter(item => item.tag === "a").map(item => item.url), [fact.url, fact.url + "a"]);
+  const graph = pane.querySelector(".citation-links");
+  assert.match(text(graph), /引用它的论文.*暂无记录.*Alpha.*它引用的论文.*Beta/);
+  graph.querySelector(".citation-neighbor").onclick();
+  assert.match(text(graph), /引用它的论文.*Alpha.*Beta.*它引用的论文.*暂无记录/);
+});
+
 function reports(t, api) {
   const $ = elements(), messages = [], form = $("#report-form"), preview = $("#report-preview");
   form.elements = {planner: {value: "local"}, topic: {value: "test"}, days: {value: "30"}};
