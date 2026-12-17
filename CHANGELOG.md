@@ -1,5 +1,37 @@
 # 变更记录
 
+## 2026-12-17　修复论文标题与专题草稿生成
+
+- [标题显示](web/papers.js)用纯文本转换常见希腊字母、数学符号和简单上下标。同步应用于[资讯卡片与引文](web/app.js)、[全文阅读器](web/library.js)、[批量解析](web/fulltext.js)、[对比](web/comparison.js)和[专题](web/reports.js)。保留存储的原始标题、引文和无法识别的公式。
+- [Harness 适配](app/agent/harness_runtime.py)修复 `DEEPSEEK_BASE_URL=` 导致 SDK 子进程以空地址启动的问题。空值显式使用官方地址，自定义地址保留并校验。识别截断、空响应和服务错误，避免不完整的草稿进入核验。
+- [调用记录](app/agent/agent_runtime.py)仅保存预设的失败类别。[专题与问答](app/agent/assistant.py)区分启动、鉴权、余额、限流、超时及其他失败，不显示服务返回的原始错误。续跑使用已保存的资料或待核验草稿。
+- [真实 SDK 测试](tests/e2e/test_harness.py)通过[本地模拟服务](tests/fixtures/models.py)复现空地址继承、余额不足、输出截断、空回答和手动继续。更新 [MCP 模拟响应](tests/integration/test_tool_scope.py)、[模块加载](tests/integration/test_layout.py)、[标题](tests/frontend/test_papers.mjs)与[对比](tests/frontend/test_comparison.mjs)回归用例。补充[配置示例](.env.example)与[故障排查](README.md)。
+
+本次修复通过 357 项 Python 测试、51 项前端测试和 14 项离线检查。断网 Linux 容器使用本机模拟接口验证了空地址覆盖与限流提示。Windows 环境另用极短合成请求验证了官方服务连接。
+
+## 2026-12-17　第十四轮 · 论文深度研究与证据审计
+
+打开「专题研究 → 论文深度研究」，输入一个主题，查看自动补查记录和证据缺口。发现有待复核的数值时，点击数值即可查看原表。手选论文对比保持原范围，新增同一套证据审计。
+
+### 按模块查看修改
+
+| 文件 | 变更 |
+| --- | --- |
+| [deep_research.py](app/workflow/deep_research.py) | 新增本地选论文流程。首轮检查至多 2 篇，后两轮各至多 3 篇。按原主题复核候选，只保留增加覆盖或揭示分歧的论文。中文短语和型号保留词义边界。 |
+| [research_plan.py](app/workflow/research_plan.py)、[research_jobs.py](app/workflow/research_jobs.py) | `deep=true` 启用本地模式，动态插入检索步骤并保存每轮进度。重试保持同一请求，已有草稿和旧快照保持可读。资料不足可补采后重试。 |
+| [experiment_tables.py](app/workflow/experiment_tables.py)、[paper_comparison.py](app/workflow/paper_comparison.py)、[evidence_audit.py](app/workflow/evidence_audit.py) | 检查跨轮引用，按论文统计证据覆盖。对条件可对齐的实验行提示数值分歧，含未知列时保留原表供人工核对。确认后可随 Markdown 导出。 |
+| [index.html](web/index.html)、[style.css](web/style.css)、[app.js](web/app.js)、[reports.js](web/reports.js) | 新增深度研究入口，锁定本地与全部时间，展示逐轮检查数、入选数、剩余缺口和停止原因。切回简报时恢复原设置。 |
+| [comparison.js](web/comparison.js)、[comparison.css](web/comparison.css) | 展示各项证据覆盖和支撑等级，可从分歧数值按论文编号与原行位置展开具体证据。 |
+| [合成样本](eval/datasets/deep_v1.json)、[离线评测](eval/evaluate_deep.py)、[CI](.github/workflows/checks.yml) | 固定样本指纹，核对 18 组实验表与 7 个覆盖场景，检查数值归属、原行、缺口和等级。 |
+| [任务集成测试](tests/integration/test_deep_research.py)、[审计](tests/unit/test_evidence_audit.py)、[表格](tests/unit/test_experiment_tables.py)、[评测门禁](tests/unit/test_deep_eval.py)、[前端](tests/frontend/test_comparison.mjs) | 覆盖主题边界、动态补查、恢复、停止条件、条件错配、错误行号、审核导出和点击定位。 |
+| [README](README.md#论文深度研究)、[开发指南](docs/project-layout.md)、[安全说明](docs/security.md#自动补查的数据范围) | 记录操作方式、API、成本范围、证据等级的解释与局限。 |
+
+### 数据与验证
+
+- 无新增依赖或 SQLite 表。只读本地非样例论文和已缓存正文。选择深度研究后，即使配置了模型也不会调用。
+- 本地 354 项 Python 测试和 48 项前端测试全部通过，未发现资源关闭警告。14 项离线检查均通过，其中[证据审计评测](README.md#第十四轮证据审计回归)覆盖 25 个合成场景。断网容器内使用模拟 HTML 检查批量解析、手选对比、自动选取、分歧提示和审核导出。
+- 在含 235 篇论文、无全文缓存的临时副本中试跑 7 个查询，5 个查询经补查减少了缺口。按每个查询分别计数，首轮共缺 27 项，最终仍缺 18 项。7 份草稿均标为支撑较弱。查询中包含同一主题的中英文表达，这组观察仅用于检查实际运行行为。
+
 ## 2026-12-17　第十三轮 · 批量全文、实验表与直接引用图
 
 在「论文库」点击「加入批量」，展开「批量解析全文」，确认后逐篇下载并解析。每批 1–10 篇。完成后可选择 2–5 篇新建对比，在实验表中核对模型、条件、列号和原文。点击编号查看选中论文之间的直接引用。

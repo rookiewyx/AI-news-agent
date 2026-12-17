@@ -1,3 +1,5 @@
+import {paperTitle} from "./papers.js";
+
 // Keep the selection in the open page only. Each paper can appear in results and in a reference preview.
 const maxPapers = 5;
 
@@ -39,7 +41,8 @@ export function comparisonPicker({node, $, submit}) {
       ? "默认在本地对比。勾选模型综合后，会将所选论文的方法与局限原文摘录发给已配置模型做综合和核验，可能计费。不发送笔记或收藏状态。"
       : "在本地对比，优先使用已解析的全文。");
     const items = [];
-    for (const [id, title] of selection) {
+    for (const [id, raw] of selection) {
+      const title = paperTitle(raw);
       const item = node("li");
       const text = node("span", "", title);
       text.title = title;
@@ -71,7 +74,7 @@ export function comparisonPicker({node, $, submit}) {
     input.type = "checkbox";
     input.autocomplete = "off";
     input.dataset.compareId = row.id;
-    input.setAttribute("aria-label", "加入对比 " + row.title);
+    input.setAttribute("aria-label", "加入对比 " + paperTitle(row.title));
     sync(input);
     input.onchange = () => {
       if (sending || (input.checked && selection.size >= maxPapers)) return sync(input);
@@ -166,14 +169,58 @@ function excerpts(node, link, paper, source) {
   return panel;
 }
 
+function reveal(panel) {
+  panel.open = true;
+  panel.querySelector("summary").focus();
+  panel.scrollIntoView({block: "nearest"});
+}
+
+function evidenceAudit(panel, audit, node, rows) {
+  const {counts, gaps, conflicts} = audit;
+  const heading = node("div", "plan-header");
+  heading.append(node("h3", "", "证据覆盖"), node("strong", "", audit.label));
+  panel.dataset.level = audit.level;
+  const totals = node("div", "audit-totals");
+  for (const [key, label] of [["fulltext", "全文"], ["method", "方法"], ["result", "定量结果"], ["limitation", "局限"]]) {
+    totals.append(node("span", "", label + " " + counts[key] + "/" + counts.papers + " 篇"));
+  }
+  panel.append(heading, totals);
+  if (gaps.length) panel.append(node("p", "", "待补查或复核 · " + gaps.join("、")));
+  for (const reason of audit.reasons) panel.append(node("p", "report-hint", reason));
+  if (!conflicts.length) return;
+  panel.append(node("h3", "", "待复核的数值分歧"),
+    node("p", "report-hint", "点选数值核对原始表格。"));
+  for (const conflict of conflicts) {
+    const line = node("div", "audit-conflict");
+    line.append(node("strong", "", [conflict.model, conflict.dataset, conflict.metric].join(" · ")),
+      node("small", "", conflict.conditions.join(" · ")));
+    for (const point of conflict.values) {
+      const label = "[" + point.number + "] " + numberText(point.value, conflict.unit);
+      const target = rows.get(point.number + ":" + point.ordinal);
+      if (!target) {
+        line.append(node("span", "", label));
+        continue;
+      }
+      const jump = node("button", "", label);
+      jump.type = "button";
+      jump.setAttribute("aria-label", "查看实验原行 " + label + " " + conflict.metric);
+      jump.onclick = () => reveal(target);
+      line.append(jump);
+    }
+    panel.append(line);
+  }
+}
+
 function experimentRows(section, papers, node, link, sources) {
+  const index = new Map();
   const rows = papers.flatMap(p => (p.experiments || []).map(row => ({number: p.number, row})));
-  if (!rows.length) return;
+  if (!rows.length) return index;
   section.append(node("h3", "", "实验表数据"),
     node("p", "report-hint", "包含论文列出的基线模型。展开可核对表头、原行和评测条件。"));
   const group = node("div", "experiment-list");
   for (const {number, row} of rows) {
     const item = node("details", "experiment-row"), summary = node("summary");
+    index.set(number + ":" + row.ordinal, item);
     const point = m => m.metric + " " + numberText(m.value, m.unit);
     summary.append(node("strong", "", "[" + number + "] " + row.model + " · " + (row.dataset || "数据集未标明")),
       node("span", "", row.metrics.map(point).join("　")));
@@ -189,6 +236,7 @@ function experimentRows(section, papers, node, link, sources) {
     group.append(item);
   }
   section.append(group);
+  return index;
 }
 
 // Only direct edges already present in the frozen snapshot. Arrows run from citing to cited.
@@ -235,9 +283,11 @@ function citationMap(section, sources, edges, node) {
 }
 
 export function appendComparison(preview, job, {node, link, dateText, opened = []}) {
-  const {papers, timeline, references, shared_metrics, notes} = job.comparison;
-  const sources = new Map(job.sources.map(item => [item.number, item]));
+  const {papers, timeline, references, shared_metrics, notes, audit} = job.comparison;
+  const sources = new Map(job.sources.map(item => [item.number, {...item, title: paperTitle(item.title)}]));
   const section = node("section", "compare-report");
+  const auditPanel = node("section", "compare-audit");
+  if (audit) section.append(auditPanel);
   const table = node("table", "compare-matrix");
   table.setAttribute("aria-label", "论文方法、实验结果与局限");
   const labels = ["论文", "方法", "实验结果", "局限"];
@@ -259,11 +309,7 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
     const name = node("button", "compare-jump", "[" + paper.number + "] " + shorten(source.title, 48));
     name.title = "查看摘录 · " + source.title;
     name.type = "button";
-    name.onclick = () => {
-      panel.open = true;
-      panel.querySelector("summary").focus();
-      panel.scrollIntoView({block: "nearest"});
-    };
+    name.onclick = () => reveal(panel);
     heading.append(name, node("small", "", paper.has_fulltext ? "已解析全文" : source.summary ? "仅摘要" : "仅元数据"));
     row.append(heading);
     function cell(lines) {
@@ -297,7 +343,8 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
   } else if (!hasTables) {
     section.append(node("p", "report-hint", "未找到数据集、指标及单位均匹配的实验数值。"));
   }
-  experimentRows(section, papers, node, link, sources);
+  const rows = experimentRows(section, papers, node, link, sources);
+  if (audit) evidenceAudit(auditPanel, audit, node, rows);
   section.append(node("h3", "", "首发时间与引用关系"));
   const history = node("ol", "compare-timeline");
   for (const event of timeline) {

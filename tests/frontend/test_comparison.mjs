@@ -192,8 +192,108 @@ function reports(t, api) {
   globalThis.location = {hash: "#papers"};
   t.after(() => { delete globalThis.document; delete globalThis.location; });
   const view = reportView({api, node, link, dateText: String, timeFormat: {format: String}, toast: msg => messages.push(msg)});
-  return {view, form, preview, messages};
+  return {view, form, preview, messages, $};
 }
+
+test("frozen paper names use text labels across reports, cards and citation links without changing the evidence", async t => {
+  const title = String.raw`$\rho$-bench <img src=x>`;
+  const summary = String.raw`Verbatim $\alpha$`;
+  const first = Object.freeze({...sources[0], title, summary, category: "papers"});
+  const job = {id: "math", topic: "论文对比 · " + title + " / Beta", status: "review",
+    paper_ids: ["a", "b"], comparison, sources: [first, sources[1]]};
+  const {view, preview, $} = reports(t, async () => [job]);
+  await view.reload();
+  assert.match(text($("#report-list")), /ρ-bench/);
+  for (const selector of ["h2", ".compare-jump", ".citation-center", ".compare-excerpts", ".compare-timeline", ".run-details"]) {
+    assert.ok(text(preview.querySelector(selector)).includes("ρ-bench <img src=x>"), selector);
+  }
+  assert.equal(preview.querySelector("img"), undefined);
+  assert.ok(text(preview).includes(summary));
+  assert.equal(first.title, title);
+});
+
+test("local deep research fixes scope and isolates retry keys from brief requests", async t => {
+  const calls = [];
+  const {form, $} = reports(t, async (path, method, body) => {
+    calls.push(body);
+    throw new Error("lost response");
+  });
+  const {topic, days, planner} = form.elements;
+  const deep = $("#report-deep"), brief = $("#report-brief");
+  assert.ok(brief.checked && !deep.checked);
+  planner.value = "model";
+  planner.onchange();
+  assert.ok(!$("#planner-hint").hidden);
+  topic.value = "  agent memory  ";
+  select(deep);
+  assert.ok(days.disabled && planner.disabled);
+  assert.deepEqual([days.value, planner.value], ["0", "local"]);
+  assert.ok(!$("#report-deep-hint").hidden && $("#report-hint").hidden && $("#planner-hint").hidden);
+  await form.onsubmit(event);
+  planner.value = "model"; // Revalidate even if disabled controls changed.
+  await form.onsubmit(event);
+  assert.deepEqual(calls[0], {topic: "agent memory", deep: true, days: 0, planner: "local", request_id: calls[1].request_id});
+  assert.match(calls[0].request_id, /^[\da-f-]{36}$/);
+  assert.deepEqual(calls[1], calls[0]);
+  deep.checked = false;
+  select(brief);
+  assert.ok(!days.disabled && !planner.disabled);
+  assert.deepEqual([days.value, planner.value], ["30", "model"]);
+  assert.ok($("#report-deep-hint").hidden && !$("#report-hint").hidden && !$("#planner-hint").hidden);
+  days.value = "0";
+  planner.value = "local";
+  await form.onsubmit(event);
+  assert.notEqual(calls[2].request_id, calls[0].request_id);
+  assert.deepEqual(calls[2], {topic: "agent memory", days: 0, planner: "local", request_id: calls[2].request_id});
+});
+
+test("stopped discovery explains the final gaps, fresh search on resume and automatic selection", async t => {
+  const job = {id: "r", deep: true, topic: "Agent", status: "interrupted", sources: [],
+    steps: [{tool: "search", status: "done", hits: 1, label: "检索主题"}],
+    rounds: [{number: 1, focus: "检索主题", checked: 1, selected: 1, gaps: ["论文数量", "全文"]}],
+    stop_reason: "相关论文不足"};
+  const {view, preview} = reports(t, async () => [job]);
+  await view.reload();
+  assert.match(text(preview), /检查 1 篇.*重新检索.*第 1 轮.*新查 1 篇.*累计选入 1 篇.*论文数量、全文.*停止检索.*相关论文不足.*继续任务/);
+  assert.doesNotMatch(text(preview), /复用已完成|自动选入/);
+  job.rounds.push({number: 2, focus: "补查方法", checked: 3, selected: 2, gaps: []});
+  Object.assign(job, {paper_ids: ["a", "b"], status: "review", stop_reason: "证据充分", comparison, sources});
+  await view.reload();
+  assert.match(text(preview), /自动选入 2 篇.*第 2 轮 · 补查方法.*新查 3 篇.*累计选入 2 篇.*证据充分.*论文对比/);
+  assert.doesNotMatch(text(preview), /重新检索|选定 2 篇/);
+});
+
+test("deep topic validation offers a single-keyword example without echoing rejected input", async t => {
+  const {form, $, messages} = reports(t, async () => {
+    throw Object.assign(new Error("raw validation error"), {status: 422});
+  });
+  select($("#report-deep"));
+  form.elements.topic.value = "A vs B";
+  await form.onsubmit(event);
+  assert.match(messages[0], /一个具体的技术主题.*agent memory.*专题简报/);
+  assert.doesNotMatch(messages[0], /raw validation error|A vs B/);
+});
+
+test("audit counts supporting papers and points to the correct frozen table even for shared ordinals", () => {
+  const pane = node("article");
+  const row = {model: "GPT-4", dataset: "MMLU", ordinal: 3, conditions: ["Split = dev"],
+    header_url: fact.url, header_locator: "第 2 段", header_quote: "Model Accuracy (%)", url: fact.url, locator: "第 3 段"};
+  const values = [{number: 1, value: "75", ordinal: 3}, {number: 2, value: "82", ordinal: 3}];
+  const papers = comparison.papers.map((paper, i) => ({...paper, has_fulltext: true, experiments: [{
+    ...row, quote: "GPT 4 " + values[i].value, metrics: [{metric: "Accuracy", unit: "%", column: 2, value: values[i].value}]
+  }]}));
+  const audit = {level: "partial", label: "部分支撑", reasons: ["请核查实验条件"], gaps: ["局限", "数值分歧"],
+    counts: {papers: 2, fulltext: 2, method: 1, result: 2, limitation: 1},
+    conflicts: [{model: "<script>GPT-4</script>", dataset: row.dataset, metric: "Accuracy", unit: "%", conditions: row.conditions, values}]};
+  appendComparison(pane, {comparison: {...comparison, papers, audit}, sources}, {node, link, dateText: String});
+  const panel = pane.querySelector(".compare-audit");
+  assert.match(text(panel), /部分支撑.*全文 2\/2 篇.*方法 1\/2 篇.*定量结果 2\/2 篇.*局限 1\/2 篇.*数值分歧.*请核查实验条件/);
+  assert.match(text(panel), /待复核.*<script>GPT-4<\/script> · MMLU · Accuracy.*Split = dev.*\[1\] 75%.*\[2\] 82%/);
+  assert.ok(!panel.querySelector("script"));
+  const tables = walk(pane).filter(item => item.className === "experiment-row");
+  walk(panel).filter(item => item.tag === "button")[1].onclick();
+  assert.ok(!tables[0].open && tables[1].open && tables[1].querySelector("summary").focused);
+});
 
 test("comparison uses the existing queue, remains selected after reload, and ordinary submissions stay separate", async t => {
   const calls = [];

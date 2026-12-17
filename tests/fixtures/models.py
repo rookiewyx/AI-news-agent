@@ -49,11 +49,12 @@ def local_model(next_reply):
 
         def do_POST(self):
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            data = next_reply(self.path, payload)
+            response = next_reply(self.path, payload)
+            status, data = response if isinstance(response, tuple) else (200, response)
             is_json = isinstance(data, dict)
             if is_json:
                 data = json.dumps(data).encode()
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/json" if is_json else "text/event-stream")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()

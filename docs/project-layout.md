@@ -11,6 +11,7 @@
 | 工具如何限制检索范围 | [MCP 入口](../app/tools/radar_mcp.py) → [参数、权限与证据账本](../app/tools/research_tools.py) |
 | 谁能把收藏发给模型 | [权限与数据边界](security.md) → [单次确认](../app/security/approvals.py) → [工具授权](../app/security/governance.py) → [输入筛查](../app/security/content.py) |
 | 专题如何断点恢复 | [任务队列](../app/workflow/report_queue.py) → [执行器](../app/workflow/research_jobs.py) → [计划与检查点](../app/workflow/research_plan.py) |
+| 如何自动选论文及决定何时停止 | [专题入口](../web/reports.js) → [轮次与候选筛选](../app/workflow/deep_research.py) → [证据绑定](../app/workflow/paper_comparison.py) → [支撑等级与分歧](../app/workflow/evidence_audit.py) |
 | 如何指定论文进行对比 | [选择与预览](../web/comparison.js) → [专题执行器](../app/workflow/research_jobs.py) → [逐句抽取](../app/workflow/paper_extract.py) → [证据绑定与并列](../app/workflow/paper_comparison.py) → [可选模型综合](../app/workflow/paper_synthesis.py) |
 | 批量全文与表格 | [批次面板](../web/fulltext.js) → [论文 API](../app/paper_api.py) → [逐篇执行与恢复](../app/workflow/fulltext_batches.py) → [隔离解析](../app/ingestion/paper_text.py) → [实验表](../app/workflow/experiment_tables.py) |
 | 论文如何进入本地库 | [采集源](../app/ingestion/catalog.py) → [全文解析](../app/ingestion/paper_text.py) → [数据存储](../app/storage/store.py) → [索引任务](../app/retrieval/index_worker.py) |
@@ -32,6 +33,7 @@
 | 只测一个模块 | `python -m unittest -v tests.integration.test_improvement` |
 | 前端测试 | `node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs tests/frontend/test_comparison.mjs tests/frontend/test_fulltext.mjs` |
 | 批量全文与表格测试 | `python -m unittest tests.integration.test_fulltext_batches tests.unit.test_paper_tables tests.unit.test_experiment_tables` |
+| 深度研究与证据审计 | `python -m eval.evaluate_deep`，`python -m unittest tests.integration.test_deep_research tests.unit.test_evidence_audit tests.unit.test_deep_eval` |
 | 真实论文样本 | `python -m eval.evaluate_real_papers` 离线复现短摘要测试。`python -m eval.evaluate_fulltext` 列出公开全文样本，带 `--live` 才联网 |
 | 论文对比与证据归属 | `python -m eval.evaluate_comparison`，另可运行 `python -m unittest tests.unit.test_paper_extract tests.integration.test_paper_comparison` |
 | 论文覆盖、合并与重放 | `python -m eval.evaluate_papers`，也可[只读评测本地目标清单](../README.md#第十一轮论文覆盖回归) |

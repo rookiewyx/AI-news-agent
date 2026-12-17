@@ -1,3 +1,5 @@
+import {paperTitle} from "./papers.js";
+
 const pageSize = 12;
 const privacy = "默认关闭。启用后每轮最多向模型发送 3 条记忆片段，置顶内容即使与问题无关也可能发送。标为「仅本地」的记忆可在此搜索，置顶也不会自动发送。";
 
@@ -233,7 +235,7 @@ export function createLibrary({api, node, link, toast, onParseAttempt}) {
     function read() {
       const view = popup("论文全文");
       view.dialog.classList.add("library-reader");
-      const heading = link(article.title, article.url, "library-title");
+      const heading = link(paperTitle(article.title), article.url, "library-title");
       view.body.append(heading);
 
       function load(offset, parse = !article.paper) {

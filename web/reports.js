@@ -1,15 +1,39 @@
 import {appendExecution} from "./execution.js";
 import {appendComparison, comparisonSourceUrl} from "./comparison.js";
+import {articleTitle, paperTitle} from "./papers.js";
+
+function topicLabel(job) {
+  return job.paper_ids && !job.deep && job.topic.startsWith("论文对比 · ") ? paperTitle(job.topic) : job.topic;
+}
 
 // All state that matters survives a reload on the server. Polling only reads status.
 export function reportView({api, node, link, dateText, timeFormat, toast}) {
   const form = document.querySelector("#report-form");
   const list = document.querySelector("#report-list");
   const preview = document.querySelector("#report-preview");
-  const planner = form.elements.planner;
+  const {planner, days, topic} = form.elements;
+  const brief = document.querySelector("#report-brief"), deep = document.querySelector("#report-deep");
+  const placeholder = topic.placeholder;
   const plannerHint = document.querySelector("#planner-hint");
-  planner.onchange = () => { plannerHint.hidden = planner.value !== "model"; };
-  planner.onchange();
+  let briefSettings;
+  function updateMode() {
+    if (deep.checked) {
+      briefSettings ??= {days: days.value, planner: planner.value};
+      days.value = "0";
+      planner.value = "local";
+    } else if (briefSettings) {
+      days.value = briefSettings.days;
+      planner.value = briefSettings.planner;
+      briefSettings = undefined;
+    }
+    planner.disabled = days.disabled = deep.checked;
+    topic.placeholder = deep.checked ? "例如 agent memory" : placeholder;
+    plannerHint.hidden = deep.checked || planner.value !== "model";
+    document.querySelector("#report-hint").hidden = deep.checked;
+    document.querySelector("#report-deep-hint").hidden = !deep.checked;
+  }
+  planner.onchange = brief.onchange = deep.onchange = updateMode;
+  updateMode();
   const labels = {pending: "待运行", running: "运行中", interrupted: "待继续", review: "待确认", approved: "已确认"};
   const queueLabels = {queued: "排队中", running: "运行中", paused: "已暂停", cancelled: "已取消"};
   const labelFor = job => job.queue_position ? "排队第 " + job.queue_position + " 位" :
@@ -21,6 +45,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
   const countLabels = {search: "命中", freeze: "保存", verify: "引用"};
   let jobs = [], selected = "", busy = "", poll, version = 0, submission;
   function scope(job) {
+    if (job.deep) return "本地论文库 · 全部时间" + (job.paper_ids?.length ? " · 自动选入 " + job.paper_ids.length + " 篇" : "");
     if (job.paper_ids?.length) {
       const mode = job.synthesis === "model" ? "已选模型综合" : "本地对比";
       return "选定 " + job.paper_ids.length + " 篇论文" + (job.mode ? "" : " · " + mode);
@@ -28,6 +53,23 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     if (job.plan_demo || job.sources[0]?.demo) return "历史样例";
     if (job.plan_demo == null && !job.sources.length) return "待确定资料范围";
     return job.days ? "近 " + job.days + " 天" : "全部时间";
+  }
+
+  function renderRounds(job) {
+    if (!job.deep || (!job.rounds?.length && !job.stop_reason)) return;
+    const panel = node("section", "report-rounds");
+    panel.append(node("h3", "", "检索与补查"));
+    const rounds = node("ol");
+    for (const round of job.rounds || []) {
+      const item = node("li");
+      item.append(node("strong", "", "第 " + round.number + " 轮 · " + round.focus),
+        node("small", "", "新查 " + round.checked + " 篇 · 累计选入 " + round.selected + " 篇"));
+      if (round.gaps.length) item.append(node("span", "", "待补查或复核 · " + round.gaps.join("、")));
+      rounds.append(item);
+    }
+    panel.append(rounds);
+    if (job.stop_reason) panel.append(node("p", "", "停止检索 · " + job.stop_reason));
+    preview.append(panel);
   }
 
   function renderPlan(job) {
@@ -56,7 +98,10 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
       const row = node("li", "plan-step " + step.status);
       const body = node("div");
       const meta = [];
-      if (step.hits != null && !step.replans?.length) meta.push((countLabels[step.tool] || "共") + " " + step.hits + " 条");
+      if (step.hits != null && !step.replans?.length) {
+        const label = job.deep && step.tool === "search" ? "检查" : countLabels[step.tool] || "共";
+        meta.push(label + " " + step.hits + (job.deep ? " 篇" : " 条"));
+      }
       if (step.guard_filtered) meta.push("过滤 " + step.guard_filtered + " 条");
       if (step.attempts > 1) meta.push("重试 " + (step.attempts - 1) + " 次");
       if (step.attempts && step.ms != null && ["done", "failed"].includes(step.status)) {
@@ -76,9 +121,13 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
       timeline.append(row);
     }
     plan.append(header, progress, timeline);
-    if (job.status === "interrupted" && completed && job.queue_state !== "cancelled" && !active(job)) {
-      const resume = busy === job.id ? "正在继续，" : "继续任务时";
-      plan.append(node("p", "report-hint", resume + "会复用已完成的 " + completed + " 步。"));
+    if (job.status === "interrupted" && job.queue_state !== "cancelled" && !active(job)) {
+      if (job.deep && job.stop_reason && !job.paper_ids?.length) {
+        if (!job.error) plan.append(node("p", "report-hint", "请补充相关论文或解析全文，继续时会从第一轮重新检索。"));
+      } else if (completed) {
+        const resume = busy === job.id ? "正在继续，" : "继续任务时";
+        plan.append(node("p", "report-hint", resume + "会复用已完成的 " + completed + " 步。"));
+      }
     }
     preview.append(plan);
   }
@@ -95,24 +144,26 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     preview.replaceChildren();
     if (!job) {
       list.append(node("p", "report-hint", "暂时没有任务"));
-      preview.append(node("h2", "", "研究计划与草稿"), node("p", "", "输入一个主题，或用「A vs B」分别查找两组资料。每完成一步就会保存结果，中断后可手动继续。"));
+      preview.append(node("h2", "", "研究计划与草稿"), node("p", "", "专题简报支持用「A vs B」分别查找两组资料。论文深度研究围绕一个主题补查证据。每完成一步就会保存结果。"));
       return;
     }
     for (const item of jobs) {
       const button = node("button", "report-item");
       button.type = "button";
       button.setAttribute("aria-pressed", String(item.id === selected));
-      button.append(node("strong", "", item.topic), node("small", "", labelFor(item) + " · " + timeFormat.format(new Date(item.created_at))));
+      const label = (item.deep ? "深度研究 · " : "") + labelFor(item);
+      button.append(node("strong", "", topicLabel(item)), node("small", "", label + " · " + timeFormat.format(new Date(item.created_at))));
       button.onclick = () => { selected = item.id; render(); };
       list.append(button);
     }
     const header = node("div", "section-header");
-    header.append(node("h2", "", job.topic), node("span", "pill", labelFor(job)));
+    header.append(node("h2", "", topicLabel(job)), node("span", "pill", labelFor(job)));
     const info = [scope(job), job.mode];
     if (!job.paper_ids && job.sources.length) info.push(job.sources.length + " 条资料");
     if (job.snapshot_at) info.push("取自 " + timeFormat.format(new Date(job.snapshot_at)));
     preview.append(header, node("small", "", info.filter(Boolean).join(" · ")));
     renderPlan(job);
+    renderRounds(job);
     appendExecution(preview, node, job.execution, true);
     const panel = preview.querySelector(".execution");
     if (keepOpen && panel) panel.open = true;
@@ -126,7 +177,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
       preview.append(node("h3", "", "核对资料"));
       for (const entry of job.sources) {
         const source = node("details", "run-details");
-        source.append(node("summary", "", "[" + entry.number + "] " + entry.title));
+        source.append(node("summary", "", "[" + entry.number + "] " + articleTitle(entry)));
         const dates = ["首发 " + dateText(entry.published_at)];
         if (entry.updated_at) dates.push("更新 " + dateText(entry.updated_at));
         if (entry.revision) dates.push("v" + entry.revision);
@@ -146,7 +197,10 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
       button.type = "button";
       button.disabled = !!busy;
       button.onclick = () => {
-        if (action === "cancel" && !window.confirm("取消后无法继续本次任务，已发出的模型请求仍可能计费。确定取消吗？")) return;
+        if (action === "cancel") {
+          const fee = job.deep ? "" : "已发出的模型请求仍可能计费。";
+          if (!window.confirm("取消后无法继续本次任务。" + fee + "确定取消吗？")) return;
+        }
         perform(job, action);
       };
       actions.append(button);
@@ -241,15 +295,19 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
 
   form.onsubmit = async (event) => {
     event.preventDefault();
-    const topic = form.elements.topic.value.trim(), days = Number(form.elements.days.value);
-    if (!topic || busy) return;
-    if (submission?.topic !== topic || submission.days !== days || submission.planner !== planner.value) {
-      submission = {topic, days, planner: planner.value, request_id: crypto.randomUUID()};
+    const subject = topic.value.trim();
+    if (!subject || busy) return;
+    const settings = deep.checked ? {deep: true, days: 0, planner: "local"} : {days: Number(days.value), planner: planner.value};
+    if (submission?.topic !== subject || submission.deep !== settings.deep ||
+        submission.days !== settings.days || submission.planner !== settings.planner) {
+      submission = {topic: subject, ...settings, request_id: crypto.randomUUID()};
     }
     try {
       await create(submission);
     } catch (error) {
-      toast(error.message);
+      toast(settings.deep && error.status === 422
+        ? "请填写一个具体的技术主题，如 agent memory。多个主题可切换到专题简报。"
+        : error.message);
     }
   };
   return {reload, compare: create};

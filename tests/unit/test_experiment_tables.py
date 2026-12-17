@@ -13,6 +13,14 @@ def rows(headers, cells):
 
 
 class ExperimentTables(TestCase):
+    def test_unrecognized_protocol_fields_keep_values_but_prevent_alignment(self):
+        labels = ["Model", "Dataset", "Split", "Accuracy (%)", "Temperature"]
+        values = ["GPT-4", "MMLU", "test", "89", "0.7"]
+        row, = experiments(rows(labels, values))
+        self.assertEqual(row["metrics"][0]["value"], "89")
+        self.assertTrue(row["unknown_columns"])
+        self.assertFalse(experiments(rows(labels[:-1], values[:-1]))[0]["unknown_columns"])
+
     def test_pass_abbreviation_and_success_percent_only(self):
         data = rows(["Approach", "Self-reflection", "Pass@3 (Acc)", "Pass@3 accuracy (std)"],
                     ["Trial 1", "True", "0.73", "0.05"])

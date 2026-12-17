@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from app.paths import MCP_SERVER
 from app.security.governance import model_sources
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 SDK_VERSION = "0.2.2rc2"
 MCP_VERSION = "1.30.0"
 TURN_TIMEOUT = 45
+OFFICIAL_BASE_URL = "https://api.deepseek.com/anthropic"
 USAGE_COMPONENTS = ("input", "output", "cache_read", "cache_write")
 DISABLED_PLUGINS = (
     "tool-fs", "tool-working-directory", "persistent-bash", "persistent-pwsh", "mcp-resources",
@@ -33,6 +35,47 @@ DISABLED_PLUGINS = (
 
 class HarnessRunError(RuntimeError):
     pass
+
+
+# Never save SDK stderr, URLs, response bodies or arbitrary provider messages.
+FAILURES = {
+    "auth": "模型服务认证失败，请检查密钥和访问权限",
+    "quota": "模型账户额度不足，请检查服务商余额",
+    "rate_limit": "模型服务限流，请稍后重试",
+    "request": "模型服务未接受请求，请检查模型名称、接口地址和参数",
+    "server": "模型服务暂不可用，请稍后重试",
+    "transport": "模型连接中断，请检查网络和服务地址",
+    "timeout": "模型请求超时，请稍后重试",
+    "max_tokens": "模型输出达到长度上限，已丢弃截断内容",
+    "empty": "模型未返回有效文本",
+    "startup": "Harness 会话启动失败，请检查服务地址和运行环境",
+    "error": "DeepSeek Harness 未完成本轮回答",
+}
+
+
+def _turn_failure(events, kind):
+    if kind in ("max-tokens", "max_tokens"):
+        return "max_tokens"
+    if kind != "error":
+        return "error"
+    end = next(e for e in reversed(events) if e.get("type") == "turn/end")
+    error = end["data"]["reason"].get("error")
+    if not isinstance(error, dict):
+        return "error"
+    status = error.get("status")
+    if type(status) is int:
+        if status in (408, 504):
+            return "timeout"
+        if 400 <= status < 500:
+            return {401: "auth", 403: "auth", 402: "quota", 429: "rate_limit"}.get(status, "request")
+        if 500 <= status < 600:
+            return "server"
+    code = error.get("code")
+    if not isinstance(code, str):
+        return "error"
+    return {"AUTH": "auth", "QUOTA": "quota", "RATE_LIMIT": "rate_limit", "SERVER": "server",
+            "INVALID_REQUEST": "request", "TRANSPORT": "transport", "STREAM_CLOSED": "transport",
+            "TIMEOUT": "timeout"}.get(code, "error")
 
 
 def _close_harness(sdk):
@@ -73,7 +116,13 @@ class InvocationMeter:
 class HarnessRuntime:
     model: str
     api_key: str = field(repr=False)
-    base_url: str | None = None
+    base_url: str | None = field(default=None, repr=False)
+
+    @property
+    def endpoint(self):
+        # Passing None leaves the child process's inherited DEEPSEEK_BASE_URL
+        # untouched. dotenv and Compose can both set it to an invalid empty URL.
+        return (self.base_url or "").strip() or OFFICIAL_BASE_URL
 
     @classmethod
     def from_env(cls):
@@ -85,6 +134,13 @@ class HarnessRuntime:
     def configuration_error(self):
         if not self.api_key:
             return "缺少 DEEPSEEK_API_KEY"
+        try:
+            url = urlsplit(self.endpoint)
+            if (url.scheme not in ("http", "https") or not url.hostname or url.port == 0
+                    or url.username is not None or url.query or url.fragment or any(c.isspace() for c in self.endpoint)):
+                raise ValueError
+        except ValueError:
+            return "DEEPSEEK_BASE_URL 无效，请填写兼容 Messages 的服务地址或留空使用官方服务"
         for package, expected in (("deepseek-harness-sdk", SDK_VERSION), ("mcp", MCP_VERSION)):
             try:
                 if version(package) == expected:
@@ -110,6 +166,7 @@ class HarnessRuntime:
                     meter, tool_limit, context_remaining, allow_saved, saved_target,
                 )
         except TimeoutError as error:
+            meter.failure = "timeout"
             raise HarnessRunError("DeepSeek Harness 超时，已切换本地检索") from error
         finally:
             cancelled.set()
@@ -152,7 +209,7 @@ class HarnessRuntime:
                 provider="deepseek-official", model=self.model, max_tokens=max_tokens,
                 reasoning_effort="off" if database is None else None,
                 profile="sdk-minimal", patches=(str(patch),), dsh_home=str(root / "dsh"),
-                cwd=str(root), runtime_cwd=str(root), base_url=self.base_url, api_key=self.api_key,
+                cwd=str(root), runtime_cwd=str(root), base_url=self.endpoint, api_key=self.api_key,
                 initialize_timeout_seconds=min(12, timeout), request_timeout_seconds=6, shutdown_timeout_seconds=2,
                 env={"DSH_SYSTEM_PROMPT": system, "DSH_TELEMETRY_DISABLED": "1", "PYTHONUTF8": "1",
                      "OPENALEX_API_KEY": ""},
@@ -168,15 +225,19 @@ class HarnessRuntime:
                         meter.tools = result.get("calls", 0)
                         meter.tool_trace = result["trace"]
                 kind = finish_reason(events)
-                if kind in {"error", "aborted", "cancelled", "max_tokens"}:
-                    meter.failure = kind
-                    raise HarnessRunError("DeepSeek Harness 未完成本轮回答")
+                if kind != "completed":
+                    meter.failure = _turn_failure(events, kind)
+                    raise HarnessRunError(FAILURES[meter.failure])
                 answer = final_response(events)
+                if not answer.strip():
+                    meter.failure = "empty"
+                    raise HarnessRunError(FAILURES[meter.failure])
                 return HarnessResult(answer, result["evidence"], result["trace"], requests, sum(usage.values()), usage)
             except TimeoutError:
                 raise
             except (HarnessError, ValueError, OSError) as error:
-                raise HarnessRunError("DeepSeek Harness 暂不可用，已切换本地检索") from error
+                meter.failure = "startup" if not meter.latest[0] else "error"
+                raise HarnessRunError(FAILURES[meter.failure]) from error
             finally:
                 _close_harness(sdk)
 

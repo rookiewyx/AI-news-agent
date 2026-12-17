@@ -35,6 +35,7 @@ class PackageLayoutTests(unittest.TestCase):
             with TestClient(create_app(database=db, scheduler=False)) as client:
                 self.assertEqual(client.get("/").content, (WEB / "index.html").read_bytes())
                 self.assertEqual(client.get("/dialogue.js").content, (WEB / "dialogue.js").read_bytes())
+                self.assertEqual(client.get("/papers.js").headers["content-type"].split(";")[0], "text/javascript")
                 self.assertEqual(client.get("/openapi.json").json(), app.openapi())
                 self.assertEqual(client.get("/api/health").json()["status"], "ok")
             self.assertTrue(db.is_file())

@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.context_engine import ContextUsage, pack
-from app.agent.harness_runtime import HarnessRunError, InvocationMeter, TURN_TIMEOUT, normalize_usage
+from app.agent.harness_runtime import FAILURES, HarnessRunError, InvocationMeter, TURN_TIMEOUT, normalize_usage
 from app.security.governance import SecurityUsage, audit_tools, turn_tools
 from app.security.privacy import redact_payload
 from app.security.tool_policy import tool_risk
@@ -255,11 +255,14 @@ class Execution:
             outcome = "cancelled"
             raise
         except TimeoutError as exc:
+            meter.failure = "timeout"
             if not self.remaining():
                 self.blocked = "time"
             raise HarnessRunError(self.message or "模型调用超时") from exc
         finally:
             call["requests"], call["usage"] = meter.latest
+            if meter.failure in FAILURES:
+                call["failure"] = meter.failure
             call.update(ms=round((monotonic() - started) * 1000), tools=meter.tools)
             if "database" in options:
                 self.tool_trace = audit_tools(meter.tool_trace)

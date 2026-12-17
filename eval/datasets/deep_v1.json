@@ -1,0 +1,223 @@
+{
+  "scope": "Synthetic audit regression only. Each table is one paper. Conflict values are [paper, verbatim value, passage ordinal].",
+  "tables": [
+    {
+      "id": "canonical-labels",
+      "papers": [
+        [["Model","Dataset","Split","Accuracy (%)"],["GPT 4","GSM-8K","test","81.00"]],
+        [["Method","Dataset","Split","Acc."],["GPT-4","GSM8K","test","82.5%"]]
+      ],
+      "conflicts": [
+        {"model":"GPT-4","dataset":"GSM8K","metric":"Accuracy","unit":"%","conditions":["Split = test"],"values":[[1,"81.00",2],[2,"82.5",2]]}
+      ]
+    },
+    {
+      "id": "permuted-conditions",
+      "papers": [
+        [["Model","Dataset","Split","Shots","Pass@1"],["Atlas-7B","HumanEval","test","4","62%"]],
+        [["Model","Dataset","Shots","Split","Pass@1"],["Atlas-7B","HumanEval","4","test","61%"]]
+      ],
+      "conflicts": [
+        {"model":"Atlas-7B","dataset":"HumanEval","metric":"Pass@1","unit":"%","conditions":["Split = test","Shots = 4"],"values":[[1,"62",2],[2,"61",2]]}
+      ]
+    },
+    {
+      "id": "third-paper-outside-protocol",
+      "papers": [
+        [["Model","Dataset","Split","p95 Latency (ms)"],["Pine-v2","MS MARCO","dev","80.001"]],
+        [["Model","Dataset","Split","p95 Latency (ms)"],["Pine-v2","MS MARCO","test","50"]],
+        [["Model","Dataset","Split","p95 Latency (ms)"],["Pine-v2","MS MARCO","dev","80.002"]]
+      ],
+      "conflicts": [
+        {"model":"Pine-v2","dataset":"MS MARCO","metric":"p95 Latency","unit":"ms","conditions":["Split = dev"],"values":[[1,"80.001",2],[3,"80.002",2]]}
+      ]
+    },
+    {
+      "id": "non-first-row-two-metrics",
+      "papers": [
+        [["Model","Dataset","Protocol","F1","Recall@5"],["Ash","BEIR","zero-shot","63%","84%"],["Cedar","BEIR","zero-shot","72%","90%"]],
+        [["Model","Dataset","Protocol","F1","Recall@5"],["Cedar","BEIR","zero-shot","77%","88%"],["Ash","BEIR","zero-shot","63.0%","84%"]]
+      ],
+      "conflicts": [
+        {"model":"Cedar","dataset":"BEIR","metric":"F1","unit":"%","conditions":["Protocol = zero-shot"],"values":[[1,"72",3],[2,"77",2]]},
+        {"model":"Cedar","dataset":"BEIR","metric":"Recall@5","unit":"%","conditions":["Protocol = zero-shot"],"values":[[1,"90",3],[2,"88",2]]}
+      ]
+    },
+    {
+      "id": "three-reports",
+      "papers": [
+        [["模型","数据集","设置","延迟 (秒)"],["松石","测试集甲","单线程","0.99"]],
+        [["模型","数据集","设置","延迟 (秒)"],["松石","测试集甲","单线程","0.990"]],
+        [["模型","数据集","设置","延迟 (秒)"],["松石","测试集甲","单线程","1"]]
+      ],
+      "conflicts": [
+        {"model":"松石","dataset":"测试集甲","metric":"Latency","unit":"s","conditions":["设置 = 单线程"],"values":[[1,"0.99",2],[2,"0.990",2],[3,"1",2]]}
+      ]
+    },
+    {
+      "id": "decimal-equality",
+      "papers": [
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","test","70.250%"]],
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","test","70.25%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "different-checkpoints",
+      "papers": [
+        [["Model","Dataset","Split","Accuracy"],["Atlas-3B","MMLU","test","70%"]],
+        [["Model","Dataset","Split","Accuracy"],["Atlas-7B","MMLU","test","75%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "different-versions",
+      "papers": [
+        [["Model","Dataset","Split","F1"],["Atlas","SQuAD v1.1","dev","86%"]],
+        [["Model","Dataset","Split","F1"],["Atlas","SQuAD v2.0","dev","78%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "different-cutoffs",
+      "papers": [
+        [["Model","Dataset","Split","Recall@5"],["Atlas","BEIR","test","79%"]],
+        [["Model","Dataset","Split","Recall@10"],["Atlas","BEIR","test","89%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "different-units",
+      "papers": [
+        [["Model","Dataset","Split","Latency (s)"],["Atlas","MMLU","test","0.28"]],
+        [["Model","Dataset","Split","Latency (ms)"],["Atlas","MMLU","test","231"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "missing-units",
+      "papers": [
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","test","0.9"]],
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","test","90"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "different-shots",
+      "papers": [
+        [["Model","Dataset","Split","Shots","Accuracy"],["Atlas","MMLU","test","0","61%"]],
+        [["Model","Dataset","Split","Shots","Accuracy"],["Atlas","MMLU","test","5","70%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "underspecified-protocol",
+      "papers": [
+        [["Model","Dataset","Split","Shots","Accuracy"],["Atlas","MMLU","test","0","61%"]],
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","test","70%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "missing-conditions",
+      "papers": [
+        [["Model","Dataset","Accuracy"],["Atlas","MMLU","65%"]],
+        [["Model","Dataset","Accuracy"],["Atlas","MMLU","66%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "placeholder-conditions",
+      "papers": [
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","N/A","65%"]],
+        [["Model","Dataset","Split","Accuracy"],["Atlas","MMLU","N/A","66%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "missing-benchmark",
+      "papers": [
+        [["Model","Split","Accuracy"],["Atlas","test","65%"]],
+        [["Model","Split","Accuracy"],["Atlas","test","66%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "generic-model",
+      "papers": [
+        [["Model","Dataset","Split","F1"],["Ours","BEIR","test","65%"]],
+        [["Model","Dataset","Split","F1"],["Ours","BEIR","test","66%"]]
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "within-paper-ambiguity",
+      "papers": [
+        [["Model","Dataset","Split","F1"],["Atlas","BEIR","test","65%"],["Atlas","BEIR","test","66%"]],
+        [["Model","Dataset","Split","F1"],["Atlas","BEIR","test","67%"]]
+      ],
+      "conflicts": []
+    }
+  ],
+  "coverage": [
+    {
+      "id":"empty",
+      "papers":[],
+      "counts":{"papers":0,"fulltext":0,"method":0,"result":0,"limitation":0},
+      "gaps":["论文数量","全文","方法","定量结果","局限"],"level":"weak"
+    },
+    {
+      "id":"multiple-values-one-paper",
+      "papers":[
+        {"body":"We propose a reranker. We achieve F1 of 92% on SQuAD. We achieve accuracy of 81% on MMLU. It cannot generate citations."}
+      ],
+      "counts":{"papers":1,"fulltext":1,"method":1,"result":1,"limitation":1},
+      "gaps":["论文数量","全文","方法","定量结果","局限"],"level":"weak"
+    },
+    {
+      "id":"prose-does-not-bind-protocol",
+      "papers":[
+        {"abstract":"We propose a search method. We achieve accuracy of 81% on MMLU. It cannot generate citations."},
+        {"abstract":"We introduce a verifier. We achieve accuracy of 79% on MMLU. It is limited to short questions."}
+      ],
+      "counts":{"papers":2,"fulltext":0,"method":2,"result":2,"limitation":2},
+      "gaps":["全文"],"level":"partial"
+    },
+    {
+      "id":"gains-and-targets",
+      "papers":[
+        {"body":"We propose a new retriever. Results show that accuracy improved by 9% on MMLU. It cannot answer in French."},
+        {"body":"We adopt a sparse encoder. Results show a target accuracy of 90% on MMLU. The method is limited to English."}
+      ],
+      "counts":{"papers":2,"fulltext":2,"method":2,"result":0,"limitation":2},
+      "gaps":["定量结果"],"level":"weak"
+    },
+    {
+      "id":"missing-method",
+      "papers":[
+        {"body":"We achieve F1 of 65% on BEIR. It is limited to one language."},
+        {"body":"We design an encoder. We achieve F1 of 68% on BEIR. Our model cannot process audio."}
+      ],
+      "counts":{"papers":2,"fulltext":2,"method":1,"result":2,"limitation":2},
+      "gaps":["方法"],"level":"weak"
+    },
+    {
+      "id":"abstract-and-body-one-source",
+      "papers":[
+        {"abstract":"We introduce a planner. It cannot parse images.","body":"We propose a graph planner. We achieve accuracy of 90% on GSM8K. It is limited to English."},
+        {"body":"We propose a math solver. We achieve accuracy of 84% on GSM8K."}
+      ],
+      "counts":{"papers":2,"fulltext":2,"method":2,"result":2,"limitation":1},
+      "gaps":["局限"],"level":"partial"
+    },
+    {
+      "id":"enough-evidence",
+      "papers":[
+        {"body":"We introduce a verifier. We achieve accuracy of 81% on GSM8K. It cannot validate proofs."},
+        {"body":"本文提出一种验证器。实验表明在 GSM8K 上准确率达到 82%。该模型无法处理图像。"}
+      ],
+      "counts":{"papers":2,"fulltext":2,"method":2,"result":2,"limitation":2},
+      "gaps":[],"level":"strong"
+    }
+  ]
+}

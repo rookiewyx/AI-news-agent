@@ -6,7 +6,11 @@
 
 **批量读全文**　在「论文库」的 arXiv 卡片上点「加入批量」，展开「批量解析全文」，查看选择并点「确认并开始解析」。可跨页选择 1–10 篇，逐篇查看进度，临时失败可手动重试。[查看批次恢复规则](#批量解析全文)
 
+论文标题中的简单行内公式会以纯文本符号显示，例如 `$\rho$-bench` 显示为 `ρ-bench`。复杂或不完整的公式保留原文。数据库、检索内容和逐字证据保持不变。
+
 **对比论文**　在「论文库」勾选 2–5 篇已入库论文，点「对比研究」。在专题页查看方法、实验结果、局限和引用关系。展开实验表核对表头、原行与评测条件，点击引用图编号切换中心论文。确认草稿后可导出 Markdown。默认本地运行，无需模型密钥。[了解证据与模型调用范围](#指定论文对比)
+
+**自动补查论文**　在「专题研究 → 论文深度研究」输入 `agent memory` 或 `智能体记忆`。系统从本地论文库自动选取 2–5 篇，显示每轮查了什么、还缺哪些证据、为何停止。点击分歧数值能回到实验原行。[查看补查与停止规则](#论文深度研究)
 
 **快速演示**　在历史样例工作区打开「专题研究」，用默认的本地规划运行 `DeepSeek-R1 vs ReAct`。页面显示两次检索、去重并保存证据、生成草稿、核验共五步。没有模型密钥时生成本地摘录并核对来源。实时工作区请换成库中确实存在的两个主题。确认草稿后可导出 Markdown。
 
@@ -82,6 +86,8 @@ DSH_MODEL=deepseek-v4-flash
 ```
 
 启动后，在「偏好设置」的模型连接查看配置状态。生成阶段使用独立临时目录和 SDK 会话。资讯研究默认只允许模型搜索公开资讯。提问涉及收藏时，网页会在发送给模型前单独确认。一次确认仅对本轮有效，模型只能查询限定范围内的收藏。通用问答和专题均不开放 MCP 工具。详见[权限与数据边界](docs/security.md)。
+
+**连接与恢复**　使用官方密钥时，`DEEPSEEK_BASE_URL` 可以省略或留空。程序会显式向 Harness 传入[官方 Messages 地址](https://api-docs.deepseek.com/zh-cn/guides/anthropic_api/) `https://api.deepseek.com/anthropic`。自定义兼容服务请填写对应的基础地址，不要附加 `/v1/messages`。修改配置后重启服务，使用 Compose 时重新创建容器。专题在生成步骤失败时可点「继续任务」复用已保存的资料，无需重新采集。若看到「Harness 会话启动失败」且模型请求数为 0，先检查服务地址和 SDK 版本。鉴权、余额、限流等提示可对照 [DeepSeek 错误码](https://api-docs.deepseek.com/zh-cn/quick_start/error_codes/)。
 
 获准使用工具的会话通过标准输入输出连接本地 MCP，默认最多执行 6 次查询，最多保留 12 条可引用证据。生成阶段限时 45 秒，整个问答流程限时 90 秒。会话文件与引用登记表随该阶段结束清理，运行记录保存状态、耗时、工具名和引用数量等统计。
 
@@ -185,6 +191,20 @@ Harness 会把问题、近期对话和调用所需证据发送给配置的模型
 
 ## 专题研究
 
+### 论文深度研究
+
+用一个具体主题查全部时间的本地论文。需要比较多个对象时，可用「专题简报」拆分主题，或在论文库手动指定论文。深度研究排除历史样例，不联网下载、不调用模型、不读取个人记忆。论文库为空时先检索入库，想对照实验表时先解析对应版本的全文。
+
+1. **找起点**　按标题、摘要和已解析正文检索。首轮最多检查 2 篇。用原主题关键词和已知别名核对可见内容，论文必须有方法、结果、局限或实验表摘录才能选入。
+2. **按缺口补查**　比较每篇能提供的证据。若仍缺定量结果、局限、方法、全文或论文数量，就把下一次检索插到冻结步骤之前。每次最多再检查 3 篇新候选。只有补充了缺口或出现需复核的分歧才加入。每轮保存入选版本和摘录，后续修订不替换前轮证据。
+3. **说明何时停止**　证据达标、发现待复核分歧、补查没有新增证据、已选满 5 篇或完成 3 轮都会停止。有至少 2 篇时生成待审核草稿，导出保留缺口和停止原因。少于 2 篇会中断，补充资料后手动继续将从头检索。运行中暂停或意外中断时，继续会复用已完成的轮次。
+
+**如何理解支撑等级**　深度研究和手选对比都按不同论文分别统计全文缓存、方法摘录、定量结果与局限。方法或定量结果少于两篇时为「支撑较弱」。各项均至少两篇且没有检测到分歧时为「支撑较强」。其他情况为「部分支撑」。每项可以来自不同论文，表格可能包含基线。等级描述资料覆盖，无法估计具体结论为真的概率。
+
+**何时提示分歧**　只检查已提取的实验表，要求模型、数据集版本、指标及截断位、显式单位和列明的条件一致。忽略字段顺序和小数末尾的零。条件缺失、包含无法识别的列、单篇同组多值或未标单位时跳过。不同值仅提示人工复核，需返回原行检查未披露的训练条件和测量波动。无提示也可能是可比信息不足。
+
+例如，`POST /api/reports` 发送 `{"topic":"agent memory","request_id":"memory-01","deep":true}`，再调用 `POST /api/reports/{id}/enqueue`。查看 `rounds`、`stop_reason` 和 `comparison.audit`。这里的 `paper_ids` 是自动选取的结果。请求不得同时指定论文、非零天数、模型规划或模型综合。
+
 ### 指定论文对比
 
 在论文库可跨页选择，编号按勾选顺序固定，刷新页面会清空尚未提交的选择。只对比已入库的真实论文。对比任务按四步执行，沿用后台队列、暂停、手动继续和人工确认流程。
@@ -219,7 +239,7 @@ Harness 会把问题、近期对话和调用所需证据发送给配置的模型
 | `GET /api/memories?q=...`、`POST /api/memories` | 查询或新建记忆，提交 `title`、`content` 和可选的 `pinned` |
 | `PUT /api/memories/{id}`、`DELETE /api/memories/{id}` | 更新或删除一条记忆 |
 | `PUT /api/memories/settings` | 通过布尔值 `enabled` 控制普通问答是否召回 |
-| `POST /api/reports` | 传入 `topic`、`request_id` 和可选的 `days`、`planner`。[指定论文](docs/project-layout.md#指定论文的专题请求)时另传 `paper_ids` 和可选的 `synthesis`。同一请求重试返回同一任务，参数冲突返回 409 |
+| `POST /api/reports` | 传入 `topic`、`request_id` 和可选的 `days`、`planner`。`deep=true` 开启[本地深度研究](#论文深度研究)。[指定论文](docs/project-layout.md#指定论文的专题请求)时另传 `paper_ids` 和可选的 `synthesis`。同一请求重试返回同一任务，参数冲突返回 409 |
 | `GET /api/reports`、`GET /api/reports/{id}` | 查看任务、规划来源和步骤。每步包含依赖、状态、尝试次数、耗时、命中数、复用标记和错误 |
 | `POST /api/reports/{id}/enqueue` | 202 后台提交或继续。重复提交不会启动第二份，队满返回 429。用 GET 查看 `queue_state` 和从 1 开始的 `queue_position` |
 | `POST /api/reports/{id}/pause`、`POST /api/reports/{id}/cancel` | 暂停或取消，取消后再次提交返回 409 |
@@ -336,6 +356,7 @@ node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mj
 .\.venv\Scripts\python.exe -m eval.evaluate_papers
 .\.venv\Scripts\python.exe -m eval.evaluate_comparison
 .\.venv\Scripts\python.exe -m eval.evaluate_real_papers
+.\.venv\Scripts\python.exe -m eval.evaluate_deep
 .\.venv\Scripts\python.exe -m eval.evaluate_context
 .\.venv\Scripts\python.exe -m eval.evaluate_security
 .\.venv\Scripts\python.exe -m eval.evaluate_security --transfer
@@ -346,6 +367,12 @@ node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mj
 ```
 
 测试覆盖旧库迁移、失败补采、条件请求、修订入库、SSE 事件、跨轮旧编号、逐条核验和降级。集成测试使用真实 Harness SDK、MCP 进程与本机模型模拟服务，无需 API 密钥。自动评测基于合成资料和人工标注用例，覆盖中文检索、指代、时效陷阱、引文和无证据拒答。GitHub Actions 运行回归测试与离线 BM25 门槛，预先准备模型后可在本机对照混合检索。离线评测结果以该数据集为准，真实模型的语义核验准确率需单独建立人工基线。 [arXiv RSS 规范](https://info.arxiv.org/help/rss_specifications.html)
+
+### 第十四轮证据审计回归
+
+[固定合成样本](eval/datasets/deep_v1.json)包括 18 个 HTML 实验表场景和 7 个摘要或全文覆盖场景。[离线评测](eval/evaluate_deep.py)核对实验行、论文编号、数值、条件、证据计数、缺口与等级。分歧正例 5/5 命中，其余 20 例均未误报，覆盖计数、缺口和等级各 25/25。任一项失败都会使 CI 失败。
+
+这些数据只衡量规则在固定样本上的表现。检索、动态补查、停止、恢复和审核导出另由 [SQLite 集成测试](tests/integration/test_deep_research.py)验证。真实论文中的结论正确率仍需人工标注验证。
 
 ### 第十三轮真实摘要片段回归
 

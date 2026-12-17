@@ -1,3 +1,40 @@
+// Plain-text labels only. Keep source records and verbatim evidence unchanged.
+const symbols = {
+  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ϵ", zeta: "ζ",
+  eta: "η", theta: "θ", vartheta: "ϑ", iota: "ι", kappa: "κ", lambda: "λ", mu: "μ", nu: "ν",
+  xi: "ξ", omicron: "ο", pi: "π", varpi: "ϖ", rho: "ρ", varrho: "ϱ", sigma: "σ", varsigma: "ς",
+  tau: "τ", upsilon: "υ", phi: "φ", varphi: "ϕ", chi: "χ", psi: "ψ", omega: "ω",
+  Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Xi: "Ξ", Pi: "Π", Sigma: "Σ",
+  Upsilon: "Υ", Phi: "Φ", Psi: "Ψ", Omega: "Ω",
+  times: "×", cdot: "·", pm: "±", infty: "∞", to: "→", rightarrow: "→", leq: "≤", geq: "≥",
+};
+const scripts = {
+  "^": "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁱʲᵏˡᵐⁿᵗˣ",
+  "_": "₀₁₂₃₄₅₆₇₈₉₊₋ᵢⱼₖₗₘₙₜₓ",
+};
+
+// Only short, delimited inline expressions. Avoid escaped dollars, prices and display math.
+const inline = /(?<![\\$])\$(?![\s$])([^$\r\n]{1,96})(?<![\\\s])\$(?!\$)|(?<!\\)\\\(([^$\r\n]{1,96}?)\\\)/g;
+
+export function articleTitle({category, title}) {
+  return category === "papers" ? paperTitle(title) : title;
+}
+
+export function paperTitle(title = "") {
+  return title.replace(inline, (original, dollars, parentheses) => {
+    const expression = dollars ?? parentheses;
+    if (!/^[a-zA-Z0-9\\{}^_., +/()=-]+$/.test(expression)) return original;
+    const label = expression.replace(/\\([A-Za-z]+)|([_^])(?:\{([\d+ijklmntx-]+)\}|([\d+ijklmntx-]))/g,
+      (token, name, mark, group, single) => {
+        if (name) return Object.hasOwn(symbols, name) ? symbols[name] : token;
+        return [...(group || single)].map(c => scripts[mark]["0123456789+-ijklmntx".indexOf(c)]).join("");
+      });
+    // An unknown macro or unsupported script keeps the entire expression intact.
+    if (/[\\{}^_]/.test(label) || (label === expression && !/^[a-zA-Z]$/.test(label))) return original;
+    return label;
+  });
+}
+
 // The two search forms intentionally share neither inputs nor saved query text.
 const fields = {"cs.AI": "人工智能", "cs.CL": "自然语言处理", "cs.LG": "机器学习",
   "cs.IR": "信息检索", "cs.MA": "多智能体", "cs.SE": "软件工程", "cs.CV": "计算机视觉"};
@@ -184,7 +221,7 @@ export function paperView({api, node, articleCard, $, dateText, onChange, batche
     const preview = node("div");
     const notice = node("div", "papers-hint");
     notice.setAttribute("role", "status");
-    entry.append(node("summary", "", reference.title), notice, preview);
+    entry.append(node("summary", "", paperTitle(reference.title)), notice, preview);
     let loading = false;
     entry.ontoggle = async () => {
       if (!entry.open || loading || preview.children.length) return;

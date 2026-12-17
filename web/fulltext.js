@@ -1,3 +1,5 @@
+import {paperTitle} from "./papers.js";
+
 // Draft selections belong to this page. Submitted batches live in the local workspace.
 const endpoint = "papers/batches";
 const limit = 10;
@@ -28,7 +30,7 @@ export function fulltextBatches({api, node, $, onChange}) {
     button.disabled = busy || (!chosen && (picked.size >= limit || !!queued));
     button.textContent = chosen ? "已加入本批" : queued ? "批量解析中" : "加入批量";
     button.setAttribute("aria-pressed", String(chosen));
-    button.setAttribute("aria-label", (chosen ? "移出批量" : button.textContent) + " " + row.title);
+    button.setAttribute("aria-label", (chosen ? "移出批量" : button.textContent) + " " + paperTitle(row.title));
   }
 
   function button(row, reader) {
@@ -39,7 +41,7 @@ export function fulltextBatches({api, node, $, onChange}) {
     toggle.onclick = () => {
       if (toggle.disabled) return;
       if (picked.has(row.id)) picked.delete(row.id);
-      else if (picked.size < limit) picked.set(row.id, row.title);
+      else if (picked.size < limit) picked.set(row.id, paperTitle(row.title));
       updateSelection();
     };
     return toggle;
@@ -90,7 +92,7 @@ export function fulltextBatches({api, node, $, onChange}) {
     if (select.dataset.listing !== listing) {
       select.dataset.listing = listing;
       select.replaceChildren(...batches.map((b, index) => {
-        const label = (index + 1) + ". " + states[b.status] + " · " + b.items.length + " 篇 · " + b.items[0].title;
+        const label = (index + 1) + ". " + states[b.status] + " · " + b.items.length + " 篇 · " + paperTitle(b.items[0].title);
         return Object.assign(node("option", "", label), {value: b.id});
       }));
     }
@@ -107,7 +109,7 @@ export function fulltextBatches({api, node, $, onChange}) {
       const li = node("li"), version = item.revision ? " · v" + item.revision : "";
       const info = [labels[item.status], item.format?.toUpperCase(), item.attempts > 1 && "第 " + item.attempts + " 次"];
       if (item.retryable) info.push(batch.status === "completed" ? "可重试" : "结束后可重试");
-      li.append(node("span", "", item.title + version),
+      li.append(node("span", "", paperTitle(item.title) + version),
         node("b", item.status === "failed" ? "papers-error" : "", info.filter(Boolean).join(" · ")));
       if (item.reason) li.append(node("small", "papers-error", item.reason));
       return li;

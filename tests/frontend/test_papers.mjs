@@ -2,7 +2,28 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {createBookmarks, createLibrary} from "../../web/library.js";
-import {appendPaperMetadata, paperView} from "../../web/papers.js";
+import {appendPaperMetadata, paperView, articleTitle, paperTitle} from "../../web/papers.js";
+
+test("article cards render supported inline math in paper titles without modifying records", () => {
+  const title = String.raw`$\rho$-bench: Evaluating Goal-Directed Initiative in Role-Based Agents`;
+  const paper = Object.freeze({category: "papers", title});
+  assert.equal(articleTitle(paper), "ρ-bench: Evaluating Goal-Directed Initiative in Role-Based Agents");
+  assert.equal(articleTitle({...paper, category: "engineering"}), title);
+  assert.equal(paper.title, title);
+  assert.equal(paperTitle(String.raw`\(\Delta\) with $\alpha_i$ and $L_{12}$, $10^{-3}$`), "Δ with αᵢ and L₁₂, 10⁻³");
+  assert.equal(paperTitle(String.raw`$x_i^2$ $\times$ $\Omega$`), "xᵢ² × Ω");
+  assert.equal(paperTitle("$x_{t-1}$ and $k_j^n$"), "xₜ₋₁ and kⱼⁿ");
+  assert.equal(paperTitle(String.raw`Cost $5 to $10 for $\beta$`), "Cost $5 to $10 for β");
+});
+
+test("unknown or malformed TeX, escaped dollars, currency and untrusted controls stay literal", () => {
+  for (const original of [String.raw`$\rho+\frac{1}{2}$`, String.raw`\rho`, String.raw`$\rho`,
+    String.raw`\$\rho$`, String.raw`$$\alpha$$`, String.raw`$\constructor$`, "$x_{bad}$", "$x^{2$",
+    "$10 and $20", "$USD$", "$100$", String.raw`$\rho<img src=x onerror=alert(1)>$`,
+    String.raw`$\href{javascript:alert(1)}{Click}$`]) {
+    assert.equal(paperTitle(original), original);
+  }
+});
 
 const html = readFileSync(new URL("../../web/index.html", import.meta.url), "utf8");
 const submit = {preventDefault() {}};

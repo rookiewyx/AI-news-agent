@@ -82,8 +82,13 @@ def _read(passages):
             continue
         data = cells[dataset] if dataset is not None else ""
         conditions = [f"{l} = {v}" for l, v in zip(labels, cells, strict=True) if _CONDITION.fullmatch(l)]
+        # An unfamiliar column (e.g. training temperature) may distinguish protocols.
+        # Retain the measurements for reading, but don't use them to flag discrepancies.
+        unknown = any(i not in (model, dataset) and not specs[i] and not _CONDITION.fullmatch(label)
+                      for i, label in enumerate(labels))
         yield dict(model=_MODELS.get(cells[model].casefold(), cells[model]),
                    dataset=_DATASETS.get(data.casefold(), data), conditions=conditions,
+                   unknown_columns=unknown,
                    metrics=points, ordinal=row["ordinal"], header_ordinal=header["ordinal"],
                    quote=row["text"], header_quote=header["text"], section=row["section"],
                    locator=row["locator"].partition(" · 表头 ")[0], url=row["url"],

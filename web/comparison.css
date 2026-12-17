@@ -31,6 +31,16 @@
 .compare-report { font-size: .88rem; color: var(--text); margin: 0 0 24px; }
 .compare-report h3 { color: var(--ink); margin: 20px 0 6px; }
 .compare-report p + p { margin-top: 5px; }
+.compare-audit { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.compare-audit .plan-header h3 { margin: 0; }
+.compare-audit:not([data-level=strong]) .plan-header strong { color: #844623; }
+.audit-totals, .audit-conflict { display: flex; gap: 6px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.audit-totals { margin: 8px 0; font-size: .82rem; }
+.audit-totals span { padding: 4px 8px; border-radius: 6px; background: var(--paper); }
+.audit-conflict { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 9px; }
+.audit-conflict strong, .audit-conflict small { flex-basis: 100%; }
+.audit-conflict button { padding: 5px 9px; background: #fff6ef; color: #814122; border: 1px solid #ecd3be; border-radius: 6px; }
+.audit-conflict button:hover { text-decoration: underline; }
 .experiment-list, .citation-map { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
 .experiment-row { padding: 10px 12px; overflow-wrap: anywhere; }
 .experiment-row + .experiment-row { border-top: 1px solid var(--line); }

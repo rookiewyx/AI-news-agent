@@ -14,11 +14,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.agent.agent_runtime import Execution
 from app.agent.assistant import Assistant, Question, ReportSession, ReportUnavailable
 from app.ingestion.catalog import SHANGHAI
-from app.retrieval.evidence_guard import alternate_query
+from app.retrieval.evidence_guard import alternate_query, requirements
 from app.security.content import risky_evidence
 from app.storage.store import Store
 from app.tools.research_tools import cite, is_retryable_store_error
-from app.workflow import paper_comparison, paper_synthesis
+from app.workflow import deep_research, paper_comparison, paper_synthesis
 from app.workflow.research_plan import (
     PaperIDs, Planner, Replan, Workflow, confirmed, local_queries, make_plan, search_batch, select_sources,
 )
@@ -44,12 +44,22 @@ class ReportSpec(BaseModel):
     topic: str = Field(min_length=1, max_length=160, pattern=r"^[^\x00-\x1f]+$")
     days: int = Field(default=7, ge=0, le=365)
     planner: Planner = "local"
+    deep: bool = Field(default=False, strict=True)
     paper_ids: PaperIDs | None = None
     synthesis: Planner = "local"
     request_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
     @model_validator(mode="after")
     def check_selection(self):
+        if self.deep:
+            if (self.paper_ids is not None or self.planner != "local" or self.synthesis != "local"
+                    or ("days" in self.model_fields_set and self.days != 0)):
+                raise ValueError("深度研究仅支持全部时间的本地论文自动选取")
+            if (len(local_queries(self.topic)) != 1 or not requirements(self.topic).terms
+                    or risky_evidence({"title": self.topic})):
+                raise ValueError("请用一个具体的技术主题作为深度研究关键词")
+            self.days = 0
+            return self
         if self.paper_ids is None:
             if self.synthesis != "local":
                 raise ValueError("模型综合只用于指定论文的对比")
@@ -107,6 +117,8 @@ def _local_time(value):
 
 
 def _period(job):
+    if job.get("deep"):
+        return f"全部时间的本地论文，按主题自动选入 {len(job['paper_ids'])} 篇"
     if job.get("paper_ids"):
         return f"已选 {len(job['paper_ids'])} 篇本地论文"
     if job["sources"][0]["demo"]:
@@ -156,7 +168,9 @@ class ResearchJobs:
 
     def create(self, spec: ReportSpec):
         now = _now()
-        if spec.paper_ids:
+        if spec.deep:
+            initial = Workflow.discover(spec.topic).model_dump_json()
+        elif spec.paper_ids:
             initial = Workflow.comparison(spec.paper_ids, spec.synthesis).model_dump_json()
         else:
             initial = Workflow.build(local_queries(spec.topic)).model_dump_json() if spec.planner == "local" else None
@@ -167,7 +181,9 @@ class ResearchJobs:
             row = db.execute("SELECT * FROM research_jobs WHERE request_id=?", (spec.request_id,)).fetchone()
             job = _view(row)
             if ((row["topic"], row["days"], row["planner"]) != (spec.topic, spec.days, spec.planner)
-                    or job.get("paper_ids") != spec.paper_ids or job.get("synthesis", "local") != spec.synthesis):
+                    or job.get("deep", False) != spec.deep
+                    or (not spec.deep and job.get("paper_ids") != spec.paper_ids)
+                    or job.get("synthesis", "local") != spec.synthesis):
                 raise ReportError(409, "此请求编号已用于其他研究条件")
             if created.rowcount and spec.paper_ids:
                 try:
@@ -347,7 +363,7 @@ class ResearchJobs:
             step.reused = step.status == "done"
             if step.reused and (plan.paper_ids or step.tool in ("search", "freeze")):
                 execution.emit("excerpt" if step.tool == "draft" else step.tool, "reused")
-        if plan.paper_ids:
+        if plan.paper_ids or plan.discovery:
             try:
                 return await self._compare(row, plan, execution)
             except paper_comparison.ComparisonError as error:
@@ -368,6 +384,37 @@ class ResearchJobs:
                 return await self._compose(row, plan, step, execution)
         raise ReportUnavailable("没有可执行的步骤，请检查任务状态")
 
+    async def _discover(self, row, plan, step, execution):
+        state = plan.discovery
+        for retry in range(2):
+            try:
+                checked, selected, audit = await asyncio.to_thread(
+                    deep_research.run_round, self.store, row["topic"], state, plan.batches.get("selected", []))
+                break
+            except sqlite3.OperationalError as error:
+                if not is_retryable_store_error(error):
+                    raise
+                if retry:
+                    raise ReportUnavailable("本地论文库暂不可用，已重试一次，请稍后继续") from None
+                step.attempts += 1
+                execution.emit("search", "retry")
+                await asyncio.to_thread(self._checkpoint, row, plan, execution)
+                await asyncio.sleep(0.15)
+        state.record(checked, selected, audit)
+        if not state.stop_reason:
+            plan.schedule_followup(step)
+            execution.emit("replan", "completed")
+        elif len(selected) < 2:
+            plan.batches.clear()
+            step.hits = len(checked)
+            execution.emit("search", "empty")
+            raise ReportUnavailable("有效论文不足两篇，请补充本地论文或解析全文后继续，将重新检索")
+        else:
+            plan.paper_ids = [p["id"] for p in selected]
+            plan.anchor = _now()
+        plan.batches["selected"] = selected
+        return len(checked)
+
     async def _compare(self, row, plan, execution):
         """Use the existing task fence, durable checkpoints, queue and spending ledger."""
         papers = json.loads(row["snapshot"]) if row["snapshot"] else None
@@ -378,7 +425,9 @@ class ResearchJobs:
             execution.emit(stage, "started")
             await asyncio.to_thread(self._checkpoint, row, plan, execution)
             freeze = None
-            if step.tool == "search":
+            if step.tool == "search" and plan.discovery:
+                hits = await self._discover(row, plan, step, execution)
+            elif step.tool == "search":
                 plan.anchor = _now()
                 plan.batches["selected"] = await asyncio.to_thread(
                     paper_comparison.collect, self.store, plan.paper_ids)
@@ -413,12 +462,15 @@ class ResearchJobs:
                     if extra:
                         answer += "\n\n模型综合（已核验引文）\n" + extra
                     mode = "论文对比与模型综合" if extra else "本地论文对比"
+                    if plan.discovery:
+                        mode = "本地深度研究"
                     step.complete(started, len(papers))
                     execution.emit("verify", "completed")
                     plan.draft = None
                     metrics = dict(mode=mode, reason=reason, tokens=execution.tokens,
                                    model_requests=execution.requests, duration_ms=execution.elapsed(),
-                                   run_id=execution.run_id, prompt_version="paper-comparison-v1",
+                                   run_id=execution.run_id,
+                                   prompt_version="deep-research-v1" if plan.discovery else "paper-comparison-v1",
                                    model=getattr(self.assistant.harness, "model", "") if plan.calls else "")
                     result = dict(metrics, answer=answer, comparison=comparison)
                     details = dict(metrics, snapshot=True, citations=len(papers), calls=plan.calls,
@@ -434,7 +486,11 @@ class ResearchJobs:
     @staticmethod
     def _load_plan(row):
         if row["workflow"]:
-            return Workflow.model_validate_json(row["workflow"])
+            plan = Workflow.model_validate_json(row["workflow"])
+            if plan.discovery and plan.discovery.stop_reason and not plan.paper_ids:
+                # The last attempt exhausted its local candidates before freezing a pair.
+                return Workflow.discover(row["topic"])
+            return plan
         if row["snapshot"]:
             # Legacy two-stage reports already froze all their sources.
             plan = Workflow.build([row["topic"]], note="沿用升级前保存的资料快照")
@@ -521,6 +577,8 @@ class ResearchJobs:
         lines = [f"# 专题研究 · {_plain(job['topic'])}", "",
                  f"资料范围为{_period(job)}。快照时间 {_local_time(job['snapshot_at'])}。文中时间均为北京时间。", "",
                  f"生成方式为{job['mode']}，已人工确认。", "", _plain(job["answer"]), ""]
+        if job.get("deep"):
+            lines.extend(deep_research.markdown(job, _plain))
         if job.get("comparison"):
             lines.extend(paper_comparison.markdown(job, _plain, _local_time))
         lines.extend(["## 本次资料", ""])

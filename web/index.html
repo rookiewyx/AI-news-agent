@@ -259,11 +259,16 @@
           <div class="page-title"><h1>专题研究</h1><p>提交主题或在<a href="#papers" class="compare-start">论文库</a>勾选 2–5 篇进行对比。任务在后台执行，暂停或重启后可手动继续。</p></div>
           <section class="panel">
             <form id="report-form" class="report-form">
-              <label>研究主题<input name="topic" placeholder="例如 DeepSeek-R1 vs ReAct" maxlength="160" required></label>
+              <div class="report-modes" role="radiogroup" aria-label="研究模式">
+                <label><input type="radio" name="mode" id="report-brief" value="brief" autocomplete="off" checked>专题简报</label>
+                <label><input type="radio" name="mode" id="report-deep" value="deep" autocomplete="off" aria-describedby="report-deep-hint">论文深度研究</label>
+              </div>
+              <label class="report-topic">研究主题<input name="topic" placeholder="例如 DeepSeek-R1 vs ReAct" maxlength="160" required></label>
               <label>发布或更新于<select name="days"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="0">全部时间</option></select></label>
               <label>规划方式<select name="planner" aria-describedby="planner-hint"><option value="local">本地规划</option><option value="model">模型规划</option></select></label>
               <button class="button primary" type="submit"><i data-icon="spark"></i> 提交到后台</button>
             </form>
+            <p class="report-hint" id="report-deep-hint" aria-live="polite" hidden>输入一个具体的主题关键词，如 agent memory。系统从本地论文库自动选取 2–5 篇论文，按证据缺口补查，最多检索 3 轮。全程不调用模型。</p>
             <p class="report-hint" id="planner-hint" aria-live="polite" hidden>模型规划会将主题发送给模型，最多增加一次规划请求。模型不可用或返回的计划无效时，会自动改用本地规划。</p>
             <p class="report-hint" id="report-hint"></p>
           </section>

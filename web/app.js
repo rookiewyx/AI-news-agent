@@ -3,7 +3,7 @@ import {comparisonPicker} from "./comparison.js";
 import {appendExecution, toolLabels} from "./execution.js";
 import {createDialogue} from "./dialogue.js";
 import {createBookmarks, createLibrary} from "./library.js";
-import {paperView, appendPaperMetadata} from "./papers.js";
+import {paperView, appendPaperMetadata, articleTitle} from "./papers.js";
 import {fulltextBatches} from "./fulltext.js";
 import {improvementView, policyLabel} from "./improvement.js";
 
@@ -85,7 +85,9 @@ async function api(path, method = "GET", payload) {
   const response = await fetch("/api/" + path, options);
   if (response.ok) return response.json();
   const result = await response.json().catch(() => ({}));
-  throw new Error(typeof result.detail === "string" ? result.detail : "请求失败，请稍后重试");
+  const error = new Error(typeof result.detail === "string" ? result.detail : "请求失败，请稍后重试");
+  error.status = response.status;
+  throw error;
 }
 
 function toast(message) {
@@ -112,7 +114,7 @@ function articleCard(row, selectPaper) {
   }
   if (row.demo && current === "saved") meta.append(node("span", "", "· 历史样例"));
   const title = node("h3");
-  title.append(link(row.title, row.url));
+  title.append(link(articleTitle(row), row.url));
   const button = draw(node("button", "bookmark"), "bookmark");
   bindBookmark(button, row);
   card.append(meta, title, button);
@@ -469,7 +471,7 @@ function message(container, role, content, detail = "", evidence = []) {
   if (evidence.length) {
     const block = node("div", "citations");
     for (const entry of evidence) {
-      block.append(link("[" + entry.number + "] " + entry.source + " · " + entry.title, entry.url));
+      block.append(link("[" + entry.number + "] " + entry.source + " · " + articleTitle(entry), entry.url));
       if (entry.passage) {
         const {section, locator, url} = entry.passage;
         block.append(link("定位正文 · " + section + " · " + locator, url));

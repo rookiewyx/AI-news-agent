@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.agent_runtime import Execution, ExecutionLimits, Hook
 from app.agent.context_engine import PACKING_VERSION
-from app.agent.harness_runtime import HarnessRunError, HarnessRuntime
+from app.agent.harness_runtime import FAILURES, HarnessRunError, HarnessRuntime
 from app.ingestion.catalog import SHANGHAI
 from app.memory.memory_store import MemoryStore
 from app.observability.telemetry import Tracing, trace_fields
@@ -39,6 +39,14 @@ logger = logging.getLogger(__name__)
 
 class ReportUnavailable(Exception):
     """A model operation failed during a resumable research task."""
+
+
+def _failure_reason(execution, operation, default):
+    if execution.blocked:
+        return execution.message
+    if execution.calls and execution.calls[-1]["operation"] == operation:
+        return FAILURES.get(execution.calls[-1].get("failure"), default)
+    return default
 
 
 @dataclass
@@ -307,7 +315,9 @@ class Assistant:
                     "trace": [*trace, *execution.tool_trace]}
         except (HarnessRunError, ImportError, OSError) as error:
             logger.info("Harness request failed (%s)", type(error).__name__)
-            reason = execution.message or "DeepSeek Harness 未完成本轮回答，已切换本地检索"
+            reason = _failure_reason(execution, "draft", FAILURES["error"])
+            if "snapshot" not in state and not execution.blocked:
+                reason += "，已切换本地检索"
             status = "blocked" if execution.blocked else "fallback"
             trace = annotate(state, "DeepSeek Harness", start, status=status)
             return {"reason": reason, "trace": [*trace, *execution.tool_trace]}
@@ -460,7 +470,8 @@ class Assistant:
                     if self.model_enabled and not state["abstain"] and ("snapshot" not in state or state["evidence"]):
                         state.update(await self.call_harness(state))
                         if session and not state.get("answer", "").strip():
-                            raise ReportUnavailable("生成草稿失败，已保留选定资料，请手动继续")
+                            reason = state.get("reason") or FAILURES["empty"]
+                            raise ReportUnavailable(f"生成草稿失败。{reason}。已保存资料，继续时将复用。")
                     if session:
                         await session.save_draft(state.get("answer", ""))
                 if state["question"].mode == "research" and state.get("answer"):
@@ -468,7 +479,8 @@ class Assistant:
                     state.update(await self.verify_research(state))
                     if session and state.get("audit_unavailable"):
                         execution.emit("verify", "blocked" if execution.blocked else "failed")
-                        raise ReportUnavailable("核验服务未返回有效结果，继续时将复用已保存的草稿")
+                        reason = _failure_reason(execution, "radar_verdict", "核验服务未返回有效结果")
+                        raise ReportUnavailable(f"{reason}。继续时将复用已保存的草稿。")
                     if state.get("needs_repair"):
                         state.update(await self.repair_research(state))
                     execution.emit("verify", "completed" if state.get("verified_claims") else "empty")

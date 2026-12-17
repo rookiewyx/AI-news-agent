@@ -15,6 +15,7 @@ from app.retrieval.evidence_check import read_object
 from app.retrieval.evidence_guard import guard_rows, requirements
 from app.retrieval.query_plan import DENSE_ONLY_MAX_DISTANCE
 from app.tools.research_tools import Evidence, RetrievalScope, SearchArgs, cite
+from app.workflow.deep_research import Discovery
 
 
 Planner = Literal["local", "model"]
@@ -118,6 +119,7 @@ class Workflow(BaseModel):
     version: Literal[1] = 1
     source: Planner
     paper_ids: PaperIDs | None = None
+    discovery: Discovery | None = None
     synthesis: Planner = "local"
     note: str = ""
     steps: list[Step] = Field(min_length=4, max_length=6)
@@ -150,8 +152,27 @@ class Workflow(BaseModel):
             step.label = label
         return plan
 
+    @classmethod
+    def discover(cls, topic):
+        plan = cls.comparison(None, "local")
+        plan.discovery = Discovery()
+        plan.steps[0].query = topic
+        plan.steps[0].label = plan.discovery.focus()
+        plan.note = "仅查本地论文，按证据缺口调整计划，最多三轮"
+        return plan
+
+    def schedule_followup(self, step):
+        """Insert one dependency before freezing. Never authorize the next round up front."""
+        freeze = next(s for s in self.steps if s.tool == "freeze")
+        followup = Step(id=f"search-{len(self.discovery.rounds) + 1}", tool="search",
+                        label=self.discovery.focus(), query=step.query, depends_on=[step.id])
+        self.steps.insert(self.steps.index(freeze), followup)
+        freeze.depends_on = [followup.id]
+
     def public(self):
         return {"steps": [s.model_dump() for s in self.steps], "plan_source": self.source,
+                **({"deep": True, "rounds": [r.model_dump() for r in self.discovery.rounds],
+                    "stop_reason": self.discovery.stop_reason} if self.discovery else {}),
                 **({"paper_ids": self.paper_ids, "synthesis": self.synthesis} if self.paper_ids else {}),
                 "execution": self.execution.model_dump() if self.execution else None,
                 "plan_demo": self.demo,

@@ -10,13 +10,77 @@ import warnings
 
 from fastapi.testclient import TestClient
 
-from app.agent.harness_runtime import _close_harness
+from app.agent.harness_runtime import OFFICIAL_BASE_URL, HarnessRuntime, _close_harness, _turn_failure
 from app.tools.research_tools import MAX_CALLS, ResearchTools
 from main import create_app
 from tests.fixtures.models import local_model, model_stream, request_prompt, text_reply
 
 
 class HarnessChecks(unittest.TestCase):
+    def test_blank_endpoint_overrides_inherited_empty_sdk_environment(self):
+        # No remote requests. The configured default is replaced by a loopback
+        # endpoint, and the real child inherits DEEPSEEK_BASE_URL="".
+        paths = []
+        replies = [
+            (402, {"error": {"message": "private-provider-response", "type": "quota"}}),
+            model_stream({"type": "text", "text": "private truncated content"}, "max_tokens"),
+            text_reply("  "),
+            text_reply('{"claims":[]}'),
+        ]
+
+        def reply(path, payload):
+            paths.append(path)
+            return replies.pop(0)
+
+        with local_model(reply) as endpoint, TemporaryDirectory() as folder, patch.dict("os.environ", {
+            "DEEPSEEK_API_KEY": "fixture-key", "DEEPSEEK_BASE_URL": "", "DSH_MODEL": "deepseek-v4-flash",
+            "RADAR_HYBRID": "0", "RADAR_RERANK": "off",
+        }), patch("app.agent.harness_runtime.OFFICIAL_BASE_URL", endpoint), TestClient(
+                create_app(database=Path(folder) / "recovery.db", scheduler=False)) as client:
+            job = client.post("/api/reports", json={"topic": "DeepSeek-R1", "request_id": "retry"}).json()
+            route = "/api/reports/" + job["id"]
+            for attempt, reason in enumerate(("额度不足", "长度上限", "有效文本"), 1):
+                failure = client.post(route + "/run").raise_for_status().json()
+                self.assertEqual((failure["status"], failure["stage"]), ("interrupted", "draft"))
+                self.assertIn(reason, failure["error"])
+                self.assertNotIn("private", json.dumps(failure))
+                self.assertEqual(len(paths), attempt)
+                self.assertEqual(failure["execution"]["requests"], attempt)
+                self.assertEqual(client.post(route + "/approve").status_code, 409)
+            success = client.post(route + "/run").raise_for_status().json()
+            self.assertEqual(success["status"], "review")
+            self.assertEqual(success["sources"], failure["sources"])
+            self.assertEqual([s["attempts"] for s in success["steps"]], [1, 1, 4, 1])
+            self.assertEqual(paths, ["/v1/messages"] * 4)
+            records = client.get("/api/runs").raise_for_status().text
+            self.assertNotIn("private", records)
+            self.assertNotIn("fixture-key", records)
+
+    def test_endpoint_configuration_preserves_explicit_local_servers(self):
+        self.assertEqual(OFFICIAL_BASE_URL, "https://api.deepseek.com/anthropic")
+        for base in ("", "   ", None):
+            self.assertEqual(HarnessRuntime("fixture", "fake", base).endpoint, OFFICIAL_BASE_URL)
+        self.assertEqual(HarnessRuntime("fixture", "fake", " http://localhost:8765/prefix ").endpoint,
+                         "http://localhost:8765/prefix")
+        for base in ("bad url", "https://", "file:///tmp", "https://localhost:xyz", "https://user:pw@provider"):
+            harness = HarnessRuntime("fixture", "fake", base)
+            self.assertIn("DEEPSEEK_BASE_URL", harness.configuration_error)
+            self.assertNotIn(base, repr(harness))
+
+    def test_failure_codes_are_closed_and_ignore_untrusted_messages(self):
+        def classify(**error):
+            reason = {"kind": "error", "error": error}
+            return _turn_failure([{"type": "turn/end", "data": {"reason": reason}}], "error")
+
+        for status, expected in ((401, "auth"), (402, "quota"), (404, "request"), (408, "timeout"),
+                                 (422, "request"), (429, "rate_limit"), (500, "server"), (503, "server")):
+            self.assertEqual(classify(status=status, code="SERVER", message="private"), expected)
+        self.assertEqual(classify(code="TRANSPORT"), "transport")
+        self.assertEqual(classify(code="private", message="402"), "error")
+        self.assertEqual(classify(code={}, status="invalid"), "error")
+        for spelling in ("max_tokens", "max-tokens"):
+            self.assertEqual(_turn_failure([], spelling), "max_tokens")
+
     def test_grant_applies_to_only_one_sdk_turn(self):
         payloads = []
 

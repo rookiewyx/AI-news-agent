@@ -8,6 +8,7 @@ from urllib.parse import quote
 from app.ingestion.paper_text import MAX_CHUNKS, read_passages
 from app.security.content import risky_evidence
 from app.tools.research_tools import Evidence, cite
+from app.workflow import evidence_audit
 from app.workflow.experiment_tables import experiments
 from app.workflow.paper_extract import extract, valid_measurement
 
@@ -16,8 +17,9 @@ class ComparisonError(ValueError):
     """Fixed messages only. External text must never be part of the task error."""
 
 
-def selected(db, paper_ids):
-    if not 2 <= len(paper_ids) <= 5 or len(set(paper_ids)) != len(paper_ids):
+def selected(db, paper_ids, *, candidates=False):
+    minimum = 1 if candidates else 2
+    if not minimum <= len(paper_ids) <= 5 or len(set(paper_ids)) != len(paper_ids):
         raise ComparisonError("请选取 2 至 5 篇不同的论文")
     slots = ",".join("?" for _ in paper_ids)
     rows = db.execute(f"""
@@ -33,16 +35,17 @@ def selected(db, paper_ids):
     return [found[key] for key in paper_ids]
 
 
-def collect(store, paper_ids):
+def collect(store, paper_ids, *, candidates=False):
     """Read one consistent revision set, releasing SQLite before text processing."""
     with store.connection() as db:
         db.execute("BEGIN")
-        rows = selected(db, paper_ids)
+        rows = selected(db, paper_ids, candidates=candidates)
         works = {r["openalex_id"] for r in rows if r["openalex_id"]}
         for row in rows:
             refs = db.execute("SELECT openalex_id FROM paper_references WHERE article_id=? ORDER BY openalex_id",
                               (row["id"],))
-            row["cites"] = [wid for wid, in refs if wid in works and wid != row["openalex_id"]]
+            # A later search round may select a work cited by this revision.
+            row["cites"] = [wid for wid, in refs if (candidates or wid in works) and wid != row["openalex_id"]]
             row["passages"] = read_passages(db, row["id"], limit=MAX_CHUNKS, layout=True) if row["sha256"] else []
 
     for row in rows:
@@ -132,7 +135,8 @@ def compare(rows, paper_ids):
     timeline = [dict(number=n, published_at=r["published_at"]) for n, r in enumerate(rows, 1)]
     timeline.sort(key=lambda item: (item["published_at"] is None, item["published_at"]))
     numbers = {r["openalex_id"]: n for n, r in enumerate(rows, 1) if r["openalex_id"]}
-    edges = [dict(from_number=n, to_number=numbers[wid]) for n, r in enumerate(rows, 1) for wid in r["cites"]]
+    edges = [dict(from_number=n, to_number=numbers[wid]) for n, r in enumerate(rows, 1)
+             for wid in r["cites"] if wid in numbers]
     notes = ["时间线只使用已知首发时间。引用来自本地 OpenAlex 记录，时间先后和引用关系均不能证明技术继承。"]
     if any(not r["value"] for p in papers for r in p["results"]):
         notes.append("未标出指标的实验摘录可能描述相对变化、目标或假设，未用于数值对照。")
@@ -142,7 +146,9 @@ def compare(rows, paper_ids):
         notes.append("部分论文缺少当前版本的全文。解析后可新建对比，已保存的快照保持不变。")
     if any(p["experiments"] for p in papers):
         notes.append("实验表按原文顺序每篇最多列出 8 行，含基线与对照模型。表内数据不作为论文主结果参与排名。")
-    return dict(papers=papers, timeline=timeline, references=edges, shared_metrics=list(_shared(papers)), notes=notes)
+    data = dict(papers=papers, timeline=timeline, references=edges, shared_metrics=list(_shared(papers)), notes=notes)
+    data["audit"] = evidence_audit.audit(data)
+    return data
 
 
 def analyze(store, paper_ids):
@@ -221,6 +227,8 @@ def markdown(job, escape, local_time):
             results.append(f"另见实验表 {len(paper['experiments'])} 行")
         lines.append(f"| [{paper['number']}] {escape(source['title'])} | {cell([paper['method']])} | "
                      f"{' / '.join(results) or '未提取'} | {cell([paper['limitation']])} |")
+    if data.get("audit"):
+        lines.extend(evidence_audit.markdown(data["audit"], escape))
     if any(p.get("experiments") for p in data["papers"]):
         lines.extend(["", "## 实验表与原文", ""])
         for paper in data["papers"]:

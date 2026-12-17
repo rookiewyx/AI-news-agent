@@ -48,7 +48,11 @@ class ToolScopeTests(unittest.TestCase):
         with patch("deepseek_harness.DeepSeekHarness") as sdk:
             def collect(*_):
                 asyncio.run(tool_calls(Path(sdk.call_args.kwargs["cwd"]) / "evidence.json"))
-                return [], 1, normalize_usage(7)
+                events = [
+                    {"type": "assistant/message", "data": {"content": [{"type": "text", "text": "ok"}]}},
+                    {"type": "turn/end", "data": {"reason": {"kind": "completed"}}},
+                ]
+                return events, 1, normalize_usage(7)
 
             with patch.object(HarnessRuntime, "_collect", side_effect=collect):
                 runtime = HarnessRuntime(model="fixture", api_key="fake")
@@ -57,6 +61,7 @@ class ToolScopeTests(unittest.TestCase):
         self.assertEqual([event["hits"] for event in result.trace], [1, 0, 1])
         self.assertEqual(result.trace[1]["status"], "scope_conflict")
         self.assertEqual(result.tokens, 7)
+        self.assertEqual(result.answer, "ok")
         self.assertEqual(result.usage["unknown"], 7)
 
     def test_bookmarks_and_demo_are_independent_boundaries(self):

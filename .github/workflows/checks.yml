@@ -56,6 +56,7 @@ jobs:
           python -m eval.evaluate_papers
           python -m eval.evaluate_comparison
           python -m eval.evaluate_real_papers
+          python -m eval.evaluate_deep
       - name: Optional real embedding regression
         if: github.event_name == 'workflow_dispatch' && inputs.hybrid
         run: |
@@ -108,6 +109,12 @@ jobs:
               assert result["execution"]["status"] == "completed"
               assert result["execution"]["limits"]["tools"] == 0
               assert all(step["status"] == "done" for step in result["steps"])
+              deep = client.post("/api/reports", json={"topic": "DeepSeek-R1", "deep": True,
+                                 "request_id": "deep-smoke"}).raise_for_status().json()
+              empty = client.post("/api/reports/" + deep["id"] + "/run").raise_for_status().json()
+              assert empty["status"] == "interrupted" and not empty["sources"]
+              assert empty["stop_reason"] and empty["execution"]["model_calls"] == 0
+              assert all(round_["checked"] == 0 for round_ in empty["rounds"])
               metrics = client.get("/api/metrics/workflows").raise_for_status().json()
               assert metrics["status"]["review"] >= 1
               assert client.get("/api/improvement").raise_for_status().json()["active"]["id"] == "standard"
