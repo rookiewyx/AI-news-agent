@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/library.css">
   <link rel="stylesheet" href="/papers.css">
+  <link rel="stylesheet" href="/comparison.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -102,7 +103,7 @@
         <div class="view" data-view="papers" hidden>
           <div class="page-title">
             <h1>论文库</h1>
-            <p>检索本地论文，或从学术平台补充资料。入库后可用于 Agent 问答和专题研究。</p>
+            <p>检索或补充论文。勾选 2–5 篇即可对比方法、实验结果和局限。</p>
           </div>
           <div class="papers-layout">
             <section class="papers-main" aria-label="学术检索">
@@ -152,6 +153,21 @@
                 </label>
               </div>
               <div id="papers-status" role="status"></div>
+              <section id="compare-picker" class="compare-picker" aria-label="论文对比" hidden>
+                <details id="compare-details">
+                  <summary><span id="compare-count" aria-live="polite"></span></summary>
+                  <ol id="compare-selected"></ol>
+                  <button type="button" class="library-action" id="compare-clear">清空已选</button>
+                </details>
+                <div class="compare-actions">
+                  <label id="compare-option" hidden>
+                    <input type="checkbox" id="compare-model" autocomplete="off" aria-describedby="compare-hint" disabled>模型综合
+                  </label>
+                  <button type="button" class="button primary" id="compare-submit" aria-describedby="compare-hint" disabled>对比研究</button>
+                </div>
+                <p id="compare-hint" class="papers-hint"></p>
+                <p id="compare-status" class="papers-hint papers-error" role="status"></p>
+              </section>
               <div id="papers-list" class="articles" aria-labelledby="papers-results-title"></div>
               <button type="button" id="papers-more" class="button outline" hidden>显示更多</button>
             </section>
@@ -215,7 +231,7 @@
           </section>
         </div>
         <div class="view" data-view="reports" hidden>
-          <div class="page-title"><h1>专题研究</h1><p>提交后可切换页面，任务会在后台执行。暂停或重启服务后，可手动继续。</p></div>
+          <div class="page-title"><h1>专题研究</h1><p>提交主题或在<a href="#papers" class="compare-start">论文库</a>勾选 2–5 篇进行对比。任务在后台执行，暂停或重启后可手动继续。</p></div>
           <section class="panel">
             <form id="report-form" class="report-form">
               <label>研究主题<input name="topic" placeholder="例如 DeepSeek-R1 vs ReAct" maxlength="160" required></label>

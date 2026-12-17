@@ -42,6 +42,11 @@ test("report shows cumulative budgets, most recent events and a redacted timelin
   assert.doesNotMatch(JSON.stringify(panel), /private-/);
 });
 
+test("a two-call check can skip generation before the last available call", () => {
+  const panel = render({...sample, blocked: "model_calls", model_calls: 3}, true);
+  assert.match(text(panel), /模型调用次数不足.*Harness 调用 3 \/ 4 次/);
+});
+
 test("token and time limits give distinct explanations", () => {
   assert.match(text(render({...sample, blocked: "tokens"})), /已达到 Token 预算/);
   assert.match(text(render({...sample, blocked: "time"})), /本次执行超时/);

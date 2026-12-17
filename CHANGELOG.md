@@ -1,5 +1,29 @@
 # 变更记录
 
+## 2026-12-17　第十二轮 · 跨论文对比与证据核验
+
+在「论文库」跨页选择 2–5 篇已入库论文，点「对比研究」。专题页展示方法、实验结果、局限、共同指标、首发时间线和所选论文之间的直接引用。点击标题展开逐字摘录，人工确认后可导出 Markdown。未提交的选择仅在本页保留。沿用原有专题队列和 SQLite 表，无新增依赖或迁移。
+
+### 按模块查看修改
+
+| 文件 | 变更 |
+| --- | --- |
+| [research_plan.py](app/workflow/research_plan.py)、[research_jobs.py](app/workflow/research_jobs.py) | 新增固定四步计划。校验选择范围、顺序和模型开关，保存证据和草稿检查点，复用暂停、恢复、审核与导出。普通主题任务保留现有流程。 |
+| [paper_extract.py](app/workflow/paper_extract.py) | 按字段选择中英文原句。区分训练配置、目标值、相对变化、单位、数据集版本与排名截断值。同一个数字不能同时分配给两个指标。 |
+| [paper_comparison.py](app/workflow/paper_comparison.py) | 一次读取所选版本，筛查不可信文本，核对原文、段落与数值。生成本地对比、首发时间线、库内引用和 Markdown。 |
+| [paper_synthesis.py](app/workflow/paper_synthesis.py) | 显式开启后才向模型发送编号和方法、局限摘录。候选结论至少绑定两篇论文，再单独核验。调用次数不足以完成两步时跳过起草，核验失败保留本地对比。 |
+| [api.py](app/api.py)、[index.html](web/index.html)、[app.js](web/app.js)、[comparison.js](web/comparison.js)、[comparison.css](web/comparison.css) | 加入跨页选择、清空与移除、模型使用提示、对比表与窄屏卡片，链接指向有版本记录的原文。 |
+| [reports.js](web/reports.js)、[execution.js](web/execution.js) | 复用专题提交和轮询，失败时保留可恢复任务。区分调用次数不足与已用尽。 |
+| [合成题集](eval/datasets/comparison_v1.json)、[对比评测](eval/evaluate_comparison.py)、[CI](.github/workflows/checks.yml) | 固定数据指纹，检查错误数值、错误配对、内容隔离、引文定位和各项命中比例。 |
+| [抽取测试](tests/unit/test_paper_extract.py)、[任务集成测试](tests/integration/test_paper_comparison.py)、[对比界面](tests/frontend/test_comparison.mjs)、[预算界面](tests/frontend/test_execution_ui.mjs) | 覆盖歧义、版本更新、请求去重、中断恢复、模型数据范围、队列异常和审核导出。 |
+| [README](README.md#指定论文对比)、[开发指南](docs/project-layout.md#指定论文的专题请求)、[安全说明](docs/security.md#指定论文对比的数据范围) | 补充操作入口、API 请求、调用边界和回归方法。 |
+
+### 验证与限制
+
+- 本地 308 项 Python 测试、37 项前端测试通过。未发现资源关闭警告。使用临时库验证桌面浏览器流程和窄屏显示，在断网容器中验证对比、审核与导出。Harness SDK 连接本机模拟服务，未调用付费模型。
+- [17 篇合成论文回归](README.md#第十二轮跨论文对比回归)中，方法由首测 13/14 提升到 14/14。15 个标注数值命中，36 条输出摘录均可定位。题集已用于调试，不能据此推算真实论文准确率。
+- 对比任务只使用已有资料，不自动下载全文。缺少正文、复杂表格、跨句描述和相对变化都可能限制数值提取。共同指标仍需人工核对实验协议，引用关系不能证明技术继承。
+
 ## 2026-12-16　第十一轮 · 多源论文库与覆盖评测
 
 ### 功能与迁移

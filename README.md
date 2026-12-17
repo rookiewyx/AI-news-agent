@@ -4,6 +4,8 @@
 
 **查一组论文**　在「论文库 → 联网检索」输入 `agent memory`，勾选平台后点「检索并入库」。在卡片上查看来源、推荐依据和本库收录的参考文献。切回「本地论文」按作者、标题或编号复查。需要持续跟踪时，展开「arXiv 订阅」保存关注的学科。
 
+**对比论文**　在「论文库」勾选 2–5 篇已入库论文，点「对比研究」。在专题页查看方法、实验结果、局限和引用关系。点表格里的论文标题可展开原文，确认草稿后可导出 Markdown。默认本地运行，无需模型密钥。[了解证据与模型调用范围](#指定论文对比)
+
 **快速演示**　在历史样例工作区打开「专题研究」，用默认的本地规划运行 `DeepSeek-R1 vs ReAct`。页面显示两次检索、去重并保存证据、生成草稿、核验共五步。没有模型密钥时生成本地摘录并核对来源。实时工作区请换成库中确实存在的两个主题。确认草稿后可导出 Markdown。
 
 **查看执行过程**　在问答结果、专题预览或「来源与运行记录 → 最近运行」中展开「执行预算与轨迹」。观察本地检索、模型调用和核验各发生在哪个阶段。专题中断后，手动继续时可查看复用了哪些步骤。[预算设置](#执行预算与轨迹) · [第六轮设计复盘](docs/runtime-review.md)
@@ -174,6 +176,19 @@ Harness 会把问题、近期对话和调用所需证据发送给配置的模型
 
 ## 专题研究
 
+### 指定论文对比
+
+在论文库可跨页选择，编号按勾选顺序固定，刷新页面会清空尚未提交的选择。只对比已入库的真实论文。对比任务按四步执行，沿用后台队列、暂停、手动继续和人工确认流程。
+
+1. **提取原文**　一次读取选中论文的摘要、当前版本的已解析正文和库内直接引用。优先选取明示研究方法和局限的句子，每篇最多保留三条实验结果。不会自动下载全文。需要更多证据时，可先手动解析支持的 arXiv 论文，再新建对比。
+2. **冻结证据**　保存所选版本及用到的段落，原文链接尽可能定位到对应版本、章节或页码。首发时间缺失时标为未知。引用来自本地 OpenAlex 记录，时间先后与引用关系都不足以证明技术继承。
+3. **比较方法与实验**　本地列出共同技术词、差异和缺失信息。只有同一句中能识别的数据集、指标、单位一致且数值无冲突时，才跨篇并列。相对提升、范围和有歧义的数字保留原文。数据划分、训练条件与评测协议仍需人工核查，不做自动排名。
+4. **核验与导出**　核对逐字引文、来源位置和数值。点击「确认这份草稿」后导出 Markdown，后续修订不会改变已保存的对比。
+
+即使已配置模型，默认仍在本地对比。主动勾选「模型综合」后，才会将编号、方法与局限摘录发给配置的模型，核验时另附候选结论和引文。每条结论至少引用两篇不同论文。新草稿需要预留生成、核验两次调用，可能计费。证据不足、模型不可用或核验未通过时保留本地结果。更改选择后需重新勾选。[查看数据边界](docs/security.md#指定论文对比的数据范围)
+
+### 按主题研究
+
 1. **规划**　`planner=local` 默认按主题拆分。支持 `A vs B`、`比较 A 和 B`、`A、B、C`，普通主题保留为单个查询。选择 `model` 时，开始执行后最多增加一次无工具的 Harness 规划调用，仅传主题。模型只能提议从主题中摘出的 1 至 3 个词组，不能指定工具、时间、权限或执行次序。规划失败、字段不符或比较对象缺失时退回本地方案并显示原因。
 2. **执行**　每次检索保存各自的候选，全部有结果后从不同对象轮流选取、去重并冻结至多 5 条资料。默认网页近 30 天，API 近 7 天，`days=0` 表示全部。专题使用修订或首发时间，普通问答按首发时间。首次检索成功后固定工作区和时间范围。新采集的资料须符合原范围，若要查询后续动态请新建任务。
 3. **生成与核验**　专题不调用 MCP 或个人记忆。模型只读取主题和冻结资料，初稿先保存到本机 SQLite，待引文绑定、独立核验及必要的修复完成后才能在页面查看。未启用模型时仅展示本地摘录。页面列出最近 20 个任务和更早的在途任务，人工确认后才可下载。
@@ -191,7 +206,7 @@ Harness 会把问题、近期对话和调用所需证据发送给配置的模型
 | `GET /api/memories?q=...`、`POST /api/memories` | 查询或新建记忆，提交 `title`、`content` 和可选的 `pinned` |
 | `PUT /api/memories/{id}`、`DELETE /api/memories/{id}` | 更新或删除一条记忆 |
 | `PUT /api/memories/settings` | 通过布尔值 `enabled` 控制普通问答是否召回 |
-| `POST /api/reports` | 传入 `topic`、`days`、可选的 `planner` 和客户端生成的 `request_id`。同一请求重试返回同一任务，参数冲突返回 409 |
+| `POST /api/reports` | 传入 `topic`、`request_id` 和可选的 `days`、`planner`。[指定论文](docs/project-layout.md#指定论文的专题请求)时另传 `paper_ids` 和可选的 `synthesis`。同一请求重试返回同一任务，参数冲突返回 409 |
 | `GET /api/reports`、`GET /api/reports/{id}` | 查看任务、规划来源和步骤。每步包含依赖、状态、尝试次数、耗时、命中数、复用标记和错误 |
 | `POST /api/reports/{id}/enqueue` | 202 后台提交或继续。重复提交不会启动第二份，队满返回 429。用 GET 查看 `queue_state` 和从 1 开始的 `queue_position` |
 | `POST /api/reports/{id}/pause`、`POST /api/reports/{id}/cancel` | 暂停或取消，取消后再次提交返回 409 |
@@ -240,6 +255,7 @@ flowchart LR
     C --> W["后台索引 · 分批提交 · 版本检查"] --> D
     C --> T["按需解析 arXiv HTML / PDF · 章节与页码"] --> D
     D --> K["RRF 合并 · 轻量或 BGE 重排"]
+    D --> U["手选 2 至 5 篇 · 抽取并冻结证据"] --> Y["本地对比 · 可选模型综合"] --> V
     L["后台队列 · 本地或模型规划"] --> Q["1 至 3 个检索步骤 · 分别保存"] --> K
     K --> G1{"原始目标与证据检查"}
     G1 -->|不足且可改写 · 每步一次| Q
@@ -303,8 +319,9 @@ docker compose up -d --wait --force-recreate
 
 ```powershell
 .\.venv\Scripts\python.exe -W always::ResourceWarning -m unittest discover -v
-node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs
+node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs tests/frontend/test_comparison.mjs
 .\.venv\Scripts\python.exe -m eval.evaluate_papers
+.\.venv\Scripts\python.exe -m eval.evaluate_comparison
 .\.venv\Scripts\python.exe -m eval.evaluate_context
 .\.venv\Scripts\python.exe -m eval.evaluate_security
 .\.venv\Scripts\python.exe -m eval.evaluate_security --transfer
@@ -315,6 +332,12 @@ node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mj
 ```
 
 测试覆盖旧库迁移、失败补采、条件请求、修订入库、SSE 事件、跨轮旧编号、逐条核验和降级。集成测试使用真实 Harness SDK、MCP 进程与本机模型模拟服务，无需 API 密钥。自动评测基于合成资料和人工标注用例，覆盖中文检索、指代、时效陷阱、引文和无证据拒答。GitHub Actions 运行回归测试与离线 BM25 门槛，预先准备模型后可在本机对照混合检索。离线评测结果以该数据集为准，真实模型的语义核验准确率需单独建立人工基线。 [arXiv RSS 规范](https://info.arxiv.org/help/rss_specifications.html)
+
+### 第十二轮跨论文对比回归
+
+[离线脚本](eval/evaluate_comparison.py)将[固定的 5 组、17 篇合成论文](eval/datasets/comparison_v1.json)写入临时库，覆盖摘要、HTML 与 PDF 解析后的段落、版本、日期缺失和指令干扰。脚本检查数据集指纹、来源定位、数值归属、引用方向和可并列的指标组。发现错误数值、错误配对等错误，或任一类别命中比例低于 90%，CI 会失败。
+
+首测方法命中 13/14，一篇论文的训练轮数挤掉了摘要中的方法。调整抽取规则后用同一题集回归，方法 14/14、局限 6/6、实验摘录及数值各 15/15，36 条输出摘录均可定位，指标组 3/3、直接引用 5/5、时间线 5/5。题集已用于调试，不能推算真实论文的抽取准确率或模型综合质量。复杂表格、多句描述和非标准指标仍可能漏提。
 
 ### 第十一轮论文覆盖回归
 

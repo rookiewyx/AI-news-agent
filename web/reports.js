@@ -1,4 +1,5 @@
 import {appendExecution} from "./execution.js";
+import {appendComparison, comparisonSourceUrl} from "./comparison.js";
 
 // All state that matters survives a reload on the server. Polling only reads status.
 export function reportView({api, node, link, dateText, timeFormat, toast}) {
@@ -20,6 +21,10 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
   const countLabels = {search: "命中", freeze: "保存", verify: "引用"};
   let jobs = [], selected = "", busy = "", poll, version = 0, submission;
   function scope(job) {
+    if (job.paper_ids?.length) {
+      const mode = job.synthesis === "model" ? "已选模型综合" : "本地对比";
+      return "选定 " + job.paper_ids.length + " 篇论文" + (job.mode ? "" : " · " + mode);
+    }
     if (job.plan_demo || job.sources[0]?.demo) return "历史样例";
     if (job.plan_demo == null && !job.sources.length) return "待确定资料范围";
     return job.days ? "近 " + job.days + " 天" : "全部时间";
@@ -83,7 +88,9 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     const job = jobs.find(j => j.id === selected) || jobs[0];
     selected = job?.id || "";
     list.replaceChildren();
-    const keepOpen = preview.dataset.job === selected && preview.querySelector(".execution")?.open;
+    const same = preview.dataset.job === selected;
+    const keepOpen = same && preview.querySelector(".execution")?.open;
+    const opened = same && job?.comparison ? Array.from(preview.querySelectorAll(".compare-excerpts"), item => item.open) : [];
     preview.dataset.job = selected;
     preview.replaceChildren();
     if (!job) {
@@ -101,7 +108,8 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     }
     const header = node("div", "section-header");
     header.append(node("h2", "", job.topic), node("span", "pill", labelFor(job)));
-    const info = [scope(job), job.mode, job.sources.length ? job.sources.length + " 条资料" : ""];
+    const info = [scope(job), job.mode];
+    if (!job.paper_ids && job.sources.length) info.push(job.sources.length + " 条资料");
     if (job.snapshot_at) info.push("取自 " + timeFormat.format(new Date(job.snapshot_at)));
     preview.append(header, node("small", "", info.filter(Boolean).join(" · ")));
     renderPlan(job);
@@ -113,6 +121,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
       preview.append(node("p", "report-error", job.error));
     }
     if (job.answer) preview.append(node("div", "report-answer", job.answer));
+    if (job.comparison) appendComparison(preview, job, {node, link, dateText, opened});
     if (job.sources.length) {
       preview.append(node("h3", "", "核对资料"));
       for (const entry of job.sources) {
@@ -121,8 +130,9 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
         const dates = ["首发 " + dateText(entry.published_at)];
         if (entry.updated_at) dates.push("更新 " + dateText(entry.updated_at));
         if (entry.revision) dates.push("v" + entry.revision);
+        const url = job.paper_ids ? comparisonSourceUrl(entry) : entry.url;
         source.append(node("small", "", dates.join(" · ")), node("p", "", entry.summary || "来源仅提供标题。"),
-                      link("查看原文 · " + entry.source, entry.url, "more"));
+                      link("查看原文 · " + entry.source, url, "more"));
         if (entry.passage) {
           const {section, locator, text, url} = entry.passage;
           source.append(node("p", "", text), link("定位正文 · " + section + " · " + locator, url, "passage-link"));
@@ -158,6 +168,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
   }
 
   async function reload() {
+    if (busy) return;
     const request = ++version;
     clearTimeout(poll);
     try {
@@ -183,6 +194,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
   }
 
   async function perform(job, action) {
+    if (busy) return;
     busy = job.id;
     selected = job.id;
     ++version;
@@ -202,6 +214,31 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     }
   }
 
+  // A failed enqueue leaves the saved task selected and can be retried from the report.
+  async function create(request) {
+    if (busy) throw new Error("正在处理其他研究任务，请稍后重试。");
+    busy = "creating";
+    ++version;
+    clearTimeout(poll);
+    render();
+    let job;
+    try {
+      job = await api("reports", "POST", request);
+      if (submission === request) submission = undefined;
+    } catch (error) {
+      busy = "";
+      render();
+      if (location.hash === "#reports" && jobs.some(active)) poll = setTimeout(reload, 2500);
+      throw error;
+    }
+    busy = "";
+    jobs = [job, ...jobs.filter(item => item.id !== job.id)];
+    selected = job.id;
+    if (request.paper_ids && location.hash === "#papers") location.hash = "#reports";
+    if (job.status === "pending" && !job.queue_state) await perform(job, "enqueue");
+    else { render(); await reload(); }
+  }
+
   form.onsubmit = async (event) => {
     event.preventDefault();
     const topic = form.elements.topic.value.trim(), days = Number(form.elements.days.value);
@@ -209,20 +246,11 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     if (submission?.topic !== topic || submission.days !== days || submission.planner !== planner.value) {
       submission = {topic, days, planner: planner.value, request_id: crypto.randomUUID()};
     }
-    busy = "creating";
-    form.querySelector("button").disabled = true;
     try {
-      const job = await api("reports", "POST", submission);
-      submission = undefined;
-      jobs = [job, ...jobs.filter(item => item.id !== job.id)];
-      if (job.status === "pending" && !job.queue_state) await perform(job, "enqueue");
-      else { selected = job.id; await reload(); }
+      await create(submission);
     } catch (error) {
       toast(error.message);
-    } finally {
-      busy = "";
-      form.querySelector("button").disabled = false;
     }
   };
-  return reload;
+  return {reload, compare: create};
 }

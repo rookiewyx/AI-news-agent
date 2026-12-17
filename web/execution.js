@@ -8,7 +8,7 @@ const states = {
   running: "进行中", started: "开始", completed: "完成", blocked: "预算拦截", failed: "失败",
   cancelled: "已取消", interrupted: "中断", fallback: "降级", retry: "重试", reused: "复用", empty: "未通过"
 };
-const blocked = {model_calls: "模型调用次数已用完", tokens: "已达到 Token 预算", time: "本次执行超时",
+const blocked = {model_calls: "模型调用次数不足", tokens: "已达到 Token 预算", time: "本次执行超时",
   context: "上下文超限，未发送"};
 const sections = {history: "历史消息", memory: "记忆", evidence: "证据"};
 const count = value => Number.isSafeInteger(value) && value >= 0;
@@ -91,7 +91,8 @@ export function appendExecution(parent, node, run, report = false) {
   if (!run?.limits || !Array.isArray(run.events)) return;
   const panel = node("details", "execution");
   const limits = run.limits;
-  const reason = blocked[run.blocked];
+  const reason = run.blocked === "model_calls" && run.model_calls >= limits.model_calls
+    ? "模型调用次数已用完" : blocked[run.blocked];
   panel.append(node("summary", reason ? "execution-alert" : "",
     "执行预算与轨迹 · " + (reason || states[run.status] || "查看")));
   const totals = [

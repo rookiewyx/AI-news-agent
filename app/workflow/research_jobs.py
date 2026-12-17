@@ -9,15 +9,19 @@ from time import perf_counter
 from urllib.parse import quote
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.agent.agent_runtime import Execution
 from app.agent.assistant import Assistant, Question, ReportSession, ReportUnavailable
 from app.ingestion.catalog import SHANGHAI
 from app.retrieval.evidence_guard import alternate_query
+from app.security.content import risky_evidence
 from app.storage.store import Store
 from app.tools.research_tools import cite, is_retryable_store_error
-from app.workflow.research_plan import Planner, Replan, Workflow, confirmed, local_queries, make_plan, search_batch, select_sources
+from app.workflow import paper_comparison, paper_synthesis
+from app.workflow.research_plan import (
+    PaperIDs, Planner, Replan, Workflow, confirmed, local_queries, make_plan, search_batch, select_sources,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -40,7 +44,24 @@ class ReportSpec(BaseModel):
     topic: str = Field(min_length=1, max_length=160, pattern=r"^[^\x00-\x1f]+$")
     days: int = Field(default=7, ge=0, le=365)
     planner: Planner = "local"
+    paper_ids: PaperIDs | None = None
+    synthesis: Planner = "local"
     request_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+
+    @model_validator(mode="after")
+    def check_selection(self):
+        if self.paper_ids is None:
+            if self.synthesis != "local":
+                raise ValueError("模型综合只用于指定论文的对比")
+            return self
+        if len(set(self.paper_ids)) != len(self.paper_ids):
+            raise ValueError("请选择不同论文")
+        if self.planner != "local" or ("days" in self.model_fields_set and self.days != 0):
+            raise ValueError("指定论文时仅允许固定计划和全部时间")
+        self.days = 0
+        if risky_evidence({"title": self.topic}):
+            self.topic = f"论文对比 · {len(self.paper_ids)} 篇"
+        return self
 
 
 class ReportError(Exception):
@@ -86,6 +107,8 @@ def _local_time(value):
 
 
 def _period(job):
+    if job.get("paper_ids"):
+        return f"已选 {len(job['paper_ids'])} 篇本地论文"
     if job["sources"][0]["demo"]:
         return "历史样例，不代表近期发布"
     return f"近 {job['days']} 天发布或更新" if job["days"] else "全部时间"
@@ -133,15 +156,25 @@ class ResearchJobs:
 
     def create(self, spec: ReportSpec):
         now = _now()
-        initial = Workflow.build(local_queries(spec.topic)).model_dump_json() if spec.planner == "local" else None
+        if spec.paper_ids:
+            initial = Workflow.comparison(spec.paper_ids, spec.synthesis).model_dump_json()
+        else:
+            initial = Workflow.build(local_queries(spec.topic)).model_dump_json() if spec.planner == "local" else None
         with self.store.connection() as db:
-            db.execute("""INSERT INTO research_jobs(id,request_id,topic,days,created_at,updated_at,status,planner,workflow)
+            created = db.execute("""INSERT INTO research_jobs(id,request_id,topic,days,created_at,updated_at,status,planner,workflow)
                           VALUES (?,?,?,?,?,?,'pending',?,?) ON CONFLICT(request_id) DO NOTHING""",
                        (uuid4().hex, spec.request_id, spec.topic, spec.days, now, now, spec.planner, initial))
             row = db.execute("SELECT * FROM research_jobs WHERE request_id=?", (spec.request_id,)).fetchone()
-            if (row["topic"], row["days"], row["planner"]) != (spec.topic, spec.days, spec.planner):
+            job = _view(row)
+            if ((row["topic"], row["days"], row["planner"]) != (spec.topic, spec.days, spec.planner)
+                    or job.get("paper_ids") != spec.paper_ids or job.get("synthesis", "local") != spec.synthesis):
                 raise ReportError(409, "此请求编号已用于其他研究条件")
-            return _view(row)
+            if created.rowcount and spec.paper_ids:
+                try:
+                    paper_comparison.selected(db, spec.paper_ids)
+                except paper_comparison.ComparisonError as error:
+                    raise ReportError(422, str(error)) from None
+            return job
 
     def get(self, job_id):
         with self.store.connection() as db:
@@ -312,8 +345,13 @@ class ResearchJobs:
         # Completed dependencies are replayed from storage, never fetched or generated again.
         for step in plan.steps:
             step.reused = step.status == "done"
-            if step.reused and step.tool in ("search", "freeze"):
-                execution.emit(step.tool, "reused")
+            if step.reused and (plan.paper_ids or step.tool in ("search", "freeze")):
+                execution.emit("excerpt" if step.tool == "draft" else step.tool, "reused")
+        if plan.paper_ids:
+            try:
+                return await self._compare(row, plan, execution)
+            except paper_comparison.ComparisonError as error:
+                raise ReportUnavailable(str(error)) from None
         while step := plan.next_step():
             if step.tool == "search":
                 row = await self._search(row, plan, step, execution)
@@ -329,6 +367,69 @@ class ResearchJobs:
             else:
                 return await self._compose(row, plan, step, execution)
         raise ReportUnavailable("没有可执行的步骤，请检查任务状态")
+
+    async def _compare(self, row, plan, execution):
+        """Use the existing task fence, durable checkpoints, queue and spending ledger."""
+        papers = json.loads(row["snapshot"]) if row["snapshot"] else None
+        comparison = None
+        while step := plan.next_step():
+            started = step.begin()
+            stage = "excerpt" if step.tool == "draft" else step.tool
+            execution.emit(stage, "started")
+            await asyncio.to_thread(self._checkpoint, row, plan, execution)
+            freeze = None
+            if step.tool == "search":
+                plan.anchor = _now()
+                plan.batches["selected"] = await asyncio.to_thread(
+                    paper_comparison.collect, self.store, plan.paper_ids)
+                hits = len(plan.batches["selected"])
+            elif step.tool == "freeze":
+                papers = plan.batches["selected"]
+                comparison = await asyncio.to_thread(paper_comparison.compare, papers, plan.paper_ids)
+                freeze = papers
+                plan.batches.clear()
+                hits = len(papers)
+            else:
+                # Bind once per attempt, including on resume from a private draft.
+                if comparison is None:
+                    comparison = await asyncio.to_thread(paper_comparison.compare, papers, plan.paper_ids)
+                execution.security.quarantined.evidence = sum(p["excluded"] for p in papers)
+                if step.tool == "draft":
+                    candidate = {"claims": [], "reason": ""}
+                    if plan.synthesis == "model":
+                        candidate = await paper_synthesis.draft(self.assistant, execution, comparison)
+                    candidate["summary"] = paper_comparison.summarize(comparison)
+                    plan.draft = json.dumps(candidate, ensure_ascii=False)
+                    hits = len(comparison["papers"])
+                else:
+                    candidate = json.loads(plan.draft)
+                    answer = paper_comparison.summarize(comparison)
+                    if candidate.get("summary") != answer:
+                        raise paper_comparison.ComparisonError("本地对比草稿与冻结的资料不一致，请新建任务")
+                    extra = reason = ""
+                    if plan.synthesis == "model":
+                        extra, reason = await paper_synthesis.verify(
+                            self.assistant, execution, comparison, candidate)
+                    if extra:
+                        answer += "\n\n模型综合（已核验引文）\n" + extra
+                    mode = "论文对比与模型综合" if extra else "本地论文对比"
+                    step.complete(started, len(papers))
+                    execution.emit("verify", "completed")
+                    plan.draft = None
+                    metrics = dict(mode=mode, reason=reason, tokens=execution.tokens,
+                                   model_requests=execution.requests, duration_ms=execution.elapsed(),
+                                   run_id=execution.run_id, prompt_version="paper-comparison-v1",
+                                   model=getattr(self.assistant.harness, "model", "") if plan.calls else "")
+                    result = dict(metrics, answer=answer, comparison=comparison)
+                    details = dict(metrics, snapshot=True, citations=len(papers), calls=plan.calls,
+                                   usage=execution.usage, runtime=self.assistant.runtime if plan.calls else "local",
+                                   request_mode="research")
+                    return await asyncio.to_thread(self._checkpoint, row, plan, execution, result=result,
+                                                   run_details=details)
+            step.complete(started, hits)
+            execution.emit(stage, "completed")
+            row = await asyncio.to_thread(self._checkpoint, row, plan, execution, snapshot=freeze)
+        raise ReportUnavailable("论文对比缺少可执行步骤，请检查任务状态")
 
     @staticmethod
     def _load_plan(row):
@@ -419,14 +520,18 @@ class ResearchJobs:
             raise ReportError(409, "请确认草稿后再导出")
         lines = [f"# 专题研究 · {_plain(job['topic'])}", "",
                  f"资料范围为{_period(job)}。快照时间 {_local_time(job['snapshot_at'])}。文中时间均为北京时间。", "",
-                 f"生成方式为{job['mode']}，已人工确认。", "", _plain(job["answer"]), "", "## 本次资料", ""]
+                 f"生成方式为{job['mode']}，已人工确认。", "", _plain(job["answer"]), ""]
+        if job.get("comparison"):
+            lines.extend(paper_comparison.markdown(job, _plain, _local_time))
+        lines.extend(["## 本次资料", ""])
         for row in job["sources"]:
             dates = [f"首发 {_local_time(row['published_at'])}"]
             if row["updated_at"]:
                 dates.append(f"更新 {_local_time(row['updated_at'])}")
             if row["revision"]:
                 dates.append(f"v{row['revision']}")
-            url = quote(row["url"], safe=":/?&=%#+,;~@")
+            address = paper_comparison.source_url(row) if job.get("comparison") else row["url"]
+            url = quote(address, safe=":/?&=%#+,;~@")
             lines.extend([f"{row['number']}. {_plain(row['title'])} · {_plain(row['source'])}  ",
                           f"   {' · '.join(dates)}  ", f"   <{url}>", ""])
             if passage := row.get("passage"):

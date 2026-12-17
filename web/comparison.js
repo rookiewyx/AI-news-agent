@@ -1,0 +1,241 @@
+// Keep the selection in the open page only. Each paper can appear in results and in a reference preview.
+const maxPapers = 5;
+
+function shorten(text, limit) {
+  const chars = Array.from(text);
+  return chars.length <= limit ? text : chars.slice(0, limit - 1).join("") + "…";
+}
+
+function comparisonRequest(selection, model) {
+  const limit = Math.floor(145 / selection.size) - 2;
+  const titles = [...selection.values()].map(text => shorten(text.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim(), limit));
+  return {topic: "论文对比 · " + titles.join(" / "), request_id: crypto.randomUUID(), days: 0,
+    planner: "local", paper_ids: [...selection.keys()], synthesis: model ? "model" : "local"};
+}
+
+export function comparisonPicker({node, $, submit}) {
+  const el = name => $("#compare-" + name);
+  const selection = new Map();
+  const model = el("model"), start = el("submit"), clear = el("clear"), notice = el("status");
+  let sending = false, enabled = false, request;
+
+  function sync(input) {
+    input.checked = selection.has(input.dataset.compareId);
+    input.disabled = sending || (!input.checked && selection.size >= maxPapers);
+  }
+
+  function render() {
+    const count = selection.size;
+    el("picker").hidden = !count;
+    if (!count) el("details").open = false;
+    el("count").textContent = "已选 " + count + " / " + maxPapers + " 篇";
+    el("option").hidden = !enabled;
+    model.disabled = sending || !enabled || count < 2;
+    start.disabled = sending || count < 2;
+    start.textContent = sending ? "提交中…" : "对比研究";
+    clear.disabled = sending;
+    const prompt = count === 1 ? "再选 1 篇即可对比。" : count === maxPapers ? "已选满 5 篇。" : "";
+    el("hint").textContent = prompt + (enabled
+      ? "默认在本地对比。勾选模型综合后，会将所选论文的方法与局限原文摘录发给已配置模型做综合和核验，可能计费。不发送笔记或收藏状态。"
+      : "在本地对比，优先使用已解析的全文。");
+    const items = [];
+    for (const [id, title] of selection) {
+      const item = node("li");
+      const text = node("span", "", title);
+      text.title = title;
+      const remove = node("button", "compare-remove", "移除");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "移除 " + title);
+      remove.disabled = sending;
+      remove.onclick = () => {
+        if (sending) return;
+        selection.delete(id);
+        changed();
+      };
+      item.append(text, remove);
+      items.push(item);
+    }
+    el("selected").replaceChildren(...items);
+    for (const input of $("#papers-list").querySelectorAll("input[data-compare-id]")) sync(input);
+  }
+
+  function changed() {
+    request = null;
+    model.checked = false;
+    notice.textContent = "";
+    render();
+  }
+
+  function checkbox(row) {
+    const label = node("label", "compare-check"), input = node("input");
+    input.type = "checkbox";
+    input.autocomplete = "off";
+    input.dataset.compareId = row.id;
+    input.setAttribute("aria-label", "加入对比 " + row.title);
+    sync(input);
+    input.onchange = () => {
+      if (sending || (input.checked && selection.size >= maxPapers)) return sync(input);
+      if (input.checked) selection.set(row.id, row.title);
+      else selection.delete(row.id);
+      changed();
+    };
+    label.append(input, "加入对比");
+    return label;
+  }
+
+  clear.onclick = () => {
+    if (sending) return;
+    selection.clear();
+    changed();
+  };
+  model.checked = false;
+  model.onchange = () => { request = null; notice.textContent = ""; };
+  start.onclick = async () => {
+    if (sending || selection.size < 2) return;
+    sending = true;
+    notice.textContent = "";
+    render();
+    try {
+      // Reuse the same idempotency key if the server committed but its reply was lost.
+      const useModel = enabled && model.checked;
+      if (!request || (request.synthesis === "model") !== useModel) request = comparisonRequest(selection, useModel);
+      await submit(request);
+      selection.clear();
+      request = null;
+      model.checked = false;
+    } catch (error) {
+      notice.textContent = error.message;
+    } finally {
+      sending = false;
+      render();
+    }
+  };
+  return {checkbox, setModelEnabled(value) {
+    if (enabled === Boolean(value)) return;
+    enabled = Boolean(value);
+    changed();
+  }};
+}
+
+function numberText(value, unit) {
+  return String(value) + (unit && unit !== "%" ? " " : "") + (unit || "");
+}
+
+function resultText(result) {
+  return result.metric && result.value !== "" && result.value != null
+    ? [result.dataset, result.metric, numberText(result.value, result.unit)].filter(Boolean).join(" · ")
+    : shorten(result.quote, 72);
+}
+
+const arxivAbstract = /^https:\/\/arxiv\.org\/abs\/(\d{4}\.\d{4,5})$/;
+
+export function comparisonSourceUrl(source) {
+  return arxivAbstract.test(source.url) && source.revision ? source.url + "v" + source.revision : source.url;
+}
+
+function evidenceUrl(fact, source) {
+  // A frozen arXiv passage must point into this paper's version, even after the library changes.
+  if (!fact.ordinal) return comparisonSourceUrl(source);
+  const id = arxivAbstract.exec(source.url)?.[1];
+  const ref = /^https:\/\/arxiv\.org\/(?:html|pdf)\/(\d{4}\.\d{4,5})(?:v([1-9]\d*))?(?:#[^\s]*)?$/.exec(fact.url);
+  if (id && ref?.[1] === id && (!source.revision || Number(ref[2]) === source.revision)) return fact.url;
+}
+
+function excerpts(node, link, paper, source) {
+  const panel = node("details", "compare-excerpts");
+  panel.append(node("summary", "", "[" + paper.number + "] " + source.title));
+  function item(label, fact) {
+    if (!fact) return;
+    const block = node("div", "compare-quote");
+    const position = fact.ordinal
+      ? [fact.section, fact.locator].filter(Boolean).join(" · ") || "正文第 " + fact.ordinal + " 段"
+      : "摘要";
+    const url = evidenceUrl(fact, source);
+    block.append(node("strong", "", label), url ? link(position, url, "more") : node("small", "", position),
+      node("blockquote", "", fact.quote));
+    panel.append(block);
+  }
+  item("方法", paper.method);
+  for (const result of paper.results) item("实验结果", result);
+  item("局限", paper.limitation);
+  if (!paper.method && !paper.results.length && !paper.limitation) {
+    panel.append(node("p", "report-hint", "未提取到相关原文，可在下方核对资料。"));
+  }
+  return panel;
+}
+
+export function appendComparison(preview, job, {node, link, dateText, opened = []}) {
+  const {papers, timeline, references, shared_metrics, notes} = job.comparison;
+  const sources = new Map(job.sources.map(item => [item.number, item]));
+  const section = node("section", "compare-report");
+  const table = node("table", "compare-matrix");
+  table.setAttribute("aria-label", "论文方法、实验结果与局限");
+  const labels = ["论文", "方法", "实验结果", "局限"];
+  const head = node("thead"), headings = node("tr"), body = node("tbody");
+  for (const label of labels) {
+    const heading = node("th", "", label);
+    heading.scope = "col";
+    headings.append(heading);
+  }
+  head.append(headings);
+  const quotes = [];
+  for (const paper of papers) {
+    const source = sources.get(paper.number);
+    const panel = excerpts(node, link, paper, source);
+    panel.open = Boolean(opened[quotes.length]);
+    quotes.push(panel);
+    const row = node("tr"), heading = node("th");
+    heading.scope = "row";
+    const name = node("button", "compare-jump", "[" + paper.number + "] " + shorten(source.title, 48));
+    name.title = "查看摘录 · " + source.title;
+    name.type = "button";
+    name.onclick = () => {
+      panel.open = true;
+      panel.querySelector("summary").focus();
+      panel.scrollIntoView({block: "nearest"});
+    };
+    heading.append(name, node("small", "", paper.has_fulltext ? "已解析全文" : source.summary ? "仅摘要" : "仅元数据"));
+    row.append(heading);
+    function cell(lines) {
+      const field = node("td");
+      field.dataset.label = labels[row.children.length];
+      if (lines.length) for (const line of lines) field.append(node("div", "", line));
+      else field.append(node("small", "", "未提取"));
+      row.append(field);
+    }
+    cell(paper.method ? [shorten(paper.method.quote, 88)] : []);
+    cell(paper.results.map(resultText));
+    cell(paper.limitation ? [shorten(paper.limitation.quote, 88)] : []);
+    body.append(row);
+  }
+  table.append(head, body);
+  section.append(node("h3", "", "论文对比"), node("p", "report-hint", "点选论文标题可查看完整摘录与原文位置。"), table);
+  section.append(node("h3", "", "共同实验指标"));
+  if (shared_metrics.length) {
+    section.append(node("p", "report-hint", "同一数据集和指标下的实验设置仍可能不同，请结合原文核对。"));
+    for (const group of shared_metrics) {
+      const line = node("div", "compare-metrics");
+      line.append(node("strong", "", [group.dataset, group.metric].join(" · ")));
+      for (const entry of group.values) {
+        line.append(node("span", "", "[" + entry.number + "] " + numberText(entry.value, group.unit)));
+      }
+      section.append(line);
+    }
+  } else {
+    section.append(node("p", "report-hint", "未找到数据集、指标及单位均匹配的实验数值。"));
+  }
+  section.append(node("h3", "", "首发时间与引用关系"));
+  const history = node("ol", "compare-timeline");
+  for (const event of timeline) {
+    const step = node("li");
+    step.append(node("time", "", event.published_at ? dateText(event.published_at) : "日期未知"),
+      node("span", "", "[" + event.number + "] " + sources.get(event.number).title));
+    history.append(step);
+  }
+  section.append(history);
+  const edges = references.map(ref => "[" + ref.from_number + "] 引用 [" + ref.to_number + "]");
+  section.append(node("p", "compare-edges", edges.join("　") || "所选论文之间暂无已知的直接引用记录。"));
+  for (const note of notes) section.append(node("p", "report-hint", note));
+  section.append(node("h3", "", "逐篇原文摘录"), ...quotes);
+  preview.append(section);
+}

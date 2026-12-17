@@ -18,6 +18,7 @@ from app.tools.research_tools import Evidence, RetrievalScope, SearchArgs, cite
 
 
 Planner = Literal["local", "model"]
+PaperIDs = Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{24}$")]], Field(min_length=2, max_length=5)]
 Query = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[^\x00-\x1f]+$")]
 PLAN_PROMPT = """将研究主题拆为 1 至 3 个互补的本地检索词组，比较任务对每个对象单独检索。
 词组须逐字摘自 topic，保留实体、技术名及版本号，不要增加日期、工具、链接或搜索范围。
@@ -116,6 +117,8 @@ class Workflow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Literal[1] = 1
     source: Planner
+    paper_ids: PaperIDs | None = None
+    synthesis: Planner = "local"
     note: str = ""
     steps: list[Step] = Field(min_length=4, max_length=6)
     batches: dict[str, list[dict]] = Field(default_factory=dict)
@@ -136,8 +139,20 @@ class Workflow(BaseModel):
             Step(id="verify", tool="verify", label="核验结论和来源", depends_on=["draft"]),
         ])
 
+    @classmethod
+    def comparison(cls, paper_ids, synthesis):
+        plan = cls.build([""])
+        plan.paper_ids, plan.synthesis, plan.demo = paper_ids, synthesis, False
+        labels = ("提取所选论文的方法、结果和局限", "冻结原文、版本和引用关系",
+                  "对照证据并请求模型综合" if synthesis == "model" else "整理本地对比与研究脉络",
+                  "核对摘录、数值和结论")
+        for step, label in zip(plan.steps, labels, strict=True):
+            step.label = label
+        return plan
+
     def public(self):
         return {"steps": [s.model_dump() for s in self.steps], "plan_source": self.source,
+                **({"paper_ids": self.paper_ids, "synthesis": self.synthesis} if self.paper_ids else {}),
                 "execution": self.execution.model_dump() if self.execution else None,
                 "plan_demo": self.demo,
                 "plan_note": self.note, "planning_ms": self.planning_ms,

@@ -1,4 +1,5 @@
 import {reportView} from "./reports.js";
+import {comparisonPicker} from "./comparison.js";
 import {appendExecution, toolLabels} from "./execution.js";
 import {createDialogue} from "./dialogue.js";
 import {createBookmarks, createLibrary} from "./library.js";
@@ -98,7 +99,7 @@ function dateText(value) {
   return value ? dateFormat.format(new Date(value)) : "日期未标注";
 }
 
-function articleCard(row) {
+function articleCard(row, selectPaper) {
   const card = node("article", "article");
   const meta = node("div", "meta");
   const sources = row.academic?.sources?.join(" · ") || row.source;
@@ -124,7 +125,12 @@ function articleCard(row) {
     card.append(match);
   }
   const paper = library.paperButton(row);
-  if (paper) card.append(paper);
+  if (selectPaper) {
+    const actions = node("div", "paper-actions");
+    actions.append(selectPaper(row));
+    if (paper) actions.append(paper);
+    card.append(actions);
+  } else if (paper) card.append(paper);
   return card;
 }
 
@@ -141,7 +147,7 @@ function renderBrief() {
   $("#coverage").textContent = workspace.demo
     ? "历史样例 · 采集后可浏览实时资讯"
     : digest.period + " · 按关注主题优先排序";
-  const cards = digest.highlights.map(articleCard);
+  const cards = digest.highlights.map(row => articleCard(row));
   $("#highlights").replaceChildren(...(cards.length ? cards : [node("p", "empty", "当前简报范围没有可用资讯。可以查看资讯库，或重新采集。")]));
   $("#quick-model").textContent = workspace.model_enabled ? "DeepSeek Harness" : "本地检索模式";
   $("#model-info").textContent = workspace.model_enabled
@@ -152,12 +158,13 @@ function renderBrief() {
 async function syncState() {
   const previous = workspace;
   workspace = await api("state");
+  comparison.setModelEnabled(workspace.model_enabled);
   const status = $("#data-mode");
   const index = workspace.index;
   const stateNames = {disabled: "未启用", queued: "等待构建", building: "构建中", ready: "就绪", error: "异常，使用全文检索"};
   $("#index-status").textContent = "向量索引 · " + stateNames[index.state] + (index.total ? " · " + index.indexed + "/" + index.total + " 条（含历史样例）" : "");
   $("#report-hint").textContent = (workspace.demo ? "当前使用历史样例，不按日期筛选。" : "") +
-    (workspace.model_enabled ? "生成和核验时会把主题和所选资料发送给模型。" : "未启用模型，将根据本地资料生成摘录。") +
+    (workspace.model_enabled ? "上方主题任务会把主题和所选资料发送给模型生成和核验。" : "未启用模型，将根据本地资料生成摘录。") +
     "首次检索成功后锁定时间范围，继续任务会复用已完成步骤。";
   status.replaceChildren(node("i"), document.createTextNode(workspace.demo ? "历史样例" : "实时资讯库"));
   status.classList.toggle("dim", workspace.demo);
@@ -191,7 +198,7 @@ async function loadList(route, reset) {
     const rows = await api("articles?" + params);
     if (request !== state.request) return;
     if (reset) list.replaceChildren();
-    const cards = rows.slice(0, pageSize).map(articleCard);
+    const cards = rows.slice(0, pageSize).map(row => articleCard(row));
     list.append(...cards);
     if (reset && !cards.length) {
       list.append(node("p", "empty", route === "saved" ? "暂无收藏。点击资讯旁的收藏图标保存。" : "没有找到匹配的资讯。试试其他关键词或类别。"));
@@ -406,14 +413,16 @@ function renderSettings() {
   $("#topic-options").replaceChildren(...options);
 }
 
-const renderReports = reportView({api, node, link, dateText, timeFormat, toast});
+const reports = reportView({api, node, link, dateText, timeFormat, toast});
+const comparison = comparisonPicker({node, $, submit: reports.compare});
 const loadImprovement = improvementView({api, node, timeFormat, toast});
 const bindBookmark = createBookmarks({api, toast, buttons: () => all("button.bookmark"), onChange: (id, saved) => {
   const highlight = workspace?.digest.highlights.find(item => item.id === id);
   if (highlight) highlight.saved = saved;
   if (current === "saved") return loadList("saved", true);
 }});
-const papers = paperView({api, node, articleCard, $, dateText, onChange: () => syncState().catch(error => toast(error.message))});
+const papers = paperView({api, node, $, dateText, articleCard: row => articleCard(row, comparison.checkbox),
+  onChange: () => syncState().catch(error => toast(error.message))});
 const library = createLibrary({api, node, link, toast, onParseAttempt: () => {
   if (current === "papers") void papers.quality();
 }});
@@ -435,7 +444,7 @@ function go() {
   if (view === "feed" || view === "saved") void loadList(view, true);
   if (view === "papers") void papers.refresh();
   if (view === "sources") void renderSources();
-  if (view === "reports") void renderReports();
+  if (view === "reports") void reports.reload();
   if (view === "settings") renderSettings();
   window.scrollTo(0, 0);
 }

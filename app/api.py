@@ -435,6 +435,14 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
     async def paper_script():
         return FileResponse(WEB / "papers.js", media_type="text/javascript")
 
+    @app.get("/comparison.js", include_in_schema=False)
+    async def comparison_script():
+        return FileResponse(WEB / "comparison.js", media_type="text/javascript")
+
+    @app.get("/comparison.css", include_in_schema=False)
+    async def comparison_style():
+        return FileResponse(WEB / "comparison.css", media_type="text/css")
+
     @app.get("/papers.css", include_in_schema=False)
     async def paper_style():
         return FileResponse(WEB / "papers.css", media_type="text/css")
