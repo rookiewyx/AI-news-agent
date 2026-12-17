@@ -1,6 +1,7 @@
 # Keep local credentials, databases, caches, tests and offline evaluation data off the image.
 **
 !requirements.txt
+!requirements-native.txt
 !requirements-search.txt
 !main.py
 !app/

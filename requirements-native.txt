@@ -1,0 +1,9 @@
+fastapi==0.115.14
+anyio>=4,<5
+pydantic>=2.12,<3
+pypdf==7.4.0
+httpx==0.28.1
+jieba==0.42.1
+python-dotenv>=1,<2
+tzdata>=2025.2
+uvicorn==0.54.0

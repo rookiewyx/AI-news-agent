@@ -1,0 +1,53 @@
+{
+  "platform": "Windows",
+  "python": "3.11.1",
+  "samples": 5,
+  "no_tools": {
+    "deepseek-harness": {
+      "first_ms": 946.2,
+      "samples_ms": [
+        1034.8,
+        1013.1,
+        1193.5,
+        1153,
+        955
+      ],
+      "median_ms": 1034.8
+    },
+    "deepseek-native": {
+      "first_ms": 51.8,
+      "samples_ms": [
+        6.4,
+        6.5,
+        5.6,
+        7.1,
+        5.8
+      ],
+      "median_ms": 6.4
+    }
+  },
+  "search_once": {
+    "deepseek-harness": {
+      "first_ms": 4151.6,
+      "samples_ms": [
+        3832.8,
+        4092.7,
+        3703.8,
+        3558.1,
+        4014.2
+      ],
+      "median_ms": 3832.8
+    },
+    "deepseek-native": {
+      "first_ms": 19.7,
+      "samples_ms": [
+        13.8,
+        21.1,
+        20.5,
+        15.6,
+        14.7
+      ],
+      "median_ms": 15.6
+    }
+  }
+}

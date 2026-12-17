@@ -155,10 +155,16 @@ function renderBrief() {
     : digest.period + " · 按关注主题优先排序";
   const cards = digest.highlights.map(row => articleCard(row));
   $("#highlights").replaceChildren(...(cards.length ? cards : [node("p", "empty", "当前简报范围没有可用资讯。可以查看资讯库，或重新采集。")]));
-  $("#quick-model").textContent = workspace.model_enabled ? "DeepSeek Harness" : "本地检索模式";
+  const runtime = runtimeName(workspace.agent_runtime);
+  $("#quick-model").textContent = workspace.model_enabled ? runtime : "本地检索模式";
   $("#model-info").textContent = workspace.model_enabled
-    ? "已配置 DeepSeek Harness。运行记录会显示调用和证据校验结果。"
+    ? "已配置 " + runtime + "。运行记录会显示调用和证据校验结果。"
     : (workspace.agent_configuration_error || "当前使用本地全文检索。接入模型后可使用工具调用和通用问答。");
+}
+
+function runtimeName(id) {
+  if (id === "deepseek-native") return "DeepSeek 原生 HTTP";
+  return id === "deepseek-harness" ? "DeepSeek Harness" : "Agent";
 }
 
 async function syncState() {
@@ -255,13 +261,15 @@ function usageText(usage) {
 }
 
 function renderMetrics(metrics) {
-  const title = node("small", "", "最近 " + metrics.runs + " 次问答与专题生成，按模型和提示词版本统计");
+  const title = node("small", "", "最近 " + metrics.runs + " 次问答与专题生成，按运行时、模型和提示词版本统计");
   const rows = metrics.groups.map(group => {
     const stats = [group.runs + " 次运行", group.p95_ms == null ? "暂无耗时" : "P95 " + group.p95_ms + " ms",
       group.tokens + " tokens"];
+    if (group.first_content_p95_ms != null) stats.push("首段 P95 " + group.first_content_p95_ms + " ms");
     if (group.model) stats.push("模型回答 " + group.model_answers + "/" + group.runs);
     for (const [label, count] of Object.entries(group.feedback)) stats.push(feedbackLabels[label] + " " + count);
-    const name = [group.snapshot ? "专题" : "问答", group.model || (group.prompt_version ? "本地检索" : "历史版本"),
+    const name = [group.snapshot ? "专题" : "问答", group.model && runtimeName(group.runtime),
+      group.model || (group.prompt_version ? "本地检索" : "历史版本"),
       group.prompt_version].filter(Boolean).join(" · ");
     return metricGroup(name, stats.join(" · "));
   });
@@ -337,7 +345,7 @@ async function renderSources() {
       const details = run.details;
       const title = run.kind === "refresh"
         ? (details.trigger === "schedule" ? "定时采集" : "手动采集") + " · " + collectionCounts(details)
-        : (details.runtime === "deepseek-harness" ? "DeepSeek Harness" : "Agent") + " · "
+        : runtimeName(details.runtime) + " · "
           + details.mode + " · " + details.citations + " 条引用";
       item.append(node("summary", "", timeFormat.format(new Date(run.time)) + " · " + title + " · " + details.duration_ms + " ms"));
       const info = node("ul");
@@ -346,6 +354,9 @@ async function renderSources() {
           info.append(node("li", "", source.name + " · " + (source.state === "ok" ? source.count + " 条" : source.detail)));
         }
       } else {
+        if (Number.isFinite(details.first_content_ms)) {
+          info.append(node("li", "", "首段内容 · " + details.first_content_ms + " ms"));
+        }
         for (const entry of details.trace || []) {
           const tools = toolLabels(entry.tools);
           let note = tools.length ? " · " + tools.join("、") : "";
@@ -507,12 +518,15 @@ async function ask(question, quick = false) {
       if (event.event === "token") {
         streamed += event.text;
         status.textContent = streamed;
+      } else if (event.event === "reset") {
+        streamed = "";
+        status.textContent = "正在整理可用结果…";
       } else if (phases[event.event]) {
         status.textContent = phases[event.event];
       }
     });
     pending.remove();
-    const runtime = data.runtime === "deepseek-harness" && data.mode === "模型回答" ? "DeepSeek Harness" : data.mode;
+    const runtime = data.mode === "模型回答" ? runtimeName(data.runtime) : data.mode;
     const meta = [runtime, data.demo && mode === "research" ? "历史样例" : "",
       data.execution?.security?.saved_scope ? "本轮不带入后续对话" : "", data.reason].filter(Boolean);
     const reply = message(messages, "assistant", data.answer, meta.join(" · "), data.evidence);

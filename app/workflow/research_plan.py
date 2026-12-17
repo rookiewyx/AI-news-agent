@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.agent.agent_runtime import Execution, RunRecord
-from app.agent.harness_runtime import HarnessRunError
+from app.agent.model_runtime import ModelRunError
 from app.retrieval.evidence_check import read_object
 from app.retrieval.evidence_guard import guard_rows, requirements
 from app.retrieval.query_plan import DENSE_ONLY_MAX_DISTANCE
@@ -207,7 +207,7 @@ async def make_plan(topic: str, local: Workflow, assistant, execution: Execution
     started = perf_counter()
     local.note = "模型规划中断，保留本地方案"
     try:
-        result = await execution.invoke(assistant.harness, "report_plan", PLAN_PROMPT,
+        result = await execution.invoke(assistant.provider, "report_plan", PLAN_PROMPT,
                                         json.dumps({"topic": topic}, ensure_ascii=False),
                                         max_tokens=256, timeout=10)
         local.calls[-1]["status"] = "invalid"
@@ -215,7 +215,7 @@ async def make_plan(topic: str, local: Workflow, assistant, execution: Execution
         local.source = "model"
         local.calls[-1]["status"] = "ok"
         local.note = ""
-    except (HarnessRunError, ImportError, OSError, TimeoutError, ValueError):
+    except (ModelRunError, ImportError, OSError, TimeoutError, ValueError):
         local.note = "模型规划不可用或未通过校验，已按主题在本地拆分"
         execution.emit("report_plan", "fallback")
     local.planning_ms = round((perf_counter() - started) * 1000)

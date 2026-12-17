@@ -12,7 +12,7 @@ RUN apt-get update \
     && useradd --uid 10001 --gid radar --create-home --shell /usr/sbin/nologin radar \
     && install -d -o radar -g radar /app/data
 
-COPY requirements.txt requirements-search.txt ./
+COPY requirements.txt requirements-native.txt requirements-search.txt ./
 ARG WITH_SEARCH=0
 RUN case "$WITH_SEARCH" in \
         0) deps=requirements.txt ;; \

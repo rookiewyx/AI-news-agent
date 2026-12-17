@@ -1,4 +1,4 @@
-"""Local retrieval and citation checks around the DeepSeek Harness assistant."""
+"""Local retrieval and citation checks for metered model runs."""
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.agent_runtime import Execution, ExecutionLimits, Hook
 from app.agent.context_engine import PACKING_VERSION
-from app.agent.harness_runtime import FAILURES, HarnessRunError, HarnessRuntime
+from app.agent.model_runtime import FAILURES, ModelRunError, ModelRuntime
 from app.ingestion.catalog import SHANGHAI
 from app.memory.memory_store import MemoryStore
 from app.observability.telemetry import Tracing, trace_fields
@@ -30,10 +30,11 @@ from app.retrieval.evidence_guard import requirements
 from app.retrieval.query_plan import FOLLOWUP, OLD_CITATION, plan_query
 from app.security.content import risky_evidence, risky_note, risky_text
 from app.security.governance import model_sources, turn_tools
+from app.security.privacy import RedactedStream
 from app.storage.store import Store
 from app.tools.research_tools import RetrievalScope, cite
 
-VERIFICATION_ERRORS = (HarnessRunError, ImportError, OSError, TimeoutError, ValueError)
+VERIFICATION_ERRORS = (ModelRunError, ImportError, OSError, TimeoutError, ValueError)
 logger = logging.getLogger(__name__)
 
 
@@ -156,19 +157,19 @@ PROMPT_VERSION = sha256("\n".join((SYSTEM, DRAFT_INSTRUCTIONS, VERIFIER_INSTRUCT
 
 
 class Assistant:
-    runtime = "deepseek-harness"
-
-    def __init__(self, store: Store, harness: HarnessRuntime | None = None, *, tracing=None,
+    def __init__(self, store: Store, provider: ModelRuntime | None = None, *, tracing=None,
                  memory: MemoryStore | None = None, limits: ExecutionLimits | None = None, hooks: tuple[Hook, ...] = ()):
         self.store = store
-        self.harness = harness
+        self.provider = provider
+        self.runtime = getattr(type(provider), "name", "deepseek-harness")
+        self.runtime_label = getattr(type(provider), "label", "DeepSeek Harness")
         self.memory = memory
         self.limits = limits or ExecutionLimits()
         self.hooks = tuple(hooks)
         self.policy_provider = lambda: (retrieval_policy.DEFAULT, 0)
         self.tracing = tracing or Tracing()
-        self.configuration_error = harness.configuration_error if harness else ""
-        self.model_enabled = harness is not None and not self.configuration_error
+        self.configuration_error = provider.configuration_error if provider else ""
+        self.model_enabled = provider is not None and not self.configuration_error
 
     def execution(self, span, *, calls=None, report=False, saved_approved=False):
         hooks = self.hooks
@@ -241,7 +242,7 @@ class Assistant:
         security.quarantined.evidence += len(numbered) - len(evidence)
         if security.quarantined.evidence and evidence and target:
             evidence = retrieval_policy.check_tools(target, evidence, diagnostics.get("policy_id", retrieval_policy.DEFAULT))
-        # A generic request can still ask Harness to explore. Specific misses
+        # A generic request can still ask the model to explore. Specific misses
         # cannot use personal memory or unconstrained tools to supply evidence.
         abstain = bool((local_only and self.model_enabled) or (numbered and not evidence)
                        or (plan and not articles and (diagnostics["guard_decision"] == "abstain"
@@ -273,7 +274,7 @@ class Assistant:
                                   memory_hits=len(personal_context),
                                   **diagnostics)}
 
-    async def call_harness(self, state: State):
+    async def call_model(self, state: State, progress):
         start = perf_counter()
         execution = state["execution"]
         sources = model_sources(state["evidence"], saved=execution.security.saved_approved)
@@ -285,18 +286,21 @@ class Assistant:
         }
         loop = asyncio.get_running_loop()
         try:
-            with self.tracing.span("radar.harness") as span:
+            with self.tracing.span("radar.model", runtime=self.runtime) as span:
                 options = {}
                 mode = "snapshot" if "snapshot" in state else state["question"].mode
+                if mode == "general":
+                    stream = RedactedStream(lambda piece: progress.put_nowait({"event": "token", "text": piece}))
+                    options["on_text"] = stream.feed
                 if execution.tools_remaining and turn_tools(mode, state.get("scope"), execution.saved_approved):
                     options = dict(database=self.store.path, demo=state["demo"], evidence=sources,
                                    scope=state.get("scope"),
                                    saved_target=state["target"] if execution.saved_approved else "",
                                    on_tool=lambda: loop.call_soon_threadsafe(execution.emit, "tool", "started"))
-                result = await execution.invoke(self.harness, "draft", state["instructions"], prompt, **options)
+                result = await execution.invoke(self.provider, "draft", state["instructions"], prompt, **options)
                 if span:
                     span.set_attribute("radar.tokens", result.tokens)
-            trace = annotate(state, "DeepSeek Harness", start, model_requests=result.model_requests)
+            trace = annotate(state, self.runtime_label, start, model_requests=result.model_requests)
             evidence = result.evidence if "database" in options else state["evidence"]
             if scope := state.get("scope"):
                 # Never renumber tool citations, even when discarding an out-of-scope entry.
@@ -313,18 +317,18 @@ class Assistant:
                     evidence = [row for row in evidence if row in state["evidence"] or row in checked]
             return {"answer": result.answer[:7000], "evidence": evidence,
                     "trace": [*trace, *execution.tool_trace]}
-        except (HarnessRunError, ImportError, OSError) as error:
-            logger.info("Harness request failed (%s)", type(error).__name__)
+        except (ModelRunError, ImportError, OSError) as error:
+            logger.info("Model request failed (%s)", type(error).__name__)
             reason = _failure_reason(execution, "draft", FAILURES["error"])
             if "snapshot" not in state and not execution.blocked:
                 reason += "，已切换本地检索"
             status = "blocked" if execution.blocked else "fallback"
-            trace = annotate(state, "DeepSeek Harness", start, status=status)
+            trace = annotate(state, self.runtime_label, start, status=status)
             return {"reason": reason, "trace": [*trace, *execution.tool_trace]}
 
     async def _small_completion(self, state, system, prompt, operation, *, max_tokens=1024, timeout=18):
         with self.tracing.span("radar.model_operation", operation=operation):
-            result = await state["execution"].invoke(self.harness, operation, system, prompt,
+            result = await state["execution"].invoke(self.provider, operation, system, prompt,
                                                       max_tokens=max_tokens, timeout=timeout)
             return result.answer
 
@@ -417,7 +421,7 @@ class Assistant:
             elif research:
                 answer = "本地资讯库没有检索到相关证据。可以先采集新资讯，或用更具体的模型名、论文名或技术关键词再试。"
             else:
-                answer = "通用问答需要 DeepSeek Harness。请在项目 .env 中设置 DEEPSEEK_API_KEY 后重启。"
+                answer = "通用问答暂不可用。请检查 DEEPSEEK_API_KEY 配置和运行记录。"
             mode = "本地检索"
         return {"answer": answer, "evidence": citations, "mode": mode, "reason": reason,
                 "trace": annotate(state, "引用校验", start, citations=len(citations))}
@@ -449,7 +453,7 @@ class Assistant:
                 if not session:
                     execution.finish("failed")
 
-    async def _run_turn(self, state: State, progress: asyncio.Queue[str | None], session=None):
+    async def _run_turn(self, state: State, progress: asyncio.Queue[dict | None], session=None):
         try:
             execution = state["execution"]
             async with asyncio.timeout(min(execution.limits.turn_seconds, execution.remaining())):
@@ -468,7 +472,7 @@ class Assistant:
                     state["answer"] = session.draft
                 else:
                     if self.model_enabled and not state["abstain"] and ("snapshot" not in state or state["evidence"]):
-                        state.update(await self.call_harness(state))
+                        state.update(await self.call_model(state, progress))
                         if session and not state.get("answer", "").strip():
                             reason = state.get("reason") or FAILURES["empty"]
                             raise ReportUnavailable(f"生成草稿失败。{reason}。已保存资料，继续时将复用。")
@@ -481,6 +485,12 @@ class Assistant:
                         execution.emit("verify", "blocked" if execution.blocked else "failed")
                         reason = _failure_reason(execution, "radar_verdict", "核验服务未返回有效结果")
                         raise ReportUnavailable(f"{reason}。继续时将复用已保存的草稿。")
+                    # The verified prefix is immutable. Only append claims that pass the repair audit.
+                    if not session and state.get("verified_claims"):
+                        sources = {row["number"]: row for row in state["evidence"]}
+                        for i, claim in enumerate(state["verified_claims"]):
+                            block = render_claims([claim], sources)
+                            progress.put_nowait({"event": "token", "text": ("\n\n" if i else "") + block})
                     if state.get("needs_repair"):
                         state.update(await self.repair_research(state))
                     execution.emit("verify", "completed" if state.get("verified_claims") else "empty")
@@ -503,18 +513,24 @@ class Assistant:
             if question.mode != "research":
                 raise ValueError("Snapshots require research mode")
             state["snapshot"] = snapshot
-        progress: asyncio.Queue[str | None] = asyncio.Queue()
+        progress: asyncio.Queue[dict | None] = asyncio.Queue()
         phases = {"retrieve": "retrieving", "tool": "tool_calling", "verify": "verifying"}
 
         def show_progress(_, event):
             if event.status == "started" and event.stage in phases:
-                progress.put_nowait(phases[event.stage])
+                progress.put_nowait({"event": phases[event.stage]})
 
         execution.bus.subscribe(show_progress)
         task = asyncio.create_task(self._run_turn(state, progress, session))
+        sent = ""
+        first_content_ms = None
         try:
             while (event := await progress.get()) is not None:
-                yield {"event": event}
+                if event["event"] == "token":
+                    if first_content_ms is None:
+                        first_content_ms = round((perf_counter() - start) * 1000)
+                    sent += event["text"]
+                yield event
             # A cancelled producer must not fall through to finish() and log an answer.
             await task
         finally:
@@ -527,12 +543,14 @@ class Assistant:
         state.update(self.finish(state))
         usage = execution.usage
         details = {"mode": state["mode"], "runtime": self.runtime, "run_id": execution.run_id,
-                   "model": getattr(self.harness, "model", "") if self.model_enabled else "",
+                   "model": getattr(self.provider, "model", "") if self.model_enabled else "",
                    "prompt_version": PROMPT_VERSION, "snapshot": snapshot is not None,
                    "request_mode": question.mode, "duration_ms": round((perf_counter() - start) * 1000),
                    "citations": len(state["evidence"]), "tokens": sum(usage.values()), "usage": usage,
                    "calls": execution.calls, "model_requests": execution.requests,
                    "trace": state["trace"], "reason": state["reason"], **trace}
+        if not session and state["mode"] == "模型回答":
+            details["first_content_ms"] = first_content_ms if first_content_ms is not None else details["duration_ms"]
         if session:
             # The report executor commits metrics and the reviewable result together.
             session.run_details = details
@@ -549,8 +567,11 @@ class Assistant:
                 raise
             execution.finish(outcome)
         answer = state["answer"]
-        # The model draft is withheld until the evidence checks finish.
-        for offset in range(0, len(answer), 48):
+        # A failed or truncated stream can fall back after a safe prefix was displayed.
+        if not answer.startswith(sent):
+            yield {"event": "reset"}
+            sent = ""
+        for offset in range(len(sent), len(answer), 48):
             yield {"event": "token", "text": answer[offset:offset + 48]}
         yield {"event": "done", "result": {**details, "answer": answer, "evidence": state["evidence"],
                                            "personal_context": state.get("personal_context", []),

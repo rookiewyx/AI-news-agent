@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.context_engine import ContextUsage, pack
-from app.agent.harness_runtime import FAILURES, HarnessRunError, InvocationMeter, TURN_TIMEOUT, normalize_usage
+from app.agent.model_runtime import FAILURES, InvocationMeter, ModelRunError, ModelRuntime, TURN_TIMEOUT, normalize_usage
 from app.security.governance import SecurityUsage, audit_tools, turn_tools
 from app.security.privacy import redact_payload
 from app.security.tool_policy import tool_risk
@@ -190,9 +190,9 @@ class Execution:
             self.blocked = "tokens"
         if self.blocked:
             self.emit(operation, "blocked")
-            raise HarnessRunError(self.message)
+            raise ModelRunError(self.message)
 
-    async def invoke(self, harness, operation, system, prompt, *, max_tokens=4096, timeout=TURN_TIMEOUT, **options):
+    async def invoke(self, provider: ModelRuntime, operation, system, prompt, *, max_tokens=4096, timeout=TURN_TIMEOUT, **options):
         if self.closed:
             raise RuntimeError("Execution already finished")
         self._check(operation)
@@ -205,7 +205,7 @@ class Execution:
         if prepared.usage.blocked:
             self.blocked = "context"
             self.emit(operation, "blocked")
-            raise HarnessRunError(self.message)
+            raise ModelRunError(self.message)
         meter = InvocationMeter()
         if "database" in options:
             if operation != "draft" or not self.tools_remaining:
@@ -213,12 +213,12 @@ class Execution:
             scope = options.get("scope")
             profile = prompt.get("profile") if isinstance(prompt, dict) else None
             if not isinstance(scope, RetrievalScope) or not isinstance(profile, dict):
-                raise HarnessRunError("缺少本轮工具范围或任务模式")
+                raise ModelRunError("缺少本轮工具范围或任务模式")
             approved = self.saved_approved and scope.saved
             mode = profile.get("mode")
             granted = turn_tools(mode, scope, approved)
             if not granted:
-                raise HarnessRunError("本轮不允许使用该工具")
+                raise ModelRunError("本轮不允许使用该工具")
             options["allow_saved"] = approved
             self.security.tools = list(granted)
             self.security.tool_risk = tool_risk(granted[0])
@@ -236,10 +236,16 @@ class Execution:
             remaining = min(timeout, self.remaining())
             if remaining <= 0:
                 self.blocked = "time"
-                raise HarnessRunError(self.message)
+                raise ModelRunError(self.message)
             async with asyncio.timeout(remaining):
-                result = await harness.run(system, prepared.text, max_tokens=min(max_tokens, self.limits.tokens - self.tokens),
-                                           timeout=remaining, meter=meter, **options)
+                budget = self.limits.tokens - self.tokens
+                general = (operation == "draft" and isinstance(prompt, dict)
+                           and prompt.get("profile", {}).get("mode") == "general" and "database" not in options)
+                if not general:
+                    options.pop("on_text", None)
+                result = await provider.run(system, prepared.text, operation=operation, json_output=not general,
+                                            max_tokens=min(max_tokens, budget), token_budget=budget,
+                                            timeout=remaining, meter=meter, **options)
             meter.latest = (result.model_requests, normalize_usage(result.tokens, getattr(result, "usage", None)))
             if "database" in options:
                 meter.tool_trace = result.trace
@@ -258,9 +264,11 @@ class Execution:
             meter.failure = "timeout"
             if not self.remaining():
                 self.blocked = "time"
-            raise HarnessRunError(self.message or "模型调用超时") from exc
+            raise ModelRunError(self.message or "模型调用超时") from exc
         finally:
             call["requests"], call["usage"] = meter.latest
+            if meter.model:
+                call["model"] = meter.model
             if meter.failure in FAILURES:
                 call["failure"] = meter.failure
             call.update(ms=round((monotonic() - started) * 1000), tools=meter.tools)

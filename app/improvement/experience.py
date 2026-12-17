@@ -76,7 +76,7 @@ def _turn_signals(feedback, trace, calls, blocked=None):
             "store_busy", "store_error", "invalid_output", "ledger_error",
         ):
             codes.add("tool_error")
-        if node == "DeepSeek Harness" and status == "fallback":
+        if node in ("DeepSeek Harness", "DeepSeek 原生 HTTP") and status == "fallback":
             codes.add("generation_incomplete")
         accepted, total = event.get("accepted"), event.get("total")
         if node == "证据校验":

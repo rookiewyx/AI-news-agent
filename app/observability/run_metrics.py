@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.agent.harness_runtime import normalize_usage
+from app.agent.model_runtime import normalize_usage
 
 
 class Feedback(BaseModel):
@@ -35,17 +35,19 @@ def summary(store):
             """SELECT json_extract(details,'$.model') model, json_extract(details,'$.prompt_version') prompt,
                       json_extract(details,'$.mode') mode, json_extract(details,'$.duration_ms') ms,
                       json_extract(details,'$.tokens') tokens, json_extract(details,'$.feedback') label,
-                      json_extract(details,'$.snapshot') snapshot
+                      json_extract(details,'$.snapshot') snapshot, json_extract(details,'$.runtime') runtime,
+                      json_extract(details,'$.first_content_ms') first_ms
                FROM runs WHERE kind='assistant' ORDER BY id DESC LIMIT 100"""
         ).fetchall()
     groups = {}
     for row in rows:
-        key = (row["model"] or "", row["prompt"] or "", bool(row["snapshot"]))
+        key = (row["model"] or "", row["prompt"] or "", bool(row["snapshot"]), row["runtime"] or "")
         groups.setdefault(key, []).append(row)
 
     def summarize(key, group):
-        model, prompt, snapshot = key
-        return {"model": model, "prompt_version": prompt, "snapshot": snapshot,
+        model, prompt, snapshot, runtime = key
+        return {"model": model, "prompt_version": prompt, "snapshot": snapshot, "runtime": runtime,
+                "first_content_p95_ms": _p95(r["first_ms"] for r in group if r["first_ms"] is not None),
                 "runs": len(group), "model_answers": sum(r["mode"] == "模型回答" for r in group),
                 "p95_ms": _p95(r["ms"] for r in group if r["ms"] is not None),
                 "tokens": sum(r["tokens"] or 0 for r in group),

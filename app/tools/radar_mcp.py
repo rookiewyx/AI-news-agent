@@ -18,7 +18,7 @@ if __name__ == "__main__" and not __package__:
 from app.agent.context_size import compact_json
 from app.storage.store import Store
 from app.tools.research_tools import (
-    DESCRIPTIONS, MAX_CALLS, ResearchTools, RetrievalScope, SearchArgs, ToolResult,
+    MAX_CALLS, ResearchTools, RetrievalScope, ToolResult,
 )
 
 
@@ -43,11 +43,9 @@ class RadarServer(FastMCP):
 
     async def list_tools(self) -> list[types.Tool]:
         definitions = []
-        for name in self.provider.permissions:
-            schema = SearchArgs.model_json_schema()
-            schema["properties"]["days"]["default"] = self.provider.search_days
+        for tool in self.provider.definitions():
             definitions.append(types.Tool(
-                name=name, description=DESCRIPTIONS[name], inputSchema=schema, outputSchema=ToolResult.model_json_schema(),
+                name=tool["name"], description=tool["description"], inputSchema=tool["parameters"], outputSchema=ToolResult.model_json_schema(),
                 annotations=types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
             ))
         return definitions

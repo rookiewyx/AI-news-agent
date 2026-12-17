@@ -96,7 +96,7 @@ export function appendExecution(parent, node, run, report = false) {
   panel.append(node("summary", reason ? "execution-alert" : "",
     "执行预算与轨迹 · " + (reason || states[run.status] || "查看")));
   const totals = [
-    "Harness 调用 " + run.model_calls + " / " + limits.model_calls + " 次",
+    "模型调用 " + run.model_calls + " / " + limits.model_calls + " 次",
     "模型请求 " + run.requests + " 次",
     "已报告 " + run.tokens + " / " + limits.tokens + " tokens",
     limits.tools ? "工具 " + run.tools + " / " + limits.tools + " 次" : "工具已关闭",
@@ -106,7 +106,7 @@ export function appendExecution(parent, node, run, report = false) {
   const stats = node("div", "execution-stats");
   for (const label of totals) stats.append(node("span", "", label));
   panel.append(stats);
-  if (run.model_calls) panel.append(node("small", "", "按已报告的用量决定是否发起下一次 Harness 调用，单次调用可能超过 Token 阈值。"));
+  if (run.model_calls) panel.append(node("small", "", "按已报告的用量决定是否发起下一次模型调用，单次调用可能超过 Token 阈值。"));
   if (report) panel.append(node("small", "", "调用与用量按专题累计。下方显示最近一次执行的检查点记录。"));
   if (run.hook_errors) panel.append(node("small", "execution-alert", "已停用 " + run.hook_errors + " 个异常的观察器"));
   appendSecurity(panel, node, run.security);

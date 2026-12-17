@@ -1,4 +1,4 @@
-"""Read-only Harness tools and citation numbering."""
+"""Read-only research tools and citation numbering."""
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import sqlite3
@@ -268,6 +268,13 @@ class ResearchTools:
     def permissions(self) -> tuple[str, ...]:
         scope = self.scope if self.scope is not None else RetrievalScope(demo=self.demo)
         return allowed_tools(scope, self.allow_saved)
+
+    def definitions(self):
+        """Both MCP and native runtimes advertise only host-authorized capabilities."""
+        for name in self.permissions:
+            schema = SearchArgs.model_json_schema()
+            schema["properties"]["days"]["default"] = self.search_days
+            yield {"name": name, "description": DESCRIPTIONS[name], "parameters": schema}
 
     def _result(self, code: ToolCode, matches=(), reused=()) -> ToolResult:
         remaining = self.limit - self.calls

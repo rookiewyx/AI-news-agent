@@ -21,7 +21,7 @@ from starlette.background import BackgroundTask
 
 from app.agent.agent_runtime import ExecutionLimits
 from app.agent.assistant import Assistant, Question, needs_saved_approval
-from app.agent.harness_runtime import HarnessRuntime
+from app.agent.model_runtime import configured_runtime
 from app.improvement.improvement import Conflict, Improvement, Review, Revision
 from app.ingestion.catalog import ARXIV_FEEDS, SHANGHAI, TOPICS, fetch_source
 from app.ingestion.paper_providers import protect_query_logs
@@ -153,12 +153,11 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         store = await asyncio.to_thread(Store, db_path, vector_index=vector_index, reranker=reranker)
         memory = await asyncio.to_thread(MemoryStore, store)
         tracer = tracing if tracing is not None else Tracing.from_env()
-        harness = HarnessRuntime.from_env()
-        async with protect_query_logs(), httpx.AsyncClient(
+        async with configured_runtime() as runtime, protect_query_logs(), httpx.AsyncClient(
             transport=transport, follow_redirects=True, max_redirects=3,
             headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}
         ) as feeds:
-            workspace = Workspace(store, feeds, Assistant(store, harness, tracing=tracer, memory=memory, limits=limits))
+            workspace = Workspace(store, feeds, Assistant(store, runtime, tracing=tracer, memory=memory, limits=limits))
             app.state.workspace = workspace
             await asyncio.to_thread(workspace.reports.initialize)
             await asyncio.to_thread(workspace.batches.initialize)

@@ -1,1 +1,1 @@
-"""Question answering, context packing and metered Harness execution."""
+"""Question answering, context packing and metered model execution."""

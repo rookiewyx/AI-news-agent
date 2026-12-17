@@ -16,6 +16,10 @@ from time import monotonic
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from app.agent.model_runtime import (
+    FAILURES, TURN_TIMEOUT, USAGE_COMPONENTS, InvocationMeter, ModelResult as HarnessResult,
+    ModelRunError as HarnessRunError, count_tokens as _count, http_failure, normalize_usage,
+)
 from app.paths import MCP_SERVER
 from app.security.governance import model_sources
 
@@ -24,33 +28,11 @@ if TYPE_CHECKING:
 
 SDK_VERSION = "0.2.2rc2"
 MCP_VERSION = "1.30.0"
-TURN_TIMEOUT = 45
 OFFICIAL_BASE_URL = "https://api.deepseek.com/anthropic"
-USAGE_COMPONENTS = ("input", "output", "cache_read", "cache_write")
 DISABLED_PLUGINS = (
     "tool-fs", "tool-working-directory", "persistent-bash", "persistent-pwsh", "mcp-resources",
     "session-log-deepseek", "plugin-package-inventory-deepseek", "llm-retry",
 )
-
-
-class HarnessRunError(RuntimeError):
-    pass
-
-
-# Never save SDK stderr, URLs, response bodies or arbitrary provider messages.
-FAILURES = {
-    "auth": "模型服务认证失败，请检查密钥和访问权限",
-    "quota": "模型账户额度不足，请检查服务商余额",
-    "rate_limit": "模型服务限流，请稍后重试",
-    "request": "模型服务未接受请求，请检查模型名称、接口地址和参数",
-    "server": "模型服务暂不可用，请稍后重试",
-    "transport": "模型连接中断，请检查网络和服务地址",
-    "timeout": "模型请求超时，请稍后重试",
-    "max_tokens": "模型输出达到长度上限，已丢弃截断内容",
-    "empty": "模型未返回有效文本",
-    "startup": "Harness 会话启动失败，请检查服务地址和运行环境",
-    "error": "DeepSeek Harness 未完成本轮回答",
-}
 
 
 def _turn_failure(events, kind):
@@ -63,13 +45,8 @@ def _turn_failure(events, kind):
     if not isinstance(error, dict):
         return "error"
     status = error.get("status")
-    if type(status) is int:
-        if status in (408, 504):
-            return "timeout"
-        if 400 <= status < 500:
-            return {401: "auth", 403: "auth", 402: "quota", 429: "rate_limit"}.get(status, "request")
-        if 500 <= status < 600:
-            return "server"
+    if type(status) is int and 400 <= status < 600:
+        return http_failure(status)
     code = error.get("code")
     if not isinstance(code, str):
         return "error"
@@ -94,26 +71,9 @@ def _close_harness(sdk):
 
 
 @dataclass(frozen=True)
-class HarnessResult:
-    answer: str
-    evidence: list[dict]
-    trace: list[dict]
-    model_requests: int
-    tokens: int = 0
-    usage: dict[str, int] = field(default_factory=dict)
-
-
-@dataclass
-class InvocationMeter:
-    """The worker publishes whole snapshots. The caller also sees them on cancellation."""
-    latest: tuple[int, dict[str, int]] = field(default_factory=lambda: (0, normalize_usage(0)))
-    tools: int = 0
-    tool_trace: list[dict] = field(default_factory=list)
-    failure: str = ""
-
-
-@dataclass(frozen=True)
 class HarnessRuntime:
+    name = "deepseek-harness"
+    label = "DeepSeek Harness"
     model: str
     api_key: str = field(repr=False)
     base_url: str | None = field(default=None, repr=False)
@@ -153,7 +113,7 @@ class HarnessRuntime:
     async def run(self, system, prompt, *, database=None, demo=False, evidence=None, on_tool=None,
                   max_tokens=4096, timeout=TURN_TIMEOUT, scope: RetrievalScope | None = None,
                   meter: InvocationMeter | None = None, tool_limit=None, context_remaining=None,
-                  allow_saved=False, saved_target=""):
+                  allow_saved=False, saved_target="", operation="draft", token_budget=None, on_text=None, json_output=False):
         """Run an isolated turn with only the read capability authorized by the host."""
         if type(allow_saved) is not bool or (allow_saved and (scope is None or not scope.saved)):
             raise ValueError("Invalid saved access grant")
@@ -291,20 +251,6 @@ class HarnessRuntime:
                         meter.latest = (requests, {k: totals[k] + v for k, v in step_usage.items()})
                     if kind in {"assistant/message", "turn/end"}:
                         events.append(event)
-
-
-def _count(value):
-    return value if type(value) is int and value >= 0 else 0
-
-
-def normalize_usage(total: int, breakdown: dict | None = None) -> dict[str, int]:
-    """Preserve the reported total without assigning ambiguous tokens to a billing category."""
-    breakdown = breakdown or {}
-    total = _count(total)
-    counts = {key: _count(breakdown.get(key)) for key in USAGE_COMPONENTS}
-    if sum(counts.values()) > total:
-        counts = dict.fromkeys(counts, 0)
-    return {**counts, "unknown": total - sum(counts.values())}
 
 
 def read_usage(usage) -> dict[str, int]:

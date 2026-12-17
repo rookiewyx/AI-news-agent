@@ -474,7 +474,7 @@ class ResearchJobs:
                                    model_requests=execution.requests, duration_ms=execution.elapsed(),
                                    run_id=execution.run_id,
                                    prompt_version="deep-research-v1" if plan.discovery else "paper-comparison-v1",
-                                   model=getattr(self.assistant.harness, "model", "") if plan.calls else "")
+                                   model=getattr(self.assistant.provider, "model", "") if plan.calls else "")
                     result = dict(metrics, answer=answer, comparison=comparison)
                     details = dict(metrics, snapshot=True, citations=len(papers), calls=plan.calls,
                                    usage=execution.usage, runtime=self.assistant.runtime if plan.calls else "local",

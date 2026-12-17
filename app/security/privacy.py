@@ -57,6 +57,39 @@ def redact_text(text: str) -> tuple[str, int]:
     return "".join(parts), count
 
 
+class RedactedStream:
+    """Release only complete plain-text spans. Quotes and JSON wait for full payload masking."""
+
+    def __init__(self, send):
+        self.send = send
+        self.pending = ""
+        self.sent = 0
+        self.hold = False
+
+    def feed(self, delta: str):
+        if self.hold:
+            return
+        self.pending += delta
+        if not self.sent:
+            self.pending = self.pending.lstrip()
+        # These delimiters cannot occur inside unquoted secrets, phone numbers or emails.
+        # Quoted values can span delimiters. JSON also requires key-aware redaction.
+        if len(self.pending) > 7000 or any(c in delta for c in "\"'“‘＂＇[{"):
+            self.hold = True
+            return
+        boundary = max(self.pending.rfind(c) for c in "。；、，,;") + 1
+        if not boundary:
+            return
+        clean, _ = redact_text(self.pending[:boundary])
+        self.pending = self.pending[boundary:]
+        piece = clean[:7000 - self.sent]
+        if piece:
+            self.send(piece)
+            self.sent += len(piece)
+        if self.sent >= 7000:
+            self.hold = True
+
+
 def redact_payload(payload: dict | str) -> tuple[dict | str, int]:
     """Mask complete values before history extraction. JSON syntax must stay intact."""
     data = payload

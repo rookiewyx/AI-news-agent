@@ -25,7 +25,7 @@ test("legacy records omit the panel", () => {
 test("question distinguishes Harness calls from model requests and uses the turn deadline", () => {
   const panel = render(sample);
   assert.equal(panel.tag, "details");
-  assert.match(text(panel), /Harness 调用 2 \/ 4 次.*模型请求 3 次.*42 \/ 2000 tokens.*工具 1 \/ 2 次/);
+  assert.match(text(panel), /模型调用 2 \/ 4 次.*模型请求 3 次.*42 \/ 2000 tokens.*工具 1 \/ 2 次/);
   assert.match(text(panel), /1\.23 \/ 60 秒/);
   assert.doesNotMatch(text(panel), /专题|undefined|NaN/);
 });
@@ -44,7 +44,7 @@ test("report shows cumulative budgets, most recent events and a redacted timelin
 
 test("a two-call check can skip generation before the last available call", () => {
   const panel = render({...sample, blocked: "model_calls", model_calls: 3}, true);
-  assert.match(text(panel), /模型调用次数不足.*Harness 调用 3 \/ 4 次/);
+  assert.match(text(panel), /模型调用次数不足.*模型调用 3 \/ 4 次/);
 });
 
 test("token and time limits give distinct explanations", () => {
