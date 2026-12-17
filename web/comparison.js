@@ -175,6 +175,113 @@ function reveal(panel) {
   panel.scrollIntoView({block: "nearest"});
 }
 
+function protocolChecks(panel, alignment, node, rows) {
+  if (!alignment?.examples?.length) return;
+  const detail = node("details", "compare-protocols");
+  const {aligned, blocked, examples} = alignment;
+  detail.append(node("summary", "", "核对实验条件 · 已对齐 " + aligned + " 对，未对齐 " + blocked + " 对"),
+    node("p", "report-hint", "列出 " + examples.length + " 对示例，仅核对表中列明的条件。点选数值可查看表头和原行。"));
+  const status = {match: "条件与数值一致", conflict: "条件一致，数值有分歧", blocked: "未对齐"};
+  for (const pair of examples) {
+    const line = node("div", "protocol-pair");
+    line.append(node("strong", "", [status[pair.status], ...pair.reasons].join(" · ")));
+    for (const point of [pair.left, pair.right]) {
+      const target = rows.get(point.number + ":" + point.ordinal);
+      const label = "[" + point.number + "] " + [point.model, point.dataset, point.metric,
+        numberText(point.value, point.unit)].filter(Boolean).join(" · ");
+      const jump = node(target ? "button" : "span", "compare-jump", label);
+      if (target) {
+        jump.type = "button";
+        jump.onclick = () => reveal(target);
+      }
+      line.append(jump, node("small", "", [point.locator, "第 " + point.column + " 列",
+        point.conditions.join(" · ") || "条件未注明"].filter(Boolean).join(" · ")));
+    }
+    detail.append(line);
+  }
+  panel.append(detail);
+}
+
+function claimIndex(section, data, sources, rows, node, link) {
+  if (!data.claims?.length) return;
+  const panel = node("details", "claim-index");
+  const kinds = {method: "方法", result: "实验结果", experiment: "实验表", limitation: "局限"};
+  const claims = data.claims.filter(c => sources.get(c.number)?.revision === c.revision);
+  const byId = new Map(claims.map(c => [c.id, c]));
+  const assertions = (data.assertions || []).filter(a => a.evidence.length && a.evidence.every(id => byId.has(id)));
+  panel.append(node("summary", "", "逐条核对 · " + assertions.length + " 条结论 · " + claims.length + " 条证据"),
+    node("p", "report-hint", "只检索本版已保存的摘录。可核对引用出处，结论仍需结合原文判断。"));
+  const filters = node("div", "claim-filters");
+  const query = node("input", "claim-query"), kind = node("select", "claim-kind");
+  query.type = "search";
+  query.maxLength = 100;
+  query.placeholder = "检索摘录、数据集或指标";
+  query.setAttribute("aria-label", "检索本版证据");
+  kind.setAttribute("aria-label", "证据类型");
+  for (const [value, label] of Object.entries({"": "全部证据", ...kinds})) {
+    const option = node("option", "", label);
+    option.value = value;
+    kind.append(option);
+  }
+  filters.append(query, kind);
+  const result = node("div", "claim-matches"), status = node("small", "claim-count");
+  status.setAttribute("role", "status");
+  function card(claim) {
+    const source = sources.get(claim.number);
+    const item = node("div", "compare-quote");
+    const version = claim.revision ? "v" + claim.revision : "版本未知";
+    const where = claim.ordinal ? [claim.section, claim.locator].filter(Boolean).join(" · ") : "摘要";
+    const url = evidenceUrl(claim, source);
+    item.append(node("strong", "", claim.id + " · [" + claim.number + "] " + version + " · " + kinds[claim.kind]),
+      url ? link(where, url, "more") : node("small", "", where),
+      node("p", "report-hint", source.title));
+    const labels = [claim.model, claim.dataset, claim.metric, claim.value && numberText(claim.value, claim.unit),
+      ...(claim.conditions || [])].filter(Boolean);
+    if (labels.length) item.append(node("p", "", labels.join(" · ")));
+    if (claim.kind === "experiment") {
+      const target = rows.get(claim.number + ":" + claim.ordinal);
+      const label = "第 " + claim.column + " 列 · " + claim.header_quote;
+      const action = node(target ? "button" : "span", "compare-jump", label);
+      if (target) {
+        action.type = "button";
+        action.onclick = () => reveal(target);
+      }
+      item.append(action);
+    }
+    item.append(node("blockquote", "", claim.quote));
+    return item;
+  }
+  for (const assertion of assertions) {
+    const line = node("details", "claim-statement");
+    const from = assertion.origin === "model" ? "模型综合" : "本地摘录";
+    line.append(node("summary", "", from + " · " + assertion.text));
+    for (const id of assertion.evidence) line.append(card(byId.get(id)));
+    panel.append(line);
+  }
+  function render(limit = 6) {
+    const tokens = query.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = claims.filter(c => {
+      if (kind.value && c.kind !== kind.value) return false;
+      const haystack = [c.id, kinds[c.kind], c.dataset, c.metric, c.model, c.value + c.unit,
+        c.ordinal ? "全文" : "摘要", c.section, c.quote, ...(c.conditions || [])].join(" ").toLowerCase();
+      return tokens.every(token => /^c\d+$/.test(token) ? c.id.toLowerCase() === token : haystack.includes(token));
+    });
+    result.replaceChildren(...matches.slice(0, limit).map(card));
+    status.textContent = matches.length ? "显示 " + Math.min(limit, matches.length) + " / " + matches.length + " 条证据"
+      : "本版没有匹配的证据，可更换关键词或类型。";
+    if (matches.length > limit) {
+      const more = node("button", "compare-jump", "显示更多证据");
+      more.type = "button";
+      more.onclick = () => render(limit + 6);
+      result.append(more);
+    }
+  }
+  query.oninput = kind.onchange = () => render();
+  panel.append(filters, status, result);
+  render();
+  section.append(panel);
+}
+
 function evidenceAudit(panel, audit, node, rows) {
   const {counts, gaps, conflicts} = audit;
   const heading = node("div", "plan-header");
@@ -187,6 +294,7 @@ function evidenceAudit(panel, audit, node, rows) {
   panel.append(heading, totals);
   if (gaps.length) panel.append(node("p", "", "待补查或复核 · " + gaps.join("、")));
   for (const reason of audit.reasons) panel.append(node("p", "report-hint", reason));
+  protocolChecks(panel, audit.alignment, node, rows);
   if (!conflicts.length) return;
   panel.append(node("h3", "", "待复核的数值分歧"),
     node("p", "report-hint", "点选数值核对原始表格。"));
@@ -286,6 +394,8 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
   const {papers, timeline, references, shared_metrics, notes, audit} = job.comparison;
   const sources = new Map(job.sources.map(item => [item.number, {...item, title: paperTitle(item.title)}]));
   const section = node("section", "compare-report");
+  const evidence = node("div");
+  if (job.comparison.claims?.length) section.append(evidence);
   const auditPanel = node("section", "compare-audit");
   if (audit) section.append(auditPanel);
   const table = node("table", "compare-matrix");
@@ -344,6 +454,7 @@ export function appendComparison(preview, job, {node, link, dateText, opened = [
     section.append(node("p", "report-hint", "未找到数据集、指标及单位均匹配的实验数值。"));
   }
   const rows = experimentRows(section, papers, node, link, sources);
+  claimIndex(evidence, job.comparison, sources, rows, node, link);
   if (audit) evidenceAudit(auditPanel, audit, node, rows);
   section.append(node("h3", "", "首发时间与引用关系"));
   const history = node("ol", "compare-timeline");

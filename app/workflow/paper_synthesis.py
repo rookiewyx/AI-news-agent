@@ -8,6 +8,7 @@ from app.agent.harness_runtime import HarnessRunError
 from app.retrieval.evidence_check import VERIFIER_INSTRUCTIONS, bind_claims, read_verdict
 from app.security.content import risky_evidence, risky_text
 from app.security.privacy import contains_sensitive
+from app.workflow.claim_evidence import model_links
 
 
 DRAFT = """仅比较所提供论文摘录中的技术路线、共同点、差异或局限。每条结论必须由至少两篇不同论文共同支持。
@@ -85,24 +86,25 @@ async def draft(assistant, execution, comparison):
 async def verify(assistant, execution, comparison, candidate):
     """Never expose unreviewed text, including on resume, malformed verdicts or budget exhaustion."""
     if not candidate["claims"]:
-        return "", candidate["reason"]
+        return "", candidate["reason"], []
     if not assistant.model_enabled:
-        return "", UNAVAILABLE
+        return "", UNAVAILABLE, []
     sources = _sources(comparison)
     try:
         claims = _claims(json.dumps({"claims": candidate["claims"]}, ensure_ascii=False), sources)
         if not claims:
-            return "", UNSUPPORTED
+            return "", UNSUPPORTED, []
         payload = {"claims": [c.model_dump() for c in claims], "sources": sources}
         result = await execution.invoke(assistant.harness, "radar_verdict", AUDIT, payload,
                                         max_tokens=256, timeout=18)
         verdicts = read_verdict(result.answer, len(claims))
     except _ERRORS:
-        return "", execution.message or UNAVAILABLE
-    accepted = []
+        return "", execution.message or UNAVAILABLE, []
+    accepted, assertions = [], []
     for claim, ok in zip(claims, verdicts, strict=True):
-        if ok:
+        if ok and (evidence := model_links(comparison, claim)):
+            assertions.append(dict(text=claim.text, origin="model", evidence=evidence))
             citations = " ".join(f"[{ref.number}]" for ref in claim.references)
             quotes = "\n".join(f"证据 [{ref.number}]「{ref.quote}」" for ref in claim.references)
             accepted.append(f"{claim.text} {citations}\n{quotes}")
-    return ("\n\n".join(accepted), "") if accepted else ("", UNSUPPORTED)
+    return ("\n\n".join(accepted), "", assertions) if accepted else ("", UNSUPPORTED, [])

@@ -295,6 +295,137 @@ test("audit counts supporting papers and points to the correct frozen table even
   assert.ok(!tables[0].open && tables[1].open && tables[1].querySelector("summary").focused);
 });
 
+function experiment(number, ordinal, split, score) {
+  const base = "https://arxiv.org/html/2512.0100" + number + "v2#";
+  return {model: "Atlas", dataset: "MMLU", conditions: ["Split = " + split], ordinal, section: "Results",
+    header_ordinal: 2, header_url: base + "header", header_locator: "第 2 段", unknown_columns: false,
+    header_quote: "Model Dataset Split Accuracy (%) F1 (%)", locator: "第 " + ordinal + " 段", url: base + ordinal,
+    quote: "Atlas MMLU " + split + " " + score + " 71",
+    metrics: [{metric: "Accuracy", unit: "%", value: score, column: 4}, {metric: "F1", unit: "%", value: "71", column: 5}]};
+}
+
+function renderComparison(papers, data) {
+  const pane = node("article");
+  const frozen = [sources[0], {...sources[1], url: "https://arxiv.org/abs/2512.01002", revision: 2}];
+  appendComparison(pane, {comparison: {...comparison, shared_metrics: [], papers, ...data}, sources: frozen},
+    {node, link, dateText: String});
+  return pane;
+}
+
+test("protocol examples distinguish agreement, conflicting values and incompatible rows and jump by source and ordinal", () => {
+  const papers = comparison.papers.map((p, i) => ({...p, has_fulltext: true, experiments: [
+    experiment(p.number, 3, "test", i ? "83" : "75"), experiment(p.number, 4, i ? "public" : "dev", "70")]}));
+  function point(index, row, cell) {
+    const record = papers[index].experiments[row];
+    return {number: index + 1, ...record, ...record.metrics[cell]};
+  }
+  const examples = [
+    {status: "match", reasons: [], left: point(0, 0, 1), right: point(1, 0, 1)},
+    {status: "conflict", reasons: [], left: point(0, 0, 0), right: point(1, 0, 0)},
+    {status: "blocked", reasons: ["评测条件取值不同"], left: point(0, 1, 0), right: point(1, 1, 0)}];
+  const audit = {label: "部分支撑", level: "partial", reasons: [], gaps: [], conflicts: [],
+    counts: {papers: 2, fulltext: 2, method: 1, result: 2, limitation: 1}, alignment: {aligned: 2, blocked: 1, examples}};
+  const pane = renderComparison(papers, {audit});
+  const panel = pane.querySelector(".compare-protocols");
+  assert.match(text(panel), /已对齐 2 对，未对齐 1 对/);
+  const [matched, conflict, blocked] = walk(panel).filter(n => n.className === "protocol-pair");
+  assert.match(text(matched), /条件与数值一致.*F1 · 71%.*第 5 列.*Split = test/);
+  assert.match(text(conflict), /数值有分歧.*Accuracy · 75%.*\[2\].*83%/);
+  assert.match(text(blocked), /未对齐.*评测条件取值不同.*第 4 段.*第 4 列.*Split = dev.*Split = public/);
+  const tables = walk(pane).filter(n => n.className === "experiment-row");
+  walk(matched).filter(n => n.tag === "button")[1].onclick();
+  assert.ok(tables[2].open && tables[2].querySelector("summary").focused);
+  blocked.querySelector("button").onclick();
+  assert.ok(tables[1].open && tables[1].querySelector("summary").focused);
+  assert.ok(!tables[0].open && !tables[3].open);
+  assert.equal(walk(tables[1]).filter(n => n.tag === "a")[1].url, papers[0].experiments[1].url);
+  const missing = renderComparison([papers[0], {...papers[1], experiments: []}], {audit});
+  const pair = missing.querySelector(".protocol-pair");
+  assert.equal(walk(pair).filter(n => n.tag === "button").length, 1);
+  assert.match(text(pair.querySelector("span")), /\[2\].*F1/);
+});
+
+function indexedEvidence() {
+  const papers = comparison.papers.map(p => ({...p, has_fulltext: true, experiments: [
+    experiment(p.number, 3, "dev", p.number === 1 ? "81" : "75")]}));
+  const first = {number: 1, revision: 2}, second = {number: 2, revision: 2};
+  function cell(index, column) {
+    const row = papers[index].experiments[0];
+    return {number: index + 1, revision: 2, kind: "experiment", ...row, ...row.metrics[column]};
+  }
+  const claims = [
+    {...first, kind: "method", ...papers[0].method},
+    {...first, kind: "result", ...fact},
+    {...first, kind: "limitation", ...papers[0].limitation}, // v1 URL, v2 snapshot.
+    cell(0, 0), cell(0, 1),
+    {...second, kind: "result", ...papers[1].results[0]}, // Abstract uses the frozen source URL.
+    cell(1, 0), cell(1, 1),
+    {...first, revision: 1, kind: "method", ...fact, quote: "Stale revision"},
+    {...first, number: 99, kind: "method", ...fact, quote: "Missing source"},
+  ].map((c, i) => ({...c, id: "C" + (i + 1)}));
+  const assertions = [
+    {origin: "model", text: "综合结论", evidence: ["C1", "C3"]},
+    {origin: "local", text: "核对表格", evidence: ["C7"]},
+    {origin: "model", text: "过期证据", evidence: ["C1", "C9"]},
+    {origin: "model", text: "不存在的证据", evidence: ["C10"]},
+    {origin: "model", text: "空证据", evidence: []}];
+  return renderComparison(papers, {claims, assertions});
+}
+
+test("claim search combines case-insensitive tokens and type, paging resets after a filter change", () => {
+  const pane = indexedEvidence(), panel = pane.querySelector(".claim-index");
+  const list = panel.querySelector(".claim-matches"), status = panel.querySelector(".claim-count");
+  const query = panel.querySelector(".claim-query"), kind = panel.querySelector(".claim-kind");
+  assert.equal(query.attrs["aria-label"], "检索本版证据");
+  assert.equal(kind.attrs["aria-label"], "证据类型");
+  assert.match(text(status), /6 \/ 8/);
+  assert.doesNotMatch(text(list), /C7|C8/);
+  walk(list).find(n => n.text === "显示更多证据").onclick();
+  assert.match(text(status), /8 \/ 8/);
+  assert.match(text(list), /C8.*\[2\].*F1/);
+  assert.doesNotMatch(text(list), /显示更多证据/);
+  query.value = "  mmlu   dEv 75% ";
+  query.oninput();
+  assert.match(text(status), /1 \/ 1/);
+  assert.match(text(list), /C7.*\[2\] v2.*实验表.*Beta.*Atlas.*Accuracy.*75%.*Split = dev/);
+  kind.value = "method";
+  kind.onchange();
+  assert.match(text(status), /没有匹配/);
+  assert.equal(list.children.length, 0);
+  kind.value = "experiment";
+  kind.onchange();
+  list.querySelector("button").onclick();
+  const [first, second] = walk(pane).filter(n => n.className === "experiment-row");
+  assert.ok(!first.open && second.open && second.querySelector("summary").focused);
+  query.value = "";
+  query.oninput();
+  assert.match(text(status), /4 \/ 4/);
+  kind.value = "";
+  kind.onchange();
+  assert.match(text(status), /6 \/ 8/);
+});
+
+test("assertions keep complete citations only, reject stale versions and never link a mismatched full-text URL", () => {
+  const panel = indexedEvidence().querySelector(".claim-index");
+  assert.match(text(panel.querySelector("summary")), /2 条结论.*8 条证据/);
+  assert.doesNotMatch(text(panel), /Stale revision|Missing source|过期证据|不存在的证据|空证据/);
+  const [model, local] = walk(panel).filter(n => n.className === "claim-statement");
+  assert.match(text(model), /模型综合 · 综合结论.*C1.*<script>test<\/script>.*C3.*Slow/);
+  assert.equal(model.querySelector("script"), undefined);
+  assert.deepEqual(walk(model).filter(n => n.tag === "a").map(n => n.url), [fact.url]);
+  assert.match(text(local), /本地摘录 · 核对表格.*C7.*第 4 列.*Model Dataset/);
+  const query = panel.querySelector(".claim-query");
+  query.value = "摘要 c6";
+  query.oninput();
+  const list = panel.querySelector(".claim-matches");
+  assert.equal(list.children.length, 1);
+  assert.equal(list.querySelector("a").url, "https://arxiv.org/abs/2512.01002v2");
+  query.value = "C3";
+  query.oninput();
+  assert.match(text(list), /局限.*Slow/);
+  assert.equal(list.querySelector("a"), undefined);
+});
+
 test("comparison uses the existing queue, remains selected after reload, and ordinary submissions stay separate", async t => {
   const calls = [];
   const first = {id: "1", topic: "Selected pair", status: "pending", sources: [], paper_ids: ["a","b"]};

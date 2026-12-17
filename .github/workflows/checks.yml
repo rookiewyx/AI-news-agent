@@ -59,6 +59,7 @@ jobs:
           python -m eval.evaluate_real_papers
           python -m eval.evaluate_deep
           python -m eval.evaluate_research
+          python -m eval.evaluate_claims
       - name: Optional real embedding regression
         if: github.event_name == 'workflow_dispatch' && inputs.hybrid
         run: |

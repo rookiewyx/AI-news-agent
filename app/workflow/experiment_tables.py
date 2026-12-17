@@ -8,7 +8,8 @@ from app.workflow.paper_extract import _METRIC, metric_name
 
 
 ROW_LIMIT = 8
-_MODEL = re.compile(r"models?|methods?|systems?|agents?|algorithms?|approach(?:es)?|模型|方法|系统|智能体|算法", re.I)
+_MODEL = re.compile(r"models?|methods?|systems?|agents?|algorithms?|approach(?:es)?|procedures?|decision rules?"
+                    r"|模型|方法|系统|智能体|算法|决策规则", re.I)
 _DATASET = re.compile(r"data\s?sets?|benchmarks?|tasks?|数据集|基准|任务", re.I)
 _CONDITION = re.compile(r"split|subset|settings?|protocol|shots?|k-shot|prompt|test generation|self-reflection|"
                         r"划分|子集|设置|实验条件|样本数", re.I)
@@ -30,13 +31,20 @@ def _column(headers, pattern):
 
 
 def _metric_header(label):
-    head = _HEADER.fullmatch(label.strip(" ↑↓"))
+    # Preserve the unmodified label in header_quote. arXiv may use TeX for direction arrows.
+    label = re.sub(r"\s*\\(?:up|down)arrow$", "", label.strip(" ↑↓"))
+    head = _HEADER.fullmatch(label.replace(r"\%", "%"))
     if not head:
         return None
     text = head[1].rstrip(".").strip()
     unit = _UNITS.get((head[2] or head[3] or "").lower())
     if text.casefold() == "success":
         return "Success Rate", unit, True
+    # Table-specific rates keep their qualifiers and cannot silently become generic accuracy.
+    if text.casefold() in {"retrieval hit rate", "complete retrieval rate", "average coverage", "test score"}:
+        return text, unit, False
+    if text.casefold() in {"false-support runs", "final true acc", "crr"}:
+        return text, unit, True
     # A parenthetical accuracy abbreviation qualifies Pass@k. Do not discard other
     # qualifiers such as standard deviation or a trial count and report them as scores.
     text = re.sub(r"^(pass\s*@\s*\d+)\s*\(acc\.?\)$", r"\1", text, flags=re.I)

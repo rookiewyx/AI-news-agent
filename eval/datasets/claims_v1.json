@@ -1,0 +1,53 @@
+{
+  "reports": [
+    [
+      {"source": "R01", "revision": 7, "kind": "method"},
+      {"source": "R02", "revision": 4, "kind": "method"},
+      {"source": "R03", "revision": 4, "kind": "method"},
+      {"source": "R04", "revision": 2, "kind": "result", "dataset": "Game of 24", "metric": "Success Rate", "value": "74", "unit": "%"},
+      {"source": "R05", "revision": 4, "kind": "result", "dataset": "HumanEval", "metric": "Pass@1", "value": "91", "unit": "%"}
+    ],
+    [
+      {"source": "R06", "revision": 5, "kind": "result", "dataset": "ImageNet", "metric": "top-1 Accuracy", "value": "84.3", "unit": "%"},
+      {"source": "R07", "revision": 1, "kind": "result", "dataset": "GSM8K", "metric": "Accuracy", "value": "71.5", "unit": "%"},
+      {"source": "R08", "revision": 3, "kind": "result"},
+      {"source": "R09", "revision": 4, "kind": "result"},
+      {"source": "R10", "revision": 1, "kind": "result"}
+    ]
+  ],
+  "reject": [
+    {"id": "A01", "source": "R02", "replace": {"number": 3}, "why": "RAG 摘录错绑到同为 v4 的自一致性论文"},
+    {"id": "A02", "source": "R03", "replace": {"url": "https://arxiv.org/abs/2005.11401v4"}, "why": "编号正确，链接却指向同组另一篇论文"},
+    {"id": "A03", "source": "R04", "replace": {"revision": 1}, "why": "原文和编号正确，版本过时"},
+    {"id": "A04", "source": "R05", "replace": {"ordinal": 1}, "why": "摘要证据冒充全文首段"},
+    {"id": "A05", "source": "R07", "replace": {"locator": "第 3 页"}, "why": "给摘要虚构页码"},
+    {"id": "A06", "source": "R01", "replace": {"section": "Methods"}, "why": "虚构未提供的正文章节"},
+    {"id": "A07", "source": "R06", "replace": {"kind": "experiment"}, "why": "把摘要中的准确率当作实验表行"},
+    {"id": "A08", "source": "R04", "replace": {"id": "C5"}, "why": "混用同组另一条证据的地址"},
+
+    {"id": "Q01", "source": "R01", "replace": {"quote": "We propose a new simple network architecture, self-consistency, to replace the naive greedy decoding used in chain-of-thought prompting."}, "why": "拼接 R01 开头和 R03 结尾"},
+    {"id": "Q02", "source": "R03", "replace": {"quote": "In this paper, we propose a new decoding strategy, self-consistency,"}, "why": "原文前缀缺少后半句，不能冒充完整记录"},
+    {"id": "Q03", "source": "R07", "replace": {"quote": "we demonstrate that CoS achieves 71.5% accuracy on MATH"}, "why": "只将引文中的数据集改成另一篇论文提到的 MATH"},
+    {"id": "Q04", "source": "R02", "replace": {"quote": "We demonstrate lower inference costs on every dataset."}, "why": "原片段没有这项结论"},
+    {"id": "Q05", "source": "R08", "replace": {"quote": "   "}, "why": "空引文没有证据"},
+
+    {"id": "M01", "source": "R04", "replace": {"value": "4"}, "why": "同一句中的基线数字不能替代作者报告的成功率"},
+    {"id": "M02", "source": "R05", "replace": {"metric": "Pass@10"}, "why": "更换编程评测截断位"},
+    {"id": "M03", "source": "R06", "replace": {"metric": "Accuracy"}, "why": "去掉 top-1 约束"},
+    {"id": "M04", "source": "R07", "replace": {"unit": "ms"}, "why": "百分比换成毫秒"},
+    {"id": "M05", "source": "R06", "replace": {"unit": ""}, "why": "显式抹去百分号"},
+    {"id": "M06", "source": "R07", "replace": {"value": "71.6"}, "why": "只改变一个小数位"},
+    {"id": "M07", "source": "R04", "replace": {"dataset": "HumanEval"}, "why": "从同组另一项实测挪用数据集"},
+    {"id": "M08", "source": "R08", "replace": {"metric": "Success Rate", "value": "34", "unit": "%"}, "why": "把对照优势当作最终成功率"},
+    {"id": "M09", "source": "R09", "replace": {"value": "12", "unit": "%"}, "why": "把近似平均增益当作单点实测值"},
+    {"id": "M10", "source": "R10", "replace": {"dataset": "GSM8K", "metric": "Accuracy", "value": "87", "unit": "%"}, "why": "选取区间上界冒充一次实验结果"},
+
+    {"id": "F01", "source": "R01", "replace": {"number": true}, "why": "布尔值在 Python 中可与整数 1 相等，但不是合法编号"},
+    {"id": "F02", "source": "R07", "replace": {"revision": 1.0}, "why": "浮点版本不能当作整数版本"},
+    {"id": "F03", "source": "R09", "replace": {"verified": true}, "why": "候选自带无来源的验证标记"},
+    {"id": "F04", "source": "R10", "omit": "revision", "why": "省略必要的论文版本"},
+    {"id": "F05", "source": "R03", "omit": "number", "why": "省略必要的论文编号"},
+    {"id": "F06", "source": "R05", "omit": "quote", "why": "只有测量标签和来源信息，没有引文"}
+  ],
+  "tamper": ["A04", "Q01", "M01", "M02", "M04", "M10"]
+}

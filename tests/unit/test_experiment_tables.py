@@ -13,6 +13,21 @@ def rows(headers, cells):
 
 
 class ExperimentTables(TestCase):
+    def test_task_metrics_keep_qualifiers_and_require_unambiguous_units(self):
+        row, = experiments(rows(["Method", "Retrieval Hit Rate", "Average Coverage", "Complete Retrieval Rate"],
+                                ["Memory", "0.82", "0.72", "0.69"]))
+        self.assertEqual([m["metric"] for m in row["metrics"]],
+                         ["Retrieval Hit Rate", "Average Coverage", "Complete Retrieval Rate"])
+        self.assertTrue(all(not m["unit"] for m in row["metrics"]))
+        header = r"False-support runs (%) \downarrow"
+        item, = experiments(rows(["Decision rule", header, "Final true acc. (%)"], ["Method A", "37", "85"]))
+        self.assertIn(header, item["header_quote"])
+        self.assertEqual(item["metrics"][0], dict(column=2, metric="False-support runs", value="37", unit="%"))
+        self.assertEqual(item["metrics"][1]["metric"], "Final true acc")
+        self.assertFalse(experiments(rows(["Procedure", "False-support runs"], ["A", "30"])))
+        self.assertFalse(experiments(rows(["Procedure", "False-support runs (%) ±"], ["A", "30"])))
+        self.assertFalse(experiments(rows(["Method", "Mean gain"], ["A", "30"])))
+
     def test_unrecognized_protocol_fields_keep_values_but_prevent_alignment(self):
         labels = ["Model", "Dataset", "Split", "Accuracy (%)", "Temperature"]
         values = ["GPT-4", "MMLU", "test", "89", "0.7"]

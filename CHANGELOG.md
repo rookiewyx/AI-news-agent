@@ -1,5 +1,19 @@
 # 变更记录
 
+## 2026-12-17　第十六轮 · 逐条核对研究结论和实验条件
+
+以前的报告按论文汇总摘录，核对某一条结论还要逐篇查找。部分双栏 PDF 会交错读取，背景段落也可能把前人工作的局限归给当前论文。本轮改进从原文抽取到核对结论的流程。
+
+- [全文解析](app/ingestion/paper_text.py)利用文字坐标与原文顺序识别可靠的双栏，分别保留页码和栏位。过滤重复页缘文字，处理换行处的软连字符和实验表横线。沿用原有进程隔离、页数与文本上限，不增加依赖。
+- [逐句提取](app/workflow/paper_extract.py)优先选择独立的局限章节，排除研究动机、对前人工作的批评和部分训练配置。在相关工作与局限合并的章节中要求明确归属。[实验表](app/workflow/experiment_tables.py)识别更多检索率、测试得分、决策规则和带方向箭头的表头，保留原始指标和单位。
+- [证据审计](app/workflow/evidence_audit.py)按模型、数据集、指标、单位和列明的实验条件核对跨论文测量。展示匹配、数值分歧和无法对齐的原因。未知字段和同篇多值不能作为一致证据。
+- [证据索引](app/workflow/claim_evidence.py)和[论文对比](app/workflow/paper_comparison.py)为原句和实验单元格编号，保留版本、位置和原文。核对摘要和正文时要求完整提取句，避免片面截引。[模型综合](app/workflow/paper_synthesis.py)与[专题执行器](app/workflow/research_jobs.py)将通过核验的结论与出处一起保存，模型输入范围不变。
+- [对比预览](web/comparison.js)与[样式](web/comparison.css)新增「逐条核对」与「核对实验条件」。可按关键词和类型检索本版证据，点击测量回到实验表。已确认报告的 Markdown 保留结论及对应来源，旧报告兼容原有字段。
+- [题集](eval/datasets/claims_v1.json)、[评测脚本](eval/evaluate_claims.py)、[说明](eval/CLAIMS_V1.md)和[自动检查](.github/workflows/checks.yml)覆盖 10 条已知真实摘要、29 项错误引用、6 项快照篡改及论文重排。样本尚未由独立专家复标。同步[操作说明](README.md#逐条核对与实验条件)、[数据边界](docs/security.md)和[开发指南](docs/project-layout.md)。
+- 新增或扩展 [PDF 版面](tests/unit/test_pdf_layout.py)、[摘录](tests/unit/test_paper_extract.py)、[实验表](tests/unit/test_experiment_tables.py)、[条件对齐](tests/unit/test_evidence_audit.py)、[研究流程](tests/integration/test_paper_comparison.py)、[评测错误检出](tests/integration/test_claim_eval.py)及[前端交互](tests/frontend/test_comparison.mjs)测试。
+
+本轮通过 400 项 Python 测试、61 项前端测试和 16 项离线检查，未发现资源关闭警告。浏览器临时工作区验证了关键词筛选、实验条件核对与原行跳转。断网 Linux 容器验证了 PDF 隔离进程、条件对齐、结论引用和 Markdown 导出。
+
 ## 2026-12-17　第十五轮 · 持续跟踪研究主题与报告版本对比
 
 以往补齐全文或收到论文修订后，需要手动重做研究、逐篇对照两份报告。本轮让用户选择要跟踪的主题，自动检查已入库资料，按需补读全文，并在证据变化时生成单独待审的草稿。

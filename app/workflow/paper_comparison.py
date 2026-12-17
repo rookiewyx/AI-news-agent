@@ -8,9 +8,9 @@ from urllib.parse import quote
 from app.ingestion.paper_text import MAX_CHUNKS, read_passages
 from app.security.content import risky_evidence
 from app.tools.research_tools import Evidence, cite
-from app.workflow import evidence_audit
+from app.workflow import claim_evidence, evidence_audit
 from app.workflow.experiment_tables import experiments
-from app.workflow.paper_extract import extract, valid_measurement
+from app.workflow.paper_extract import extract, valid_measurement, whole_sentence
 
 
 class ComparisonError(ValueError):
@@ -63,7 +63,7 @@ def collect(store, paper_ids, *, candidates=False):
         passages = row.pop("passages")
         usable = [p for p in passages if not risky_evidence({"passage": p})]
         row["excluded"] = excluded + len(passages) - len(usable)
-        findings = extract(row["summary"], usable)
+        findings = extract(row["summary"], usable, title=row["title"])
         retain = {item["ordinal"] for item in _facts(findings)}
         for item in experiments(usable):
             retain.update((item["ordinal"], item["header_ordinal"]))
@@ -98,7 +98,7 @@ def _bind(row, source):
         if fact is None:
             return None
         origin = origins.get(fact["ordinal"])
-        if not origin or not valid_measurement(fact) or fact["quote"] not in origin["text"]:
+        if not origin or not valid_measurement(fact) or not whole_sentence(origin["text"], fact["quote"]):
             raise ComparisonError("摘录或实验数值未通过原文校验")
         return fact | {k: origin[k] for k in ("url", "section", "locator")}
 
@@ -131,7 +131,8 @@ def _shared(papers):
 def compare(rows, paper_ids):
     if [row["id"] for row in rows] != list(paper_ids) or any(risky_evidence(row) for row in rows):
         raise ComparisonError("快照与论文选择不匹配，请新建任务")
-    papers = [_bind(row, src) for row, src in zip(rows, cite(rows), strict=True)]
+    sources = cite(rows)
+    papers = [_bind(row, src) for row, src in zip(rows, sources, strict=True)]
     timeline = [dict(number=n, published_at=r["published_at"]) for n, r in enumerate(rows, 1)]
     timeline.sort(key=lambda item: (item["published_at"] is None, item["published_at"]))
     numbers = {r["openalex_id"]: n for n, r in enumerate(rows, 1) if r["openalex_id"]}
@@ -148,6 +149,7 @@ def compare(rows, paper_ids):
         notes.append("实验表按原文顺序每篇最多列出 8 行，含基线与对照模型。表内数据不作为论文主结果参与排名。")
     data = dict(papers=papers, timeline=timeline, references=edges, shared_metrics=list(_shared(papers)), notes=notes)
     data["audit"] = evidence_audit.audit(data)
+    data["claims"] = claim_evidence.build(papers, sources)
     return data
 
 
@@ -181,20 +183,30 @@ def _numbers(indices):
     return " ".join(f"[{n}]" for n in indices)
 
 
-def summarize(comparison):
+def summary_with_evidence(comparison):
     """Surface overlap, differences and evidence gaps without inferring a performance ranking."""
     papers = comparison["papers"]
     methods = {p["number"]: p["method"]["quote"] for p in papers if p["method"]}
-    lines = []
+    lines, assertions = [], []
+    claims = comparison["claims"]
+
+    def statement(text, records):
+        if not records:
+            raise ComparisonError("本地结论缺少匹配的原文")
+        lines.append(text)
+        assertions.append(dict(text=text, origin="local", evidence=[c["id"] for c in records]))
+
     mentions = defaultdict(list)
     for label, pattern in _METHODS.items():
         ids = tuple(n for n, text in methods.items() if re.search(pattern, text, re.I))
         if ids:
             mentions[ids].append(label)
     for indices, labels in sorted(mentions.items(), key=lambda kv: -len(kv[0]))[:4]:
-        lines.append(f"{_numbers(indices)} 的方法摘录提到{'、'.join(labels)}。")
+        statement(f"{_numbers(indices)} 的方法摘录提到{'、'.join(labels)}。",
+                  [c for c in claims if c["kind"] == "method" and c["number"] in indices])
     if not mentions and methods:
-        lines.append(f"{_numbers(methods)} 有方法摘录，可逐项核对技术路线。")
+        statement(f"{_numbers(methods)} 有方法摘录，可逐项核对技术路线。",
+                  [c for c in claims if c["kind"] == "method"])
     if missing := [p["number"] for p in papers if not p["method"]]:
         lines.append(f"{_numbers(missing)} 缺少可确认的方法摘录。")
     table_ids = [p["number"] for p in papers if p.get("experiments")]
@@ -204,7 +216,15 @@ def summarize(comparison):
     if comparison["shared_metrics"]:
         for group in comparison["shared_metrics"]:
             values = "、".join(f"[{v['number']}] {v['value']}{group['unit']}" for v in group["values"])
-            lines.append(f"在 {group['dataset']} 上报告的 {group['metric']} 分别为 {values}。")
+            records = []
+            for point in group["values"]:
+                matches = [c for c in claims if c["kind"] == "result" and c["number"] == point["number"]
+                           and c["value"] == point["value"] and
+                           all(c[k] == group[k] for k in ("dataset", "metric", "unit"))]
+                if not matches:
+                    raise ComparisonError("对比数值与原文证据不一致")
+                records.append(matches[0])
+            statement(f"在 {group['dataset']} 上报告的 {group['metric']} 分别为 {values}。", records)
         lines.append("数据划分、训练条件和评测协议尚未对齐，不能据此判定优劣。")
     elif table_ids:
         lines.append("正文和摘要中缺少可直接并列的实测值。请按实验表核对模型和条件。")
@@ -212,7 +232,11 @@ def summarize(comparison):
         lines.append("没有提取到可按同一数据集、指标和单位并列的数值。")
     if gaps := [p["number"] for p in papers if not p["limitation"]]:
         lines.append(f"{_numbers(gaps)} 未提取到局限说明，仍需核查原文。")
-    return "\n".join(lines)
+    return "\n".join(lines), assertions
+
+
+def summarize(comparison):
+    return summary_with_evidence(comparison)[0]
 
 
 def markdown(job, escape, local_time):
@@ -229,6 +253,7 @@ def markdown(job, escape, local_time):
                      f"{' / '.join(results) or '未提取'} | {cell([paper['limitation']])} |")
     if data.get("audit"):
         lines.extend(evidence_audit.markdown(data["audit"], escape))
+    lines.extend(claim_evidence.markdown(data, escape))
     if any(p.get("experiments") for p in data["papers"]):
         lines.extend(["", "## 实验表与原文", ""])
         for paper in data["papers"]:

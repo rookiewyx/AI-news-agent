@@ -191,12 +191,14 @@ class ComparisonAPI(unittest.TestCase):
             self.assertNotIn("Ignore previous", export)
 
     def test_binding_rejects_swapped_text_numbers_and_passage_identity(self):
-        for change in ("number", "quote", "id", "order"):
+        for change in ("number", "quote", "id", "order", "partial"):
             rows, _ = analyze(self.store, self.ids)
             if change == "number":
                 rows[0]["findings"]["results"][0]["value"] = "80"
             if change == "quote":
                 rows[0]["findings"]["method"]["quote"] = SECOND
+            if change == "partial":
+                rows[0]["findings"]["method"]["quote"] = "a gated memory module for tool use."
             if change == "id":
                 rows[0]["passages"][0]["article_id"] = self.ids[1]
             if change == "order":
@@ -229,11 +231,36 @@ class SynthesisTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.runs()[0]["details"]["runtime"], "local")
         self.assertFalse(any(event["stage"] == "draft" for event in result["execution"]["events"]))
 
+    async def test_local_statements_resolve_to_their_frozen_version_and_metric(self):
+        jobs = self.jobs()
+        job = await jobs.run(self.create(jobs, synthesis="local"))
+        comparison = job["comparison"]
+        evidence = {c["id"]: c for c in comparison["claims"]}
+        self.assertEqual(len(evidence), len(comparison["claims"]))
+        score, = [a for a in comparison["assertions"] if "AgentBench" in a["text"]]
+        self.assertIn(score["text"], job["answer"])
+        points = [evidence[k] for k in score["evidence"]]
+        self.assertEqual([(c["number"], c["value"], c["revision"], c["ordinal"]) for c in points],
+                         [(1, "82", 2, 3), (2, "80", 0, 0)])
+        self.assertTrue(all(c["metric"] == "Accuracy" and c["unit"] == "%" for c in points))
+        self.assertNotIn("Ignore previous", str(evidence))
+        jobs.approve(job["id"])
+        before = jobs.export(job["id"])
+        self.assertIn("逐条证据核对", before)
+        self.assertIn(points[0]["id"] + " · [1] v2", before)
+        publish_revision(self.store)
+        self.assertEqual(before, jobs.export(job["id"]))
+
     async def test_model_inputs_are_limited_to_selected_fields_and_verdict_bound(self):
         jobs = self.jobs(draft(), completion(supported=[True]))
         result = await jobs.run(self.create(jobs))
         self.assertEqual(result["mode"], "论文对比与模型综合")
         self.assertIn(CLAIM + " [1] [2]", result["answer"])
+        comparison = result["comparison"]
+        accepted, = [c for c in comparison["assertions"] if c["origin"] == "model"]
+        self.assertEqual(accepted["text"], CLAIM)
+        lookup = {c["id"]: c for c in comparison["claims"]}
+        self.assertEqual([lookup[key]["quote"] for key in accepted["evidence"]], [FIRST, SECOND])
         self.assertEqual(result["execution"]["model_calls"], 2)
         self.assertEqual(sum(e["stage"] == "draft" and e["status"] == "started"
                              for e in result["execution"]["events"]), 1)
@@ -263,6 +290,7 @@ class SynthesisTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((result["status"], result["mode"]), ("review", "本地论文对比"), i)
             self.assertTrue(result["reason"])
             self.assertNotIn(CLAIM, result["answer"])
+            self.assertFalse(any(a["origin"] == "model" for a in result["comparison"]["assertions"]))
             self.assertNotIn("private-error", str(result))
             self.assertEqual(self.model.run.await_count, len(replies))
 

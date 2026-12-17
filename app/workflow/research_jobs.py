@@ -453,13 +453,15 @@ class ResearchJobs:
                     hits = len(comparison["papers"])
                 else:
                     candidate = json.loads(plan.draft)
-                    answer = paper_comparison.summarize(comparison)
+                    answer, assertions = paper_comparison.summary_with_evidence(comparison)
                     if candidate.get("summary") != answer:
                         raise paper_comparison.ComparisonError("本地对比草稿与冻结的资料不一致，请新建任务")
                     extra = reason = ""
                     if plan.synthesis == "model":
-                        extra, reason = await paper_synthesis.verify(
+                        extra, reason, accepted = await paper_synthesis.verify(
                             self.assistant, execution, comparison, candidate)
+                        assertions.extend(accepted)
+                    comparison["assertions"] = assertions
                     if extra:
                         answer += "\n\n模型综合（已核验引文）\n" + extra
                     mode = "论文对比与模型综合" if extra else "本地论文对比"

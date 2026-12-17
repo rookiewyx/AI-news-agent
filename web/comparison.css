@@ -105,6 +105,25 @@
 .compare-quote blockquote {
   padding: 0 11px; border-left: 3px solid #dae8c7; margin: 7px 0; white-space: pre-wrap; line-height: 1.65;
 }
+.claim-index, .compare-protocols {
+  background: #fbfcf8; padding: 11px 13px; margin: 14px 0; border-radius: 10px;
+  border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.claim-index summary, .compare-protocols summary { color: #365634; font-weight: 650; cursor: pointer; }
+.claim-statement, .protocol-pair, .claim-matches > .compare-quote {
+  padding: 10px 0; border-top: 1px solid var(--line);
+}
+.claim-statement summary { font-size: .91rem; color: var(--ink); line-height: 1.65; }
+.claim-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }
+.claim-filters input, .claim-filters select {
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  background: #fff; color: var(--ink); font-size: .87rem;
+}
+.claim-filters input { flex: 3 1 175px; width: 100%; min-width: 0; }
+.claim-filters select { flex: 1 1 110px; }
+.protocol-pair { display: grid; gap: 4px; }
+.protocol-pair .compare-jump, .claim-index .compare-jump { white-space: normal; overflow-wrap: anywhere; }
+.claim-count { display: block; padding-bottom: 8px; }
 @media (max-width: 550px) {
   .compare-picker { padding: 8px 9px; }
   .compare-actions { gap: 7px; }

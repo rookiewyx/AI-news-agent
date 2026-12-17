@@ -10,6 +10,26 @@ def passage(ordinal, section, text):
 
 
 class PaperExtractTests(TestCase):
+    def test_limitations_must_not_come_from_motivation_or_optimizer_configuration(self):
+        for sentence in ("These limitations motivate a new framework.",
+                         "Existing memory retrieval methods fail to transfer to other tasks.",
+                         "Gradients are limited to the router parameters.",
+                         "我们克服了已有方法的局限。"):
+            self.assertIsNone(extract("", [passage(1, "Introduction", sentence)])["limitation"])
+        own = "Our study focuses on text-only inputs."
+        result = extract("The model cannot answer in French.", [passage(1, "Limitation", own)])
+        self.assertEqual(result["limitation"]["quote"], own)
+        mixed = "We propose a new verifier. Our verifier cannot check provenance. We achieve F1 of 83%."
+        result = extract("", [passage(2, "5 Related work and limitations", mixed)])
+        self.assertEqual(result["limitation"]["quote"], "Our verifier cannot check provenance.")
+        self.assertIsNone(result["method"])
+        self.assertFalse(result["results"])
+        main = "A major limitation is the lack of multilingual training data."
+        self.assertEqual(extract("", [passage(1, "PDF 正文", main)])["limitation"]["quote"], main)
+        named = "Rival cannot verify authorship. Atlas cannot recognize images."
+        result = extract("", [passage(1, "Related Work & Limitations", named)], title="Atlas: A new tool")
+        self.assertEqual(result["limitation"]["quote"], "Atlas cannot recognize images.")
+
     def test_pass_cutoff_is_not_accuracy(self):
         result, = extract("On HumanEval, we achieve 87% pass@5 accuracy.", [])["results"]
         self.assertEqual((result["metric"], result["value"], result["dataset"]), ("Pass@5", "87", "HumanEval"))

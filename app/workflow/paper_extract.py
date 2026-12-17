@@ -12,6 +12,15 @@ _SKIP = re.compile(r"\b(?:references|bibliography|related work|acknowledg\w*|pri
 _METHOD_SECTION = re.compile(r"\b(?:methods?|methodology|approach|architecture|proposed model)\b|方法|架构|模型设计", re.I)
 _RESULT_SECTION = re.compile(r"\b(?:results?|evaluation|experiments?|performance)\b|实验|评估|结果", re.I)
 _LIMIT_SECTION = re.compile(r"\b(?:limitations?|weaknesses|shortcomings)\b|局限|不足之处", re.I)
+_MIXED_LIMIT_SECTION = re.compile(r"^(?:\d+(?:\.\d+)*\.?\s+)?related work (?:and|&) limitations?$", re.I)
+_LIMIT_SUBJECT = re.compile(
+    r"\b(?:we|our|it|this|the (?:model|approach|method|system|framework|study|algorithm)|"
+    r"(?:one|a) (?:(?:major|key|important|primary|main) )?(?:limitation|drawback)|limitations? (?:include|of our))\b"
+    r"|本研究|本文|本方法|我们|该模型|该方法|主要局限|局限在于", re.I)
+_BACKGROUND_LIMIT = re.compile(
+    r"\b(?:existing|prior|previous|earlier|conventional)\b.{0,55}\b(?:methods?|studies|works?|systems?|models?)\b"
+    r"|\b(?:these|such|those) (?:limitations?|drawbacks?)\b|\b(?:address|overcome|mitigate)\w* (?:the )?limitations?\b"
+    r"|已有方法|现有(?:研究|系统|方法|模型)|这些局限|克服.{0,8}局限", re.I)
 _TRAINING_CONFIG = re.compile(
     r"\b(?:batch size|learning rate|epochs?|training steps|warmup steps)\b|批大小|学习率|训练轮次|训练步数", re.I)
 _METHOD = re.compile(
@@ -133,6 +142,11 @@ def _numbers(sentence, metrics):
         yield dict(metric=name, value=number["value"], unit=unit, dataset=dataset)
 
 
+def whole_sentence(text, quote):
+    """Keep qualifiers such as negation on the same terms used for extraction."""
+    return any(sentence.strip() == quote for sentence in _SENTENCE.split(text))
+
+
 def valid_measurement(fact: dict) -> bool:
     """Rebind all four labels as a tuple. The caller separately checks the source and excerpt."""
     quote = fact.get("quote")
@@ -142,17 +156,21 @@ def valid_measurement(fact: dict) -> bool:
     return all(v == "" for v in fields.values()) or fields in _numbers(quote, _METRIC.finditer(quote))
 
 
-def extract(summary: str, passages: Iterable[dict]) -> dict:
+def extract(summary: str, passages: Iterable[dict], *, title="") -> dict:
     """Prefer full text for each field. Ordinal zero denotes the supplied abstract."""
     best = {"method": None, "limitation": None}
     results = []
     observed = {}
+    # In a mixed related-work section, require attribution to this study.
+    # Only trust an explicit, short name from the title.
+    named = re.match(r"^([A-Za-z][A-Za-z0-9_-]{2,39})\s*[:：]", title)
 
     def key_for(row):
         return row["dataset"], row["metric"], row["unit"]
 
     def consider(text, section, ordinal):
-        if _SKIP.search(section):
+        mixed = bool(_MIXED_LIMIT_SECTION.fullmatch(section.strip()))
+        if _SKIP.search(section) and not mixed:
             return
         method = bool(_METHOD_SECTION.search(section))
         limitation = bool(_LIMIT_SECTION.search(section))
@@ -170,15 +188,26 @@ def extract(summary: str, passages: Iterable[dict]) -> dict:
             metrics = list(_METRIC.finditer(quote))
             for key, heading, signal in (("method", method, _METHOD), ("limitation", limitation, _LIMIT)):
                 explicit = bool(signal.search(quote))
+                if mixed:
+                    own = re.match(r"^(?:we|our|this (?:work|paper|study))\b", quote, re.I)
+                    if key != "limitation" or not explicit or not (own or named and quote.startswith(named[1] + " ")):
+                        continue
+                if key == "limitation":
+                    # Background criticism, motivation and optimizer constraints are often false positives.
+                    if _BACKGROUND_LIMIT.search(quote) or (not heading and not _LIMIT_SUBJECT.search(quote)):
+                        continue
                 if key == "method" and _TRAINING_CONFIG.search(quote) and not re.search(
                         r"\b(?:propose|introduce|design|develop)\b|提出|设计|引入", quote, re.I):
                     continue
                 if prior or not (explicit or (heading and not finding and not metrics and len(quote) >= 16)):
                     continue
-                # A section heading alone is weaker than an explicit statement in the abstract.
                 rank = base + 24 * explicit + 2 * heading
+                if key == "limitation" and heading:
+                    rank += 26
                 if not best[key] or best[key][0] < rank:
                     best[key] = (rank, fact)
+            if mixed:
+                continue
             measured = bool(_QUANTIFIED.search(quote) and (finding or _OUTCOME.search(quote) or metrics))
             if not (metrics or finding or measured) or (prior and not finding):
                 continue

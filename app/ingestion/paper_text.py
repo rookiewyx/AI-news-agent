@@ -1,5 +1,6 @@
 """On-demand arXiv full text. The parser takes bytes via stdin and never opens the app DB."""
 import asyncio
+from collections import Counter
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -11,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 from urllib.parse import quote
 
 
@@ -64,7 +66,7 @@ _TABLE_LOCATION = re.compile(
     rf"第 ([1-9][0-9]{{0,3}}) (段|页) · 表头 ([1-9][0-9]{{0,3}}) · 列长 "
     rf"([1-9][0-9]{{0,2}}(?:/[1-9][0-9]{{0,2}}){{1,{_MAX_COLUMNS - 1}}})")
 _FIRST_COLUMN = re.compile(
-    r"(?:models?|methods?|approach(?:es)?|systems?|data ?sets?|benchmarks?|tasks?|metrics?|agents?|"
+    r"(?:models?|methods?|approach(?:es)?|systems?|data ?sets?|benchmarks?|tasks?|metrics?|agents?|procedures?|decision rules?|决策规则|"
     r"algorithms?|architecture|split|settings?|模型|方法|系统|数据集|基准|任务|指标|智能体|算法|划分|设置)"
     r"(?=\s|\||$)", re.I)
 
@@ -275,16 +277,95 @@ def _aligns(left, right):
     return len(left) == len(right) and all(max(a, c) < min(b, d) for (a, b), (c, d) in zip(left, right))
 
 
-def _pdf_page(content, number, page):
-    base, fragment = f"第 {number} 页", f"page={number}"
-    text = page.extract_text()
-    if content.size + len(_plain(text)) > MAX_CHARS:
+class _PageText(NamedTuple):
+    lines: list[str]
+    columns: dict[int, tuple[str, str, float, float, float]]
+    edges: tuple[str, str]
+    size: int
+
+
+def _margin(label, y, top, number):
+    # Require a literal match across pages for running text. A printed page number
+    # is eligible only at the bottom when it matches the actual PDF page index.
+    if (top and not .93 <= y <= 1) or (not top and not 0 <= y <= .07):
+        return ""
+    if not top and label == str(number):
+        return "folio"
+    if (8 <= len(label) <= 96 and label[0].isalpha() and not label.endswith((".", "?", "!"))
+            and not _FIRST_COLUMN.match(label) and not _pdf_columns(label)[0]):
+        return ("top:" if top else "bottom:") + label
+    return ""
+
+
+def _pdf_read(page, number, remaining):
+    """Trust coordinates only for upright runs that agree with the extracted line."""
+    positions = [[]]
+    observed = 0
+
+    def measure(text, cm, tm, _font, _size):
+        nonlocal observed
+        if observed > remaining:
+            return
+        multiline = "\n" in text.strip()
+        for i, part in enumerate(text.split("\n")):
+            if i and positions[-1]:
+                positions.append([])
+            part = _plain(part)
+            if not part:
+                continue
+            observed += len(part)
+            if observed > remaining:
+                # Nested PDF objects can replay text to the visitor. Only charge the
+                # actual page text below, and stop recording ambiguous coordinates.
+                positions.clear()
+                return
+            if len(positions[-1]) > 2:
+                continue  # Already ineligible for either a running label or a pair of columns.
+            if (page.rotation or cm[1] or cm[2] or tm[1] or tm[2] or multiline
+                    or min(cm[0], cm[3], tm[0], tm[3]) <= 0):
+                positions[-1].append(("", -1, -1))
+                continue
+            box = page.cropbox
+            x = (tm[4] * cm[0] + cm[4] - float(box.left)) / max(1, float(box.width))
+            y = (tm[5] * cm[3] + cm[5] - float(box.bottom)) / max(1, float(box.height))
+            positions[-1].append((part, x, y))
+
+    text = page.extract_text(visitor_text=measure)
+    size = len(_plain(text))
+    if size > remaining:
         raise _LimitExceeded
     lines = [s for s in text.splitlines() if s.strip()]
+    runs = [p for p in positions if p]
+    columns, edges = {}, ["", ""]
+    if len(runs) == len(lines) and len(lines) >= 3:
+        for i, parts in enumerate(runs):
+            if " ".join(p[0] for p in parts) != _plain(lines[i]):
+                continue
+            if len(parts) == 1 and i in (0, len(lines) - 1):
+                edges[0 if i == 0 else 1] = _margin(lines[i].strip(), parts[0][2], i == 0, number)
+            elif len(parts) == 2 and len(lines[i]) <= CHUNK_SIZE:
+                (left, x1, y1), (right, x2, y2) = parts
+                if (.02 <= x1 <= .22 and .46 <= x2 <= .68 and .32 <= x2 - x1 <= .56
+                        and 0 < y1 < 1 and abs(y1 - y2) < .004 and "|" not in lines[i]
+                        and all(len(re.findall(r"[^\W\d_]{2,}", col)) >= 3 for col in (left, right))):
+                    columns[i] = (left, right, x1, x2, y1)
+    return _PageText(lines, columns, tuple(edges), size)
+
+
+def _pdf_prose(lines):
+    # A discretionary soft hyphen at an actual line break isn't a lexical hyphen.
+    # Preserve literal hyphens. Don't join across digits or uppercase identifiers.
+    return re.sub(r"(?<=[a-z])(-|\u00ad)[ \t]*\n[ \t]*(?=[a-z])",
+                  lambda match: "-" if match[1] == "-" else "", "\n".join(lines))
+
+
+def _pdf_page(content, number, page, *, parsed=None, repeated=()):
+    base, fragment = f"第 {number} 页", f"page={number}"
+    parsed = parsed or _pdf_read(page, number, MAX_CHARS - content.size)
+    lines = parsed.lines
+    begin = int(parsed.edges[0] in repeated)
+    end = len(lines) - int(parsed.edges[1] in repeated)
     candidates = [s for s in lines if len(s) <= CHUNK_SIZE and _FIRST_COLUMN.match(s.lstrip(" \t|"))]
-    if not candidates:
-        content.add("PDF 正文", base, text, fragment)
-        return
     if any("|" not in s and len(s.split()) > 1 and not _pdf_columns(s)[0] for s in candidates):
         # Positioned PDF cells often become single spaces in plain extraction.
         # Only recover spacing when layout agrees on the exact text and order.
@@ -296,21 +377,56 @@ def _pdf_page(content, number, page):
         except Exception:
             pass  # Plain page text remains usable if this PDF cannot be rendered in layout mode.
 
+    # Separate sustained rows of two prose columns from tables and spanning text.
+    # Keep each column in its own passage, even when the last sentence is unfinished.
+    start = i = begin
+    while i < end:
+        if i not in parsed.columns:
+            i += 1
+            continue
+        first = i
+        _, _, left, right, y = parsed.columns[i]
+        i += 1
+        while i < end and i in parsed.columns:
+            _, _, x1, x2, below = parsed.columns[i]
+            if abs(x1 - left) > .025 or abs(x2 - right) > .025 or not .005 < y - below < .045:
+                break
+            y = below
+            i += 1
+        if i - first >= 3:
+            _pdf_block(content, base, fragment, lines[start:first])
+            for col, label in enumerate(("左栏", "右栏")):
+                column = [parsed.columns[row][col] for row in range(first, i)]
+                content.add("PDF 正文", f"{base} · {label}", _pdf_prose(column), fragment)
+            start = i
+    _pdf_block(content, base, fragment, lines[start:end])
+
+
+def _pdf_block(content, base, fragment, lines):
+    if not any(_FIRST_COLUMN.match(line.lstrip(" \t|")) for line in lines):
+        content.add("PDF 正文", base, _pdf_prose(lines), fragment)
+        return
     header = None
     pending = []
     for line in lines:
         cells, gaps = _pdf_columns(line) if len(line) <= CHUNK_SIZE else ([], None)
         if cells and _FIRST_COLUMN.fullmatch(cells[0]) and _labels(cells):
-            content.add("PDF 正文", base, " ".join(pending), fragment)
+            content.add("PDF 正文", base, _pdf_prose(pending), fragment)
             pending.clear()
             header = (len(content.parts) + 1, len(cells), gaps)
+        elif (header and header[0] == len(content.parts) and len(cells) == header[1]
+              and _aligns(header[2], gaps) and all(re.fullmatch(r"[-─━]{3,}", cell) for cell in cells)):
+            # A single aligned rule directly under the header carries no values.
+            content.add("PDF 正文", base + _UNBOUND_ROW, line, fragment)
+            continue
         elif (not header or len(cells) != header[1] or not _aligns(header[2], gaps)
+              or re.fullmatch(r"[-─━]{3,}", cells[0])
               or not any(c.isdigit() for c in line)):
             pending.append(line)
             header = None
             continue
         content.add("PDF 正文", _table_location(base, header[0], cells), line, fragment)
-    content.add("PDF 正文", base, " ".join(pending), fragment)
+    content.add("PDF 正文", base, _pdf_prose(pending), fragment)
 
 
 def _parse(fmt, payload):
@@ -325,8 +441,15 @@ def _parse(fmt, payload):
     if len(reader.pages) > MAX_PAGES:
         raise _LimitExceeded
     content = _Passages()
+    pages, counts, remaining = [], Counter(), MAX_CHARS
     for number, page in enumerate(reader.pages, 1):
-        _pdf_page(content, number, page)
+        parsed = _pdf_read(page, number, remaining)
+        remaining -= parsed.size
+        pages.append(parsed)
+        counts.update(edge for edge in parsed.edges if edge)
+    repeated = {edge for edge, count in counts.items() if count >= 3}
+    for number, parsed in enumerate(pages, 1):
+        _pdf_page(content, number, reader.pages[number - 1], parsed=parsed, repeated=repeated)
     return content.parts
 
 
