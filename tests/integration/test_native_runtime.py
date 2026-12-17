@@ -150,17 +150,101 @@ class NativeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("强化学习", result["answer"])
         self.assertIn("补查", result["reason"])
 
+    async def test_joint_answer_withheld_until_one_repair_and_reaudit(self):
+        second = dict(CLAIM, text="还涉及冷启动数据。")
+        async def handler(body):
+            step = len(self.requests)
+            if step == 1:
+                return httpx.Response(200, json=completion(json.dumps({"claims": [CLAIM]})))
+            if step == 2:
+                return httpx.Response(200, json=completion('{"supported":[true],"answers_question":false}'))
+            if step == 3:
+                self.assertNotIn("tools", body)
+                return httpx.Response(200, json=completion(json.dumps({"claims": [second]})))
+            self.assertEqual(step, 4)
+            self.assertEqual(len(json.loads(body["messages"][-1]["content"])["claims"]), 2)
+            return httpx.Response(200, json=completion('{"supported":[true,true],"answers_question":true}'))
+
+        assistant = Assistant(self.store, await self.runtime(handler))
+        events = []
+        async for event in assistant.stream(Question(question="DeepSeek-R1 涉及什么方法和数据？")):
+            if event["event"] == "token":
+                self.assertEqual(len(self.requests), 4)
+            events.append(event)
+        result = events[-1]["result"]
+        self.assertIn(CLAIM["text"], result["answer"])
+        self.assertIn(second["text"], result["answer"])
+        self.assertEqual(len(self.requests), 4)
+
+    async def test_still_off_topic_after_joint_audit_never_emits_pending_facts(self):
+        async def handler(body):
+            step = len(self.requests)
+            if step in (1, 3):
+                item = CLAIM if step == 1 else dict(CLAIM, text="涉及冷启动。")
+                return httpx.Response(200, json=completion(json.dumps({"claims": [item]})))
+            self.assertIn(step, (2, 4))
+            verdict = {"supported": [True] * (step // 2), "answers_question": False}
+            return httpx.Response(200, json=completion(json.dumps(verdict)))
+
+        assistant = Assistant(self.store, await self.runtime(handler), limits=ExecutionLimits(tools=0))
+        events = [e async for e in assistant.stream(Question(question="DeepSeek-R1 的训练耗时是多少？"))]
+        self.assertEqual(len(self.requests), 4)
+        self.assertFalse(events[-1]["result"]["evidence"])
+        self.assertNotIn("冷启动", json.dumps(events, ensure_ascii=False))
+
+    async def test_native_search_receives_the_same_host_engines_only_in_process(self):
+        from app.retrieval.vector_index import VectorIndex
+        from app.retrieval.reranker import Reranker
+        self.store.vector_index = VectorIndex(self.store.path.parent)
+        self.store.reranker = Reranker(self.store.path.parent, "off")
+
+        async def handler(body):
+            self.assertNotIn("vector_index", json.dumps(body))
+            self.assertNotIn("reranker", json.dumps(body))
+            return httpx.Response(200, json=completion('{"claims":[]}'))
+
+        assistant = Assistant(self.store, await self.runtime(handler))
+        with patch("app.agent.openai_runtime.Store", wraps=Store) as constructor:
+            await assistant.run(Question(question="DeepSeek-R1"))
+        self.assertTrue(constructor.call_args.kwargs["read_only"])
+        self.assertIs(constructor.call_args.kwargs["vector_index"], self.store.vector_index)
+        self.assertIs(constructor.call_args.kwargs["reranker"], self.store.reranker)
+
+    async def test_fast_route_has_no_tools_and_invalid_binding_forces_audit(self):
+        for invalid in (False, True):
+            self.requests.clear()
+            async def handler(body):
+                self.assertNotIn("tools", body)
+                if len(self.requests) == 1:
+                    claims = [CLAIM] + ([dict(CLAIM, references=[])] if invalid else [])
+                    return httpx.Response(200, json=completion(json.dumps({"claims": claims})))
+                if len(self.requests) == 2:
+                    return httpx.Response(200, json=completion('{"supported":[true],"answers_question":true}'))
+                return httpx.Response(200, json=completion('{"claims":[]}'))
+            assistant = Assistant(self.store, await self.runtime(handler), fast_rag=True)
+            original = assistant._research_search
+            def search(plan, hybrid, diagnostics):
+                rows = original(plan, hybrid, diagnostics)
+                diagnostics.update(high_confidence=True)
+                return rows
+            with patch.object(assistant, "_research_search", side_effect=search):
+                result = await assistant.run(Question(question="DeepSeek-R1 涉及什么？"))
+            self.assertEqual(result["mode"], "模型回答")
+            self.assertEqual(len(self.requests), 3 if invalid else 1)
+
     async def test_unrelated_supported_fact_is_not_streamed_or_cited(self):
         async def handler(body):
             if len(self.requests) == 1:
                 return httpx.Response(200, json=completion(json.dumps({"claims": [CLAIM]})))
+            if len(self.requests) == 3:
+                return httpx.Response(200, json=completion('{"claims":[]}'))
             self.assertIn("answers_question", body["messages"][0]["content"])
             return httpx.Response(200, json=completion('{"supported":[true],"answers_question":false}'))
 
         assistant = Assistant(self.store, await self.runtime(handler), limits=ExecutionLimits(tools=0))
         events = [e async for e in assistant.stream(Question(question="DeepSeek-R1 的训练耗时是多少？"))]
         result = events[-1]["result"]
-        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(len(self.requests), 3)
         self.assertEqual(result["evidence"], [])
         self.assertNotIn("强化学习", json.dumps(events, ensure_ascii=False))
         self.assertIn("没有直接回答", result["answer"])

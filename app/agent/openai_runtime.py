@@ -121,7 +121,8 @@ class OpenAICompatibleRuntime:
     async def run(self, system, prompt, *, database=None, demo=False, evidence=None, on_tool=None,
                   max_tokens=4096, timeout=TURN_TIMEOUT, scope: RetrievalScope | None = None,
                   meter=None, tool_limit=None, context_remaining=None, allow_saved=False, saved_target="",
-                  operation="draft", token_budget=None, on_text=None, json_output=False):
+                  operation="draft", token_budget=None, on_text=None, json_output=False,
+                  vector_index=None, reranker=None):
         meter = meter or InvocationMeter()
         if self.configuration_error:
             _fail(meter, "request")
@@ -145,7 +146,8 @@ class OpenAICompatibleRuntime:
         try:
             async with asyncio.timeout(timeout):
                 if database is not None:
-                    store = await asyncio.to_thread(Store, database, read_only=True)
+                    store = await asyncio.to_thread(Store, database, read_only=True,
+                                                    vector_index=vector_index, reranker=reranker)
                     tools = ResearchTools(store, demo, model_sources(evidence or [], saved=allow_saved),
                                           scope=scope, allow_saved=allow_saved, saved_target=saved_target,
                                           limit=MAX_CALLS if tool_limit is None else tool_limit,

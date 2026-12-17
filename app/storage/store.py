@@ -416,7 +416,7 @@ class Store:
         keys = terms(query) if query.strip() else []
         if query.strip() and not keys:
             return []
-        use_vectors = bool(keys and hybrid and self.vector_index and not self.read_only)
+        use_vectors = bool(keys and hybrid and self.vector_index)
         if keys and hybrid and not use_vectors:
             stats["fallback"] = "dense_disabled"
         # For queries, fuse and rerank the candidate window before slicing the page.

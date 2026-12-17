@@ -75,6 +75,31 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(len(self.store.find(**request)), 1)
         self.assertFalse(diagnostics["dense_rejected"])
 
+    def test_read_only_tool_shares_only_a_complete_index_and_preserves_semantic_hits(self):
+        from app.tools.research_tools import ResearchTools, RetrievalScope
+        from app.agent.assistant import Assistant
+        self.save(article(1, "unrelated words"))
+        reader = Store(self.store.path, read_only=True, vector_index=self.index)
+        with self.assertRaises(RuntimeError):
+            reader.prepare_index()
+        query = {"query": "跨语言查询", "days": 0}
+        signals = {}
+        self.assertFalse(reader.find(demo=False, diagnostics=signals, **query))
+        self.assertEqual(signals["fallback"], "index_warming")
+        self.assertFalse(self.encoded)
+        self.store.prepare_index()
+        self.encoded.clear()
+        tools = ResearchTools(reader, False)
+        result = tools.execute("search_news", query)
+        self.assertEqual(self.encoded, [query["query"]])
+        self.assertEqual(result.code, "ok")
+        self.assertTrue(tools.batches[0]["semantic"])
+        self.assertNotIn(query["query"], str(tools.trace))
+        state = dict(target="原问题", scope=RetrievalScope(demo=False), policy_id="standard", evidence=[])
+        self.assertEqual(Assistant._checked_batches(state, [], tools.evidence, tools.batches), tools.evidence)
+        self.assertFalse(Assistant._checked_batches(state, [], tools.evidence,
+                                                    [dict(tools.batches[0], semantic=False)]))
+
     def test_child_search_returns_exact_parent_and_invalidates_on_reparse(self):
         from app.ingestion import paper_text
         from app.ingestion.catalog import ARXIV_SOURCE

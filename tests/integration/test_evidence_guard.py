@@ -44,6 +44,32 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard_rows(query, [first, second, article("a paper")]), [first, second])
         self.assertEqual(guard_rows("Orion-R3", [article("Orion R3")]), [article("Orion R3")])
 
+    def test_semantic_coverage_reserves_one_slot_per_identity_and_preserves_rank(self):
+        from app.retrieval.retrieval_policy import apply_policy
+        plan = plan_query(Question(question="RAG 与 RLHF 分别用了什么？"), False)
+        rows = [article(s, demo=False) for s in
+                ("RAG", "Learning from people", "RAG methods", "Study", "RAG survey", "RLHF")]
+        stats = {"cross_scores": [4, 3, 2, 1, 0, -1]}
+        self.assertNotIn(rows[1], apply_policy(plan, None, "coverage", rows, dict(stats)))
+        kept = apply_policy(plan, None, "coverage", rows, stats, model_hybrid=True)
+        self.assertEqual(kept, [rows[i] for i in (0, 5, 1, 2, 3)])
+        self.assertEqual((stats["reserved"], stats["filled"]), (2, 3))
+        self.assertNotIn("cross_scores", stats)
+        for partial in (rows[:-1], [*rows[:-1], dict(rows[-1], demo=True)]):
+            self.assertEqual(apply_policy(plan, None, "coverage", partial, {"cross_scores": [9]},
+                                         model_hybrid=True), [])
+        self.assertFalse(guard_rows("RAG 与 RLHF", rows, reserve_and_fill=1))
+        self.assertFalse(guard_rows("StreamKit 1.2", [article("StreamKit 1.20")], reserve_and_fill=5))
+
+    def test_router_keeps_ambiguous_or_precise_questions_on_slow_path(self):
+        from app.agent.assistant import fast_candidate
+        high = dict(high_confidence=True)
+        self.assertTrue(fast_candidate("RAG 的定义是什么？", high))
+        self.assertFalse(fast_candidate("RAG 的定义是什么？", {}))
+        for q in ("样本量多大？", "标准差是什么？", "请给确切值", "先查数据集再查方法", "Orion Lumen"):
+            self.assertFalse(fast_candidate(q, high))
+        self.assertFalse(fast_candidate("比较方法", dict(high, comparison=True)))
+
     def test_alias_targets_and_metrics_are_distinct(self):
         from app.retrieval.evidence_guard import requirements
         a = article("Retrieval Augmented Generation")
@@ -106,12 +132,9 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(Assistant._checked_batches(state, [], rows, [valid]))
 
     def test_verdict_rejects_metric_substitution_and_keeps_legacy_format(self):
-        from app.retrieval.evidence_check import misses_requested_count, read_verdict
+        from app.retrieval.evidence_check import read_verdict
         self.assertEqual(read_verdict('{"supported":[true]}', 1), [True])
         self.assertEqual(read_verdict('{"supported":[true],"answers_question":false}', 1), [False])
-        self.assertTrue(misses_requested_count("测试样本数是多少？", ["成功率为 74.5%。"]))
-        self.assertFalse(misses_requested_count("测试样本数是多少？", ["包含 200 个样本，成功率为 74.5%。"]))
-        self.assertFalse(misses_requested_count("成功率是多少？", ["成功率为 74.5%。"]))
         with self.assertRaises(ValueError):
             read_verdict('{"supported":[true],"answers_question":"true"}', 1)
 

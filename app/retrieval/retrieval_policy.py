@@ -45,10 +45,16 @@ def _narrow(question, rows, subject):
     return rows if matches and COMPARISON.search(question) else matches
 
 
-def check_tools(question, rows, policy_id):
+def ranked_hybrid(stats):
+    """Only use the relaxed screen for a successful semantic ranking."""
+    return bool(not stats.get("fallback") and not stats.get("rerank_fallback")
+                and (stats.get("cross_scores") or any(d is not None for d in stats.get("page_distances", []))))
+
+
+def check_tools(question, rows, policy_id, *, semantic=False):
     features = POLICIES[policy_id]
-    checked = guard_rows(question, rows)
-    if checked and "coverage" in features and COMPARISON.search(question):
+    checked = guard_rows(question, rows, reserve_and_fill=len(rows) if semantic else 0)
+    if not semantic and checked and "coverage" in features and COMPARISON.search(question):
         checked = _diversify(question, rows, checked, len(rows))
     if "precision" in features and (subject := _subject(question)):
         return _narrow(question, checked, subject)
@@ -100,16 +106,21 @@ def _diversify(question, window, accepted, limit):
     return (chosen + [row for row in accepted if row not in chosen])[:limit]
 
 
-def apply_policy(plan, store, policy_id, window, stats, *, limit=5):
+def apply_policy(plan, store, policy_id, window, stats, *, limit=5, model_hybrid=False):
     """Same path for live traffic and replay. No extra model call or wider scope."""
     features = POLICIES[policy_id]
     target = plan.target or plan.semantic
     comparison = bool(COMPARISON.search(target))
-    wide = comparison and "coverage" in features
+    fill = model_hybrid and not plan.scope.saved and ranked_hybrid(stats)
+    wide = (comparison or fill) and "coverage" in features
     rows = window if wide else window[:limit]
     stats.update(policy_id=policy_id, comparison=comparison, extra_reads=0)
-    accepted = guard_rows(target, rows, stats)
-    if wide and accepted:
+    if fill:
+        rows = [row for row in rows if plan.scope.allows(row)]
+        scores = stats.get("cross_scores", [])
+        stats["high_confidence"] = bool(scores and scores[0] >= 0 and rows and rows[0] is window[0])
+    accepted = guard_rows(target, rows, stats, reserve_and_fill=limit if fill else 0)
+    if wide and not fill and accepted:
         candidates = _diversify(target, rows, accepted, limit)
         # Re-check that truncating the broader page didn't discard a required identifier.
         req = requirements(target)
@@ -140,13 +151,14 @@ def apply_policy(plan, store, policy_id, window, stats, *, limit=5):
     return accepted
 
 
-def search(plan, store, policy_id, *, hybrid=True, diagnostics=None):
+def search(plan, store, policy_id, *, hybrid=True, diagnostics=None, model_enabled=False):
     stats = diagnostics if diagnostics is not None else {}
-    wide = "coverage" in POLICIES[policy_id] and COMPARISON.search(plan.target or plan.semantic)
+    model_hybrid = bool(model_enabled and hybrid and store.vector_index and not plan.scope.saved)
+    wide = "coverage" in POLICIES[policy_id] and (model_hybrid or COMPARISON.search(plan.target or plan.semantic))
     window = plan.search(store, hybrid=hybrid, diagnostics=stats, limit=WINDOW if wide else 5, guard=False)
     if policy_id != DEFAULT and (stats.get("rerank_fallback") or
                                  (stats.get("fallback") in ("index_warming", "dense_unavailable") or
                                   (not hybrid and store.vector_index is not None))):
         stats["policy_fallback"] = "backend_changed"
         policy_id = DEFAULT
-    return apply_policy(plan, store, policy_id, window, stats)
+    return apply_policy(plan, store, policy_id, window, stats, model_hybrid=model_hybrid)

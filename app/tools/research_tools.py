@@ -12,6 +12,7 @@ from app.agent.context_size import compact_json, estimate
 from app.ingestion.catalog import normalize_url
 from app.ingestion.paper_text import CHUNK_SIZE
 from app.retrieval.evidence_guard import guard_rows
+from app.retrieval.retrieval_policy import ranked_hybrid
 from app.security.content import risky_evidence
 from app.security.tool_policy import TOOL_POLICIES, granted_tools, tool_risk
 from app.storage.store import Store
@@ -36,6 +37,7 @@ class SearchArgs(_Contract):
 class SearchBatch(_Contract):
     """Private runtime provenance. Never include query arguments in model responses or traces."""
     args: SearchArgs
+    semantic: bool = False
     numbers: list[Annotated[int, Field(ge=1, le=MAX_EVIDENCE)]] = Field(min_length=1, max_length=PAGE_SIZE)
 
 
@@ -337,12 +339,15 @@ class ResearchTools:
         if not allowed:
             return self._result("scope_conflict")
         try:
-            articles = self.store.find(query=args.query, limit=PAGE_SIZE, **allowed.store_filters())
+            signals = {}
+            options = {"diagnostics": signals} if not saved and getattr(self.store, "vector_index", None) else {}
+            articles = self.store.find(query=args.query, limit=PAGE_SIZE, **options, **allowed.store_filters())
         except Exception as exc:
             # Never forward driver errors, paths or input fragments to MCP clients.
             return self._result("store_busy" if is_retryable_store_error(exc) else "store_error")
         try:
-            rows = guard_rows(args.query, articles)
+            semantic = ranked_hybrid(signals)
+            rows = guard_rows(args.query, articles, signals, reserve_and_fill=PAGE_SIZE if semantic else 0)
             if saved and self.saved_target:
                 # A model may refine the query, never replace the user's approved target.
                 rows = guard_rows(self.saved_target, rows)
@@ -350,7 +355,7 @@ class ResearchTools:
             result = self._collect(rows, allowed, trace)
             if len(self.evidence) > prior:
                 numbers = [item.number for item in result.evidence] + result.reused_numbers
-                self.batches.append(SearchBatch(args=args, numbers=numbers).model_dump())
+                self.batches.append(SearchBatch(args=args, numbers=numbers, semantic=semantic).model_dump(exclude_defaults=True))
             return result
         except (KeyError, ValueError, TypeError, AttributeError):
             return self._result("invalid_output")

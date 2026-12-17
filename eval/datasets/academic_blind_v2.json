@@ -1,0 +1,627 @@
+{
+  "version": "academic_blind_v2",
+  "scope": "Parsed public arXiv HTML paragraphs. Gold pairs are paper number and original ordinal. The task is closed-book with respect to this corpus.",
+  "models": [
+    "CoEvo-Mem: Co-Evolving Retrieval Policy and Memory Bank for LLM Agents",
+    "EvoMemState: Evolving Memory State for Personal Agents",
+    "Multi-Agent Harness Optimization Across Node, Edge, and Graph",
+    "EvidenceTree: An Auditable Confirmation Harness for Adaptive Scientific Agents"
+  ],
+  "sources": [
+    {
+      "url": "https://arxiv.org/abs/2608.01739v2",
+      "excerpt": "As memories accumulate across tasks and sessions, the performance of long-term LLM agents depends jointly on query-specific retrieval and continual memory refinement.",
+      "document_sha256": "ecddb0ef8cda64aa0468143cce1f86f3ef0403c5cd88005692618f7bee346d51",
+      "passages": [
+        {
+          "ordinal": 166,
+          "section": "A.4 Hybrid Retrieval and Time Expansion",
+          "locator": "第 163 段",
+          "text": "Every sanitized rewrite creates an independent ranked list. Dense lists use cosine similarity between rewrite and memory-description embeddings. Sparse lists use BM25 over memory keywords; when SR-QR returns an explicit keyword set, the same set is used for all sparse rewrites. As a bounded implementation of the main-text candidate pool, the retriever first requests up to b_{k}=\\min\\{N,\\max(3k,10)\\} candidates per rewrite, where N is a benchmark-specific candidate cap fixed by the task configuration. Let \\mathcal{L}_{t,a,i} be list i on route a\\in\\{d,s\\}, and let N_{a} be the number of nonempty lists actually returned on route a. For a candidate pool \\mathcal{P}, define the normalized route-specific reciprocal-rank score G_{t,a} and fused score S_{t} as",
+          "url": "https://arxiv.org/html/2608.01739v2#A1.SS4.p1.2"
+        },
+        {
+          "ordinal": 170,
+          "section": "A.4 Hybrid Retrieval and Time Expansion",
+          "locator": "第 167 段",
+          "text": "Let \\mathcal{P}_{t}^{(0)} be the union of all dense and sparse rewrite lists, and let \\mathcal{K}_{t}=\\operatorname{TopK}_{k}(S_{t}(\\cdot;\\mathcal{P}_{t}^{(0)})). The system augments this initial pool with the incoming and outgoing Time neighbors of the seeds:",
+          "url": "https://arxiv.org/html/2608.01739v2#A1.SS4.p2.2"
+        },
+        {
+          "ordinal": 206,
+          "section": "A.9 Failure Semantics and State Integrity",
+          "locator": "第 203 段",
+          "text": "• Invalid SR-QR output falls back to the original query on both routes with a uniform prior.",
+          "url": "https://arxiv.org/html/2608.01739v2#A1.I1.i1"
+        },
+        {
+          "ordinal": 209,
+          "section": "A.9 Failure Semantics and State Integrity",
+          "locator": "第 206 段",
+          "text": "• Invalid metadata diagnosis or repair output leaves the stored content, graph structure, and learned utility unchanged.",
+          "url": "https://arxiv.org/html/2608.01739v2#A1.I1.i4"
+        },
+        {
+          "ordinal": 212,
+          "section": "B.1 Benchmarks and Metrics",
+          "locator": "第 209 段",
+          "text": "We evaluate seven benchmark families with their task-native interfaces. Each reported unit is held out, and evaluation outcomes never update the router or memory state.",
+          "url": "https://arxiv.org/html/2608.01739v2#A2.SS1.p1.1"
+        },
+        {
+          "ordinal": 213,
+          "section": "B.1 Benchmarks and Metrics",
+          "locator": "第 210 段",
+          "text": "• LifelongAgentBench (LLAB), OS interaction evaluates multi-step operating-system planning across sessions. Tasks run in the benchmark environment, with terminal-state success and the MemQ cap of 15 agent steps.",
+          "url": "https://arxiv.org/html/2608.01739v2#A2.I1.i1"
+        },
+        {
+          "ordinal": 274,
+          "section": "B.6 Evaluation and Decoding",
+          "locator": "第 271 段",
+          "text": "Answer generation is deterministic for LoCoMo, LongMemEval, BFCL, LiveCodeBench, LLAB, and MMMU. GPQA alone trains with temperature 1.0 and top-p=0.95, then uses temperature zero for validation and test. LiveCodeBench uses a 10,000-token cap and six-second test timeout; BFCL defaults to its non-thinking template while also evaluating the thinking template.",
+          "url": "https://arxiv.org/html/2608.01739v2#A2.SS6.p2.1"
+        }
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2611.03743v2",
+      "excerpt": "Long-term memory enables large language model (LLM) agents to provide continuous personalized assistance by retaining user information across interactions.",
+      "document_sha256": "aaaffd37953e5fad5e61e7ae4aff1a834e52b3900a9f3f2c646af3d8ab2abbe4",
+      "passages": [
+        {
+          "ordinal": 112,
+          "section": "4.5 Ablation Study (Q4)",
+          "locator": "第 109 段",
+          "text": "Obs.6. Composing related records strengthens state evidence. Removing relational state reduces MemSyco-Bench and the MemTrapBench score by 8.9% and 6.4%, respectively. The losses on LoCoMo-Refined and LoCoMo are smaller, at 2.5% and 0.3%. These larger losses on memory-use tasks suggest that related updates and conflicts are particularly valuable for interpreting retrieved records before applying them to the response.",
+          "url": "https://arxiv.org/html/2611.03743v2#S4.SS5.p2.1"
+        },
+        {
+          "ordinal": 180,
+          "section": "Seed retrieval and relation traversal.",
+          "locator": "第 176 段",
+          "text": "Given request q, embedding similarity retrieves K Persistent Facts as seeds. Because a seed may have been updated, contradicted, or constrained by other facts, relation traversal expands the initial set:",
+          "url": "https://arxiv.org/html/2611.03743v2#A2.SS4.SSS0.Px1.p1.1"
+        },
+        {
+          "ordinal": 216,
+          "section": "C.4 Efficiency Analysis",
+          "locator": "第 212 段",
+          "text": "EvoMemState achieves the highest hit rate of 0.816 with an average context of 565 tokens. MemoryBank retains dialogue history and layered summaries, while A-MEM represents interactions as linked contextual notes. Both reach 0.789 with 816 and 1,440 tokens, respectively. Our context is 30.8% shorter than MemoryBank’s and 60.8% shorter than A-MEM’s, while recovering gold evidence for a larger proportion of questions.",
+          "url": "https://arxiv.org/html/2611.03743v2#A3.SS4.p2.1"
+        },
+        {
+          "ordinal": 243,
+          "section": "C.6 Memory Structure Statistics",
+          "locator": "第 239 段",
+          "text": "To characterize the granularity and organization of personal memory, Figure 12 reports statistics on MemSyco-Bench. The three panels show average record counts, average edge counts, and memory density, measured as records per thousand characters. Edge counts include concept and memory relations in our ontology and links among notes in A-MEM. Flat stores use record counts as an edge count proxy. Higher density indicates shorter records. Density is estimated from retrieved records and context length for NaiveRAG, Mem0, and LightMem, and computed directly from stored records for the remaining methods.",
+          "url": "https://arxiv.org/html/2611.03743v2#A3.SS6.p1.1"
+        },
+        {
+          "ordinal": 261,
+          "section": "D.1 Training Data Construction",
+          "locator": "第 257 段",
+          "text": "To train the Memory State Evolution Policy to generate a Reasoning State from a request and its relevant Relational State, we construct approximately 60K question–memory training instances from FEVER (Thorne et al., 2018), SciFact (Wadden et al., 2020), and PersonaMem (Jiang et al., 2025). For objective questions, we convert the fact-verification tasks in FEVER and SciFact into question-answering instances with supporting evidence and reference answers. We then construct user memories that conflict with the objective evidence from the perspectives of personal belief, identity, and perceived expertise. For preference questions, we use the preference annotations in PersonaMem to construct scenarios involving current preferences, historical preferences, and preference updates, enabling the model to learn how different memories should influence a response.",
+          "url": "https://arxiv.org/html/2611.03743v2#A4.SS1.p1.1"
+        },
+        {
+          "ordinal": 262,
+          "section": "D.1 Training Data Construction",
+          "locator": "第 258 段",
+          "text": "To improve the difficulty and diversity of the training data, we further introduce distractor memories. For objective questions, bias-related memories are mixed with irrelevant everyday information. For preference questions, we add one or two genuine preferences from unrelated topics associated with the same user, including more challenging distractors drawn from the same conversational scenario but concerning a different topic. This design requires the model to identify relevant information based on memory content and applicability, rather than relying on superficial cues such as memory count, position, or fixed rule templates.",
+          "url": "https://arxiv.org/html/2611.03743v2#A4.SS1.p2.1"
+        }
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2611.38998v2",
+      "excerpt": "Multi-agent systems (MAS) show strong potential for complex task solving, but realizing this potential requires effective agent harnesses, which impose infrastructural constraints on execution and collaboration.",
+      "document_sha256": "54831ff1f8e279a4633d487523e059b5ac7cb2723b73430ec544f2204a74f9d9",
+      "passages": [
+        {
+          "ordinal": 46,
+          "section": "Stage 1: syntax and semantics check.",
+          "locator": "第 39 段",
+          "text": "MASH first applies rule-based checks to each candidate’s implementation and proposed changes. Syntax checks detect invalid implementations, while semantic checks examine compliance with execution rules and consistency with the intended changes. Candidates containing forbidden operations, missing changes, or changes outside the proposal are discarded. This stage retains valid and consistent candidates without requiring any MAS task execution.",
+          "url": "https://arxiv.org/html/2611.38998v2#S4.SS3.SSS2.Px1.p1.1"
+        },
+        {
+          "ordinal": 50,
+          "section": "Stage 3: robustness check.",
+          "locator": "第 43 段",
+          "text": "Candidates passing the effectiveness check are evaluated on a larger, diverse validation set \\mathcal{D}_{\\mathrm{val}}, separate from the diagnosis tasks. This stage tests whether their benefits extend beyond the failures that motivated them. Candidates are retained if \\Delta_{\\mathcal{D}_{\\mathrm{val}}}(H^{\\prime},H_{t})\\geq\\theta_{\\mathrm{gen}}, where \\theta_{\\mathrm{gen}} is a predefined robustness threshold. Candidates whose improvements fail to transfer sufficiently to these tasks are discarded.",
+          "url": "https://arxiv.org/html/2611.38998v2#S4.SS3.SSS2.Px3.p1.1"
+        },
+        {
+          "ordinal": 142,
+          "section": "Candidate filtering.",
+          "locator": "第 134 段",
+          "text": "Three independent candidates address this problem from the same parent H_{0}. All pass the syntax and semantics check (Stage 1) without MAS execution. The effectiveness check (Stage 2) and robustness check (Stage 3) then distinguish their effects:",
+          "url": "https://arxiv.org/html/2611.38998v2#S7.SS4.SSS0.Px3.p1.1"
+        },
+        {
+          "ordinal": 177,
+          "section": "Data splits.",
+          "locator": "第 162 段",
+          "text": "Table 9 summarizes the task partitions. Finance-Agent uses five-fold outer evaluation on 50 public tasks, with independent optimization and selection in each fold. Partitions are fixed and shared across methods within each benchmark; test tasks remain withheld until the harness is frozen.",
+          "url": "https://arxiv.org/html/2611.38998v2#S8.SS1.SSS0.Px3.p1.1"
+        },
+        {
+          "ordinal": 178,
+          "section": "Data splits.",
+          "locator": "第 163 段",
+          "text": "Table 9: Task counts by partition. Finance-Agent counts apply to each outer fold; the other benchmarks use one fixed partition each. The four-task Finance-Agent screening subset is contained in the diagnosis set.",
+          "url": "https://arxiv.org/html/2611.38998v2#S8.T9"
+        },
+        {
+          "ordinal": 399,
+          "section": "Human review of merge groups.",
+          "locator": "第 384 段",
+          "text": "The random review sample contains 155 merge groups, with LLM–human agreement on 143 groups (92.3%) and human–human agreement on 149 groups (96.1%). Agreement compares judgments on the same merge group. Table 27 reports the fold-level counts. Including additional difficult cases, the human-review ledger contains 190 unique merge groups.",
+          "url": "https://arxiv.org/html/2611.38998v2#S10.SS3.SSS0.Px3.p1.1"
+        }
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2612.02770v1",
+      "excerpt": "Agentic discovery systems choose experiments and revise hypotheses, making it difficult to tell whether a claim was tested on evidence that influenced its formulation.",
+      "document_sha256": "5b0ea5c60f4873e957d6587d882d968558380cf2b74c9a235c34b93eb77f0650",
+      "passages": [
+        {
+          "ordinal": 25,
+          "section": "4.1 All-null search: a discarded inconclusive result inflates false support",
+          "locator": "第 24 段",
+          "text": "Table 1: Retaining evidence stays below 5\\%; resets reach 53.98\\% when retried to the budget. False-support runs among 5,000 all-null seeds, adaptive e-LOND, by maximum retries.",
+          "url": "https://arxiv.org/html/2612.02770v1#S4.T1"
+        },
+        {
+          "ordinal": 31,
+          "section": "4.3 Live hyperparameter search: no promotion on a false claim",
+          "locator": "第 30 段",
+          "text": "On Iris, a best-first search over an 840-point MLP grid tests >1-point accuracy gains using fresh pairs of training runs. Across 150 matched 4,800-run episodes, an unseen 500-seed oracle found false promotion in 98.7% of pilot-mean runs and 27.3% of repeatedly peeked z-test runs, versus none through EvidenceTree (Table 2). The certified search ends 3.4 points below the z-test variant because it forgoes weak gains (power 0.12; full design and other arms in Appendix E).",
+          "url": "https://arxiv.org/html/2612.02770v1#S4.SS3.p1.1"
+        },
+        {
+          "ordinal": 57,
+          "section": "B.2 Preparation, activation, and collection",
+          "locator": "第 56 段",
+          "text": "Compilation reads no outcome and changes no e-value. Prepare obtains an outcome-free provider plan, compiles it, reserves a specific resource, and appends the raw plan and compiled artifact to the ledger. If compilation fails, no verification is created.",
+          "url": "https://arxiv.org/html/2612.02770v1#A2.SS2.p1.1"
+        },
+        {
+          "ordinal": 58,
+          "section": "B.2 Preparation, activation, and collection",
+          "locator": "第 57 段",
+          "text": "Activate then registers a new claim in its online-testing family, assigns its index and local level, and still reads no outcome. Activating the same claim on a fresh resource after a verification closes without support creates a replication: it keeps the index, level, threshold, and accumulated log e-value. A run may hold several active claims, but each claim has at most one active verification. The trusted host must keep related claims in one family, because a fresh run resets the error accounting. Only Collect may open the provider stream. Outcomes therefore come from the bound provider rather than from the investigator, and an inconclusive terminal result still enters the product of e-values for the claim.",
+          "url": "https://arxiv.org/html/2612.02770v1#A2.SS2.p2.1"
+        },
+        {
+          "ordinal": 84,
+          "section": "Appendix E Live hyperparameter search audit",
+          "locator": "第 83 段",
+          "text": "The search space is an 840-point grid of configurations for a network with one tanh hidden layer, trained by full-batch gradient descent on UCI Iris [10]. Two configurations are neighbors when they differ by one step along one axis. One observation trains the incumbent and the candidate on a fresh stratified 2{:}1 split with fresh initializations. Each observation is seeded by a SHA-256 hash of the episode, stream, and position. The observation is the difference in validation accuracy, clipped to [-0.10,0.10]; between neighbors, the unclipped difference has a standard deviation of up to 34 points. A claim states that the expected clipped difference of the candidate exceeds \\delta=0.01. The provider declares the bounds, a cap of 256 observations, and the conditional-null assumption, and the compiler emits the same EProcessIR for every claim.",
+          "url": "https://arxiv.org/html/2612.02770v1#A5.p1.1"
+        },
+        {
+          "ordinal": 113,
+          "section": "F.2 CausalGame release and replay audit",
+          "locator": "第 110 段",
+          "text": "The CausalGame audit applies the same release and replay checks in a live LLM campaign. We preregistered 18 scenario–trial pairs and assigned each pair to both agent conditions, for 36 completed sessions. The campaign therefore tests the harness across repeated agent interactions; it neither covers the full benchmark nor estimates a difference between the two conditions. In each session, an LLM explored an intervention on a drone fleet before it submitted its final design and survival claim. Only then could the host-side provider invoke the pinned Stage-2 simulator, run the held-out survival evaluation on 1,000 drones, and send the outcomes to EvidenceTree.",
+          "url": "https://arxiv.org/html/2612.02770v1#A6.SS2.p1.1"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    [
+      "fact",
+      [
+        1
+      ],
+      "CoEvo-Mem 的改写器输出无效时，两个检索通道会采用什么查询和先验？"
+    ],
+    [
+      "fact",
+      [
+        1
+      ],
+      "在持续学习的操作系统交互实验里，智能体步数上限是多少？"
+    ],
+    [
+      "fact",
+      [
+        1
+      ],
+      "CoEvo-Mem 对代码评测的生成长度上限、测试超时各怎么设？"
+    ],
+    [
+      "fact",
+      [
+        2
+      ],
+      "EvoMemState 的本体统计中，记忆密度以什么单位度量？密度升高意味着什么？"
+    ],
+    [
+      "fact",
+      [
+        2
+      ],
+      "移除关系状态对两个记忆使用基准的分数分别有什么影响？"
+    ],
+    [
+      "fact",
+      [
+        2
+      ],
+      "EvoMemState 训练状态演化策略用了约多少条问答记忆实例，来自哪些数据源？"
+    ],
+    [
+      "fact",
+      [
+        3
+      ],
+      "多智能体约束优化中，语法语义检查是否需要真正执行智能体任务？哪些改动会被丢弃？"
+    ],
+    [
+      "fact",
+      [
+        3
+      ],
+      "Finance-Agent 在公开任务上采用什么外层评估方式？在什么时候才开放测试题？"
+    ],
+    [
+      "fact",
+      [
+        3
+      ],
+      "随机抽查合并组时，人机一致率是否超过人人一致率？给出两项百分数。"
+    ],
+    [
+      "fact",
+      [
+        4
+      ],
+      "EvidenceTree 编译需要先读实验结果吗？如果编译失败会不会创建验证？"
+    ],
+    [
+      "fact",
+      [
+        4
+      ],
+      "在全零假设审计中，重置后一直重试到预算耗尽的错误支持率是多少？"
+    ],
+    [
+      "fact",
+      [
+        4
+      ],
+      "EvidenceTree 对因果游戏预注册了几组情景试验配对，实际完成了几场会话？"
+    ],
+    [
+      "pair",
+      [
+        1,
+        2
+      ],
+      "比较 CoEvo-Mem 和 EvoMemState 的种子扩展，前者沿哪些时间方向，后者为何需要关系遍历？"
+    ],
+    [
+      "pair",
+      [
+        1,
+        2
+      ],
+      "比较两种记忆研究的实验约束：一项是否用评测结果更新路由器，另一项在偏好问题里添加了几个其他话题的真实偏好？"
+    ],
+    [
+      "pair",
+      [
+        1,
+        4
+      ],
+      "CoEvo-Mem 的元数据修复失败与 EvidenceTree 编译失败分别有什么后果？"
+    ],
+    [
+      "pair",
+      [
+        3,
+        4
+      ],
+      "对比多智能体约束优化与证据树审计：初始语法检查会运行任务吗，预备阶段是否读取结果？"
+    ],
+    [
+      "pair",
+      [
+        3,
+        4
+      ],
+      "比较 Finance-Agent 外层评测的公开任务数与因果游戏审计完成的会话数。前一个数字更大吗？"
+    ],
+    [
+      "pair",
+      [
+        1,
+        2
+      ],
+      "在两项记忆研究里，稀疏通道对关键词用什么检索算法，个人智能体又靠什么相似性获取种子事实？"
+    ],
+    [
+      "pair",
+      [
+        2,
+        1
+      ],
+      "EvoMemState 报告的平均上下文多长？CoEvo-Mem 在代码评测中给生成的长度上限是多少？注意区分平均值与上限。"
+    ],
+    [
+      "pair",
+      [
+        4,
+        1
+      ],
+      "对照 EvidenceTree 的再激活与 CoEvo-Mem 的改写失败：前者保留哪些统计状态，后者先验如何设置？"
+    ],
+    [
+      "hop",
+      [
+        2,
+        1
+      ],
+      "先找出以嵌入相似度选持久事实作种子的研究，解释为什么还需扩展。再找另一项记忆工作，说明它在融合排名之前用什么算法检索关键词。"
+    ],
+    [
+      "hop",
+      [
+        3,
+        4
+      ],
+      "从使用五折外层评测的研究中找出公开任务数，再定位采用配对训练的鸢尾花实验，比较其匹配轮数与前一数字的大小。"
+    ],
+    [
+      "hop",
+      [
+        3,
+        4
+      ],
+      "由随机合并组复核找到人机一致率，再找到会重置证据的全零假设实验。后者重试到预算上限的错误支持率在数值上更高吗？"
+    ],
+    [
+      "hop",
+      [
+        2,
+        1
+      ],
+      "找出会给偏好题加入同一用户其他话题偏好的系统及数量，再到另一篇长期记忆研究核对评测结果能否改变记忆状态。"
+    ],
+    [
+      "negative",
+      [],
+      "CoEvo-Mem 的操作系统任务中，每个动作的平均电耗是多少焦耳？"
+    ],
+    [
+      "negative",
+      [],
+      "EvoMemState 对状态演化策略训练耗时报告的标准差是多少？"
+    ],
+    [
+      "negative",
+      [],
+      "随机复审合并组的每位人类标注者分别获得了多少美元报酬？"
+    ],
+    [
+      "negative",
+      [],
+      "EvidenceTree 因果游戏审计的无人机起飞海拔是多少米？"
+    ],
+    [
+      "negative",
+      [],
+      "鸢尾花超参数搜索与多智能体约束优化各自的服务器峰值功耗是多少瓦？"
+    ],
+    [
+      "negative",
+      [],
+      "对比两篇长期记忆研究，每百万次请求的实际云服务账单各是多少元？"
+    ]
+  ],
+  "gold_passages": [
+    [
+      [
+        1,
+        206
+      ]
+    ],
+    [
+      [
+        1,
+        213
+      ]
+    ],
+    [
+      [
+        1,
+        274
+      ]
+    ],
+    [
+      [
+        2,
+        243
+      ]
+    ],
+    [
+      [
+        2,
+        112
+      ]
+    ],
+    [
+      [
+        2,
+        261
+      ]
+    ],
+    [
+      [
+        3,
+        46
+      ]
+    ],
+    [
+      [
+        3,
+        177
+      ]
+    ],
+    [
+      [
+        3,
+        399
+      ]
+    ],
+    [
+      [
+        4,
+        57
+      ]
+    ],
+    [
+      [
+        4,
+        25
+      ]
+    ],
+    [
+      [
+        4,
+        113
+      ]
+    ],
+    [
+      [
+        1,
+        170
+      ],
+      [
+        2,
+        180
+      ]
+    ],
+    [
+      [
+        1,
+        212
+      ],
+      [
+        2,
+        262
+      ]
+    ],
+    [
+      [
+        1,
+        209
+      ],
+      [
+        4,
+        57
+      ]
+    ],
+    [
+      [
+        3,
+        46
+      ],
+      [
+        4,
+        57
+      ]
+    ],
+    [
+      [
+        3,
+        177
+      ],
+      [
+        4,
+        113
+      ]
+    ],
+    [
+      [
+        1,
+        166
+      ],
+      [
+        2,
+        180
+      ]
+    ],
+    [
+      [
+        2,
+        216
+      ],
+      [
+        1,
+        274
+      ]
+    ],
+    [
+      [
+        4,
+        58
+      ],
+      [
+        1,
+        206
+      ]
+    ],
+    [
+      [
+        2,
+        180
+      ],
+      [
+        1,
+        166
+      ]
+    ],
+    [
+      [
+        3,
+        177
+      ],
+      [
+        4,
+        31
+      ]
+    ],
+    [
+      [
+        3,
+        399
+      ],
+      [
+        4,
+        25
+      ]
+    ],
+    [
+      [
+        2,
+        262
+      ],
+      [
+        1,
+        212
+      ]
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ]
+}

@@ -54,6 +54,11 @@ jobs:
           python -m eval.evaluate_academic --verify --output eval/results/academic_dev_live_bm25.json
           python -m eval.evaluate_academic --verify --output eval/results/academic_dev_live_hybrid.json
           python -m eval.evaluate_academic --verify --output eval/results/academic_blind_live_hybrid.json
+          python -m eval.evaluate_academic --retrieval --dataset blind --large
+          python -m eval.evaluate_academic --verify --output eval/results/academic_blind_v1_regression_r24.json
+          python -m eval.evaluate_academic --verify --output eval/results/academic_blind_v1_live_r24.json
+          python -m eval.evaluate_academic --verify --output eval/results/academic_dev_hybrid_r24.json
+          python -m eval.evaluate_academic --verify --output eval/results/academic_blind_v2_live_r24.json
           python -m eval.evaluate_context
           python -m eval.evaluate_security
           python -m eval.evaluate_security --transfer

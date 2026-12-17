@@ -223,7 +223,7 @@ class Execution:
             options["allow_saved"] = approved
             self.security.tools = list(granted)
             self.security.tool_risk = tool_risk(granted[0])
-            options["tool_limit"] = self.tools_remaining
+            options["tool_limit"] = min(self.tools_remaining, options.get("tool_limit", self.tools_remaining))
             options["context_remaining"] = self.limits.context_tokens - prepared.usage.after
         reserve_tokens = prepared.usage.after + max_tokens if operation == "research_worker" else 0
         if reserve_tokens and self.tokens + self.reserved_tokens + reserve_tokens > self.limits.tokens:

@@ -164,7 +164,8 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
             transport=transport, follow_redirects=True, max_redirects=3,
             headers={"User-Agent": "FrontierRadar/1.0 (personal RSS reader)"}
         ) as feeds:
-            workspace = Workspace(store, feeds, Assistant(store, runtime, tracing=tracer, memory=memory, limits=limits))
+            workspace = Workspace(store, feeds, Assistant(
+                store, runtime, tracing=tracer, memory=memory, limits=limits, fast_rag=os.getenv("RADAR_FAST_RAG") == "1"))
             app.state.workspace = workspace
             await asyncio.to_thread(workspace.reports.initialize)
             await asyncio.to_thread(workspace.batches.initialize)

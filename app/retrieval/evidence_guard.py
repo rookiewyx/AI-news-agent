@@ -107,7 +107,8 @@ def alternate_query(question):
     return expanded if split != text and len(expanded) <= 300 else ""
 
 
-def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distance=MAX_DISTANCE, min_logit=MIN_LOGIT):
+def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distance=MAX_DISTANCE,
+               min_logit=MIN_LOGIT, reserve_and_fill=0):
     """Only trust visible citation text, never topic tags, memory or the source URL."""
     stats = stats if stats is not None else {}
     rows = rows or []
@@ -124,6 +125,7 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distan
         return finish([], "empty", "no_candidates")
     req = requirements(question)
     accepted, covered = [], set()
+    reserved, ranked = [], []
     required = req.names | req.versions
     # A comparison may have one versioned subject and one plain name.
     comparison = COMPARISON.search(question)
@@ -143,6 +145,7 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distan
                                  passage.get("text", "")])).casefold()
         hits = {key for key in req.terms if _contains(key, body)
                 or (key in variants and _matches(variants[key], body))}
+        original_hits = hits & required
         for owner, versions in owners.items():
             if versions and not hits.intersection(versions):
                 hits.discard(owner)
@@ -150,6 +153,15 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distan
             named = {owner for owner, versions in owners.items() if version in versions}
             if named and not hits.intersection(named):
                 hits.discard(version)
+        if reserve_and_fill:
+            # A different release of a named owner cannot fill in for the requested release.
+            if original_hits and not hits & required:
+                continue
+            ranked.append(row)
+            if hits & required - covered:
+                reserved.append(row)
+                covered.update(hits & required)
+            continue
         if (comparison or separate_targets) and required:
             if not hits & required:
                 continue
@@ -167,7 +179,11 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distan
         if hits & required or alias or lexical or semantic or not req.terms:
             accepted.append(row)
             covered.update(hits)
-    if required - covered:
+    if reserve_and_fill and not required - covered and len(reserved) <= reserve_and_fill:
+        rest = [row for row in ranked if row not in reserved]
+        accepted = (reserved + rest)[:reserve_and_fill]
+        stats.update(reserved=len(reserved), filled=len(accepted) - len(reserved))
+    if required - covered or (reserve_and_fill and len(reserved) > reserve_and_fill):
         return finish([], "abstain", "missing_target")
     if not accepted:
         return finish([], "abstain", "low_support")

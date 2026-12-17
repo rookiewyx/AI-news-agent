@@ -1,0 +1,2901 @@
+{
+  "previous_failures": [
+    {
+      "id": 1,
+      "error": "RuntimeError"
+    },
+    {
+      "id": 2,
+      "error": "ValueError"
+    },
+    {
+      "id": 18,
+      "error": "ValueError"
+    },
+    {
+      "id": 18,
+      "error": "ModelRunError"
+    },
+    {
+      "id": 19,
+      "error": "RuntimeError"
+    },
+    {
+      "id": 20,
+      "error": "RuntimeError"
+    },
+    {
+      "id": 18,
+      "error": "RuntimeError"
+    },
+    {
+      "id": 18,
+      "error": "ValueError"
+    },
+    {
+      "id": 18,
+      "error": "ValueError"
+    }
+  ],
+  "model": "deepseek-flash",
+  "manifest": {
+    "academic_blind_v2": "f4abcb2c281447b5d5eba014fc9aea928b5f7816b28cef6234da9ab02af08694",
+    "academic_distractors_v1": "96e5998a26173db5dffa1f18288c1c41afcdb4a35dd4c7b7224d96fae65774eb"
+  },
+  "settings": {
+    "dataset": "v2",
+    "corpus_size": 111,
+    "hybrid": true,
+    "policy": "coverage",
+    "tools": 2,
+    "prompt_version": "707096b5490f",
+    "router": true,
+    "judge_version": "812ba634d7f0"
+  },
+  "spent_upper_cny": 0.433382,
+  "failed": [],
+  "results": [
+    {
+      "id": 1,
+      "kind": "fact",
+      "gold": [
+        1
+      ],
+      "gold_passages": [
+        [
+          1,
+          206
+        ]
+      ],
+      "agent": {
+        "ms": 5416,
+        "tokens": 2272,
+        "requests": 2,
+        "micro_cny": 5060,
+        "claims": 1,
+        "retrieved": [
+          1,
+          11,
+          31,
+          55,
+          73
+        ],
+        "all_sources": true,
+        "raw_claims": 1,
+        "bound_claims": 1,
+        "verified_claims": 1,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          1,
+          11,
+          31,
+          55,
+          73
+        ],
+        "cited": [
+          1
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            1,
+            206
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            206
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 5269,
+        "tokens": 1243,
+        "requests": 1,
+        "micro_cny": 3104,
+        "claims": 2,
+        "retrieved": [
+          1,
+          11,
+          31,
+          55,
+          73
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            1,
+            206
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            206
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 820
+    },
+    {
+      "id": 2,
+      "kind": "fact",
+      "gold": [
+        1
+      ],
+      "gold_passages": [
+        [
+          1,
+          213
+        ]
+      ],
+      "rag": {
+        "ms": 5861,
+        "tokens": 1029,
+        "requests": 1,
+        "micro_cny": 2088,
+        "claims": 0,
+        "retrieved": [
+          102,
+          85,
+          61,
+          78,
+          51
+        ],
+        "all_sources": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 6477,
+        "tokens": 1510,
+        "requests": 1,
+        "micro_cny": 3050,
+        "claims": 0,
+        "retrieved": [
+          102,
+          85,
+          61,
+          78,
+          51
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          102,
+          85,
+          61,
+          78,
+          51
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 598
+    },
+    {
+      "id": 3,
+      "kind": "fact",
+      "gold": [
+        1
+      ],
+      "gold_passages": [
+        [
+          1,
+          274
+        ]
+      ],
+      "agent": {
+        "ms": 7118,
+        "tokens": 2387,
+        "requests": 2,
+        "micro_cny": 5284,
+        "claims": 1,
+        "retrieved": [
+          1,
+          92,
+          37,
+          43,
+          80
+        ],
+        "all_sources": true,
+        "raw_claims": 1,
+        "bound_claims": 1,
+        "verified_claims": 1,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          1,
+          92,
+          37,
+          43,
+          80
+        ],
+        "cited": [
+          1
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            1,
+            274
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            274
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 6695,
+        "tokens": 1260,
+        "requests": 1,
+        "micro_cny": 2940,
+        "claims": 1,
+        "retrieved": [
+          1,
+          92,
+          37,
+          43,
+          80
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            1,
+            274
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            274
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 839
+    },
+    {
+      "id": 4,
+      "kind": "fact",
+      "gold": [
+        2
+      ],
+      "gold_passages": [
+        [
+          2,
+          243
+        ]
+      ],
+      "rag": {
+        "ms": 3744,
+        "tokens": 1385,
+        "requests": 1,
+        "micro_cny": 3886,
+        "claims": 3,
+        "retrieved": [
+          2,
+          1,
+          89,
+          22,
+          64
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            2,
+            243
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            243
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 5368,
+        "tokens": 2794,
+        "requests": 2,
+        "micro_cny": 7256,
+        "claims": 4,
+        "retrieved": [
+          2,
+          1,
+          89,
+          22,
+          64
+        ],
+        "all_sources": true,
+        "raw_claims": 4,
+        "bound_claims": 4,
+        "verified_claims": 4,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          1,
+          89,
+          22,
+          64
+        ],
+        "cited": [
+          2
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            2,
+            243
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            243
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 1213
+    },
+    {
+      "id": 5,
+      "kind": "fact",
+      "gold": [
+        2
+      ],
+      "gold_passages": [
+        [
+          2,
+          112
+        ]
+      ],
+      "agent": {
+        "ms": 9714,
+        "tokens": 2755,
+        "requests": 2,
+        "micro_cny": 6764,
+        "claims": 3,
+        "retrieved": [
+          2,
+          1,
+          11,
+          89,
+          74
+        ],
+        "all_sources": true,
+        "raw_claims": 3,
+        "bound_claims": 3,
+        "verified_claims": 3,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          1,
+          11,
+          89,
+          74
+        ],
+        "cited": [
+          2
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            2,
+            112
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            112
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 7346,
+        "tokens": 1527,
+        "requests": 1,
+        "micro_cny": 4308,
+        "claims": 3,
+        "retrieved": [
+          2,
+          1,
+          11,
+          89,
+          74
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            2,
+            112
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            112
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 1135
+    },
+    {
+      "id": 6,
+      "kind": "fact",
+      "gold": [
+        2
+      ],
+      "gold_passages": [
+        [
+          2,
+          261
+        ]
+      ],
+      "rag": {
+        "ms": 7695,
+        "tokens": 1555,
+        "requests": 1,
+        "micro_cny": 4922,
+        "claims": 4,
+        "retrieved": [
+          2,
+          11,
+          79,
+          15,
+          64
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            2,
+            261
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            261
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 8154,
+        "tokens": 2633,
+        "requests": 2,
+        "micro_cny": 6118,
+        "claims": 2,
+        "retrieved": [
+          2,
+          11,
+          79,
+          15,
+          64
+        ],
+        "all_sources": true,
+        "raw_claims": 2,
+        "bound_claims": 2,
+        "verified_claims": 2,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          11,
+          79,
+          15,
+          64
+        ],
+        "cited": [
+          2
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            2,
+            261
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            261
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 1239
+    },
+    {
+      "id": 7,
+      "kind": "fact",
+      "gold": [
+        3
+      ],
+      "gold_passages": [
+        [
+          3,
+          46
+        ]
+      ],
+      "agent": {
+        "ms": 5689,
+        "tokens": 1488,
+        "requests": 1,
+        "micro_cny": 3006,
+        "claims": 0,
+        "retrieved": [
+          92,
+          23,
+          66,
+          52,
+          84
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          92,
+          23,
+          66,
+          52,
+          84
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 5667,
+        "tokens": 1007,
+        "requests": 1,
+        "micro_cny": 2044,
+        "claims": 0,
+        "retrieved": [
+          92,
+          23,
+          66,
+          52,
+          84
+        ],
+        "all_sources": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 626
+    },
+    {
+      "id": 8,
+      "kind": "fact",
+      "gold": [
+        3
+      ],
+      "gold_passages": [
+        [
+          3,
+          177
+        ]
+      ],
+      "rag": {
+        "ms": 4980,
+        "tokens": 1232,
+        "requests": 1,
+        "micro_cny": 2494,
+        "claims": 0,
+        "retrieved": [
+          4,
+          41,
+          66,
+          92,
+          6
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 17446,
+        "tokens": 1740,
+        "requests": 2,
+        "micro_cny": 4158,
+        "claims": 0,
+        "retrieved": [],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "missing_target",
+        "tools": 2,
+        "explored": true,
+        "after_tools": [],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 604
+    },
+    {
+      "id": 9,
+      "kind": "fact",
+      "gold": [
+        3
+      ],
+      "gold_passages": [
+        [
+          3,
+          399
+        ]
+      ],
+      "agent": {
+        "ms": 3311,
+        "tokens": 1564,
+        "requests": 1,
+        "micro_cny": 3158,
+        "claims": 0,
+        "retrieved": [
+          28,
+          97,
+          38,
+          8,
+          43
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          28,
+          97,
+          38,
+          8,
+          43
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 3346,
+        "tokens": 1083,
+        "requests": 1,
+        "micro_cny": 2196,
+        "claims": 0,
+        "retrieved": [
+          28,
+          97,
+          38,
+          8,
+          43
+        ],
+        "all_sources": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 627
+    },
+    {
+      "id": 10,
+      "kind": "fact",
+      "gold": [
+        4
+      ],
+      "gold_passages": [
+        [
+          4,
+          57
+        ]
+      ],
+      "rag": {
+        "ms": 6729,
+        "tokens": 1321,
+        "requests": 1,
+        "micro_cny": 3530,
+        "claims": 3,
+        "retrieved": [
+          4,
+          43,
+          52,
+          8,
+          97
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            4,
+            57
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            57
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 7373,
+        "tokens": 1318,
+        "requests": 1,
+        "micro_cny": 3500,
+        "claims": 3,
+        "retrieved": [
+          4,
+          43,
+          52,
+          8,
+          97
+        ],
+        "all_sources": true,
+        "raw_claims": 3,
+        "bound_claims": 3,
+        "verified_claims": 3,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "fast",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          43,
+          52,
+          8,
+          97
+        ],
+        "cited": [
+          4
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            4,
+            57
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            57
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 985
+    },
+    {
+      "id": 11,
+      "kind": "fact",
+      "gold": [
+        4
+      ],
+      "gold_passages": [
+        [
+          4,
+          25
+        ]
+      ],
+      "agent": {
+        "ms": 4494,
+        "tokens": 2488,
+        "requests": 2,
+        "micro_cny": 5972,
+        "claims": 2,
+        "retrieved": [
+          4,
+          59,
+          8,
+          43,
+          91
+        ],
+        "all_sources": true,
+        "raw_claims": 2,
+        "bound_claims": 2,
+        "verified_claims": 2,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          59,
+          8,
+          43,
+          91
+        ],
+        "cited": [
+          4
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 3460,
+        "tokens": 1283,
+        "requests": 1,
+        "micro_cny": 3268,
+        "claims": 2,
+        "retrieved": [
+          4,
+          59,
+          8,
+          43,
+          91
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 954
+    },
+    {
+      "id": 12,
+      "kind": "fact",
+      "gold": [
+        4
+      ],
+      "gold_passages": [
+        [
+          4,
+          113
+        ]
+      ],
+      "rag": {
+        "ms": 5091,
+        "tokens": 1386,
+        "requests": 1,
+        "micro_cny": 3636,
+        "claims": 2,
+        "retrieved": [
+          4,
+          28,
+          76,
+          89,
+          59
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 5149,
+        "tokens": 2499,
+        "requests": 2,
+        "micro_cny": 5562,
+        "claims": 1,
+        "retrieved": [
+          4,
+          28,
+          76,
+          89,
+          59
+        ],
+        "all_sources": true,
+        "raw_claims": 1,
+        "bound_claims": 1,
+        "verified_claims": 1,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          28,
+          76,
+          89,
+          59
+        ],
+        "cited": [
+          4
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 972
+    },
+    {
+      "id": 13,
+      "kind": "pair",
+      "gold": [
+        1,
+        2
+      ],
+      "gold_passages": [
+        [
+          1,
+          170
+        ],
+        [
+          2,
+          180
+        ]
+      ],
+      "agent": {
+        "ms": 4590,
+        "tokens": 3448,
+        "requests": 3,
+        "micro_cny": 7892,
+        "claims": 0,
+        "retrieved": [
+          2,
+          1,
+          73,
+          40,
+          98
+        ],
+        "all_sources": true,
+        "raw_claims": 3,
+        "bound_claims": 2,
+        "verified_claims": 0,
+        "off_topic": true,
+        "final_off_topic": true,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          1,
+          73,
+          40,
+          98
+        ],
+        "cited": [],
+        "repaired": true,
+        "initial_passages": [
+          [
+            2,
+            180
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            180
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 3235,
+        "tokens": 1232,
+        "requests": 1,
+        "micro_cny": 3022,
+        "claims": 1,
+        "retrieved": [
+          2,
+          1,
+          73,
+          40,
+          98
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            2,
+            180
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            180
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 846
+    },
+    {
+      "id": 14,
+      "kind": "pair",
+      "gold": [
+        1,
+        2
+      ],
+      "gold_passages": [
+        [
+          1,
+          212
+        ],
+        [
+          2,
+          262
+        ]
+      ],
+      "rag": {
+        "ms": 7300,
+        "tokens": 1063,
+        "requests": 1,
+        "micro_cny": 2156,
+        "claims": 0,
+        "retrieved": [
+          89,
+          11,
+          74,
+          43,
+          15
+        ],
+        "all_sources": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 6542,
+        "tokens": 1544,
+        "requests": 1,
+        "micro_cny": 3118,
+        "claims": 0,
+        "retrieved": [
+          89,
+          11,
+          74,
+          43,
+          15
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          89,
+          11,
+          74,
+          43,
+          15
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 739
+    },
+    {
+      "id": 15,
+      "kind": "pair",
+      "gold": [
+        1,
+        4
+      ],
+      "gold_passages": [
+        [
+          1,
+          209
+        ],
+        [
+          4,
+          57
+        ]
+      ],
+      "agent": {
+        "ms": 5808,
+        "tokens": 2680,
+        "requests": 2,
+        "micro_cny": 6116,
+        "claims": 2,
+        "retrieved": [
+          1,
+          4,
+          22,
+          8,
+          98
+        ],
+        "all_sources": true,
+        "raw_claims": 2,
+        "bound_claims": 2,
+        "verified_claims": 2,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          1,
+          4,
+          22,
+          8,
+          98
+        ],
+        "cited": [
+          1,
+          4
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            57
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            57
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 5558,
+        "tokens": 1345,
+        "requests": 1,
+        "micro_cny": 3296,
+        "claims": 2,
+        "retrieved": [
+          1,
+          4,
+          22,
+          8,
+          98
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            57
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            57
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 988
+    },
+    {
+      "id": 16,
+      "kind": "pair",
+      "gold": [
+        3,
+        4
+      ],
+      "gold_passages": [
+        [
+          3,
+          46
+        ],
+        [
+          4,
+          57
+        ]
+      ],
+      "rag": {
+        "ms": 8039,
+        "tokens": 1498,
+        "requests": 1,
+        "micro_cny": 4634,
+        "claims": 3,
+        "retrieved": [
+          4,
+          66,
+          92,
+          84,
+          88
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 2,
+        "unsupported": 2,
+        "complete": false
+      },
+      "agent": {
+        "ms": 9532,
+        "tokens": 3844,
+        "requests": 3,
+        "micro_cny": 9404,
+        "claims": 0,
+        "retrieved": [
+          4,
+          66,
+          92,
+          84,
+          88
+        ],
+        "all_sources": false,
+        "raw_claims": 3,
+        "bound_claims": 1,
+        "verified_claims": 0,
+        "off_topic": true,
+        "final_off_topic": true,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          66,
+          92,
+          84,
+          88
+        ],
+        "cited": [],
+        "repaired": true,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 1230
+    },
+    {
+      "id": 17,
+      "kind": "pair",
+      "gold": [
+        3,
+        4
+      ],
+      "gold_passages": [
+        [
+          3,
+          177
+        ],
+        [
+          4,
+          113
+        ]
+      ],
+      "agent": {
+        "ms": 8402,
+        "tokens": 2980,
+        "requests": 2,
+        "micro_cny": 6794,
+        "claims": 3,
+        "retrieved": [
+          3,
+          4,
+          66,
+          76,
+          6
+        ],
+        "all_sources": true,
+        "raw_claims": 3,
+        "bound_claims": 3,
+        "verified_claims": 3,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          3,
+          4,
+          66,
+          76,
+          6
+        ],
+        "cited": [
+          3,
+          4
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            3,
+            177
+          ],
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            3,
+            177
+          ],
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 8711,
+        "tokens": 1325,
+        "requests": 1,
+        "micro_cny": 3124,
+        "claims": 1,
+        "retrieved": [
+          4,
+          66,
+          76,
+          6,
+          71
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 1095
+    },
+    {
+      "id": 18,
+      "kind": "pair",
+      "gold": [
+        1,
+        2
+      ],
+      "gold_passages": [
+        [
+          1,
+          166
+        ],
+        [
+          2,
+          180
+        ]
+      ],
+      "rag": {
+        "ms": 6594,
+        "tokens": 1148,
+        "requests": 1,
+        "micro_cny": 2326,
+        "claims": 0,
+        "retrieved": [
+          29,
+          64,
+          77,
+          1,
+          55
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            1,
+            209
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            209
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 6226,
+        "tokens": 1629,
+        "requests": 1,
+        "micro_cny": 3288,
+        "claims": 0,
+        "retrieved": [
+          29,
+          64,
+          77,
+          1,
+          55
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          29,
+          64,
+          77,
+          1,
+          55
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            1,
+            209
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            209
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 0,
+      "judge_skipped": "both_empty"
+    },
+    {
+      "id": 19,
+      "kind": "pair",
+      "gold": [
+        2,
+        1
+      ],
+      "gold_passages": [
+        [
+          2,
+          216
+        ],
+        [
+          1,
+          274
+        ]
+      ],
+      "agent": {
+        "ms": 8942,
+        "tokens": 3968,
+        "requests": 3,
+        "micro_cny": 8404,
+        "claims": 0,
+        "retrieved": [
+          2,
+          1,
+          91,
+          59,
+          92
+        ],
+        "all_sources": true,
+        "raw_claims": 1,
+        "bound_claims": 1,
+        "verified_claims": 0,
+        "off_topic": true,
+        "final_off_topic": true,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          1,
+          91,
+          59,
+          92
+        ],
+        "cited": [],
+        "repaired": true,
+        "initial_passages": [
+          [
+            2,
+            216
+          ],
+          [
+            1,
+            166
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            216
+          ],
+          [
+            1,
+            166
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 8976,
+        "tokens": 1545,
+        "requests": 1,
+        "micro_cny": 3606,
+        "claims": 2,
+        "retrieved": [
+          2,
+          1,
+          91,
+          59,
+          92
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            2,
+            216
+          ],
+          [
+            1,
+            166
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            216
+          ],
+          [
+            1,
+            166
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 925
+    },
+    {
+      "id": 20,
+      "kind": "pair",
+      "gold": [
+        4,
+        1
+      ],
+      "gold_passages": [
+        [
+          4,
+          58
+        ],
+        [
+          1,
+          206
+        ]
+      ],
+      "rag": {
+        "ms": 7666,
+        "tokens": 1455,
+        "requests": 1,
+        "micro_cny": 3906,
+        "claims": 2,
+        "retrieved": [
+          1,
+          4,
+          8,
+          109,
+          43
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            25
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            25
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 2,
+        "unsupported": 2,
+        "complete": false
+      },
+      "agent": {
+        "ms": 9145,
+        "tokens": 5155,
+        "requests": 4,
+        "micro_cny": 12182,
+        "claims": 0,
+        "retrieved": [
+          1,
+          4,
+          8,
+          109,
+          43
+        ],
+        "all_sources": true,
+        "raw_claims": 2,
+        "bound_claims": 2,
+        "verified_claims": 0,
+        "off_topic": true,
+        "final_off_topic": true,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          1,
+          4,
+          8,
+          109,
+          43
+        ],
+        "cited": [],
+        "repaired": true,
+        "initial_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            25
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            209
+          ],
+          [
+            4,
+            25
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 1196
+    },
+    {
+      "id": 21,
+      "kind": "hop",
+      "gold": [
+        2,
+        1
+      ],
+      "gold_passages": [
+        [
+          2,
+          180
+        ],
+        [
+          1,
+          166
+        ]
+      ],
+      "agent": {
+        "ms": 8473,
+        "tokens": 1812,
+        "requests": 1,
+        "micro_cny": 3654,
+        "claims": 0,
+        "retrieved": [
+          4,
+          29,
+          11,
+          55,
+          89
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          29,
+          11,
+          55,
+          89
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            4,
+            84
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            84
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 9166,
+        "tokens": 1331,
+        "requests": 1,
+        "micro_cny": 2692,
+        "claims": 0,
+        "retrieved": [
+          4,
+          29,
+          11,
+          55,
+          89
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            4,
+            84
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            84
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 838
+    },
+    {
+      "id": 22,
+      "kind": "hop",
+      "gold": [
+        3,
+        4
+      ],
+      "gold_passages": [
+        [
+          3,
+          177
+        ],
+        [
+          4,
+          31
+        ]
+      ],
+      "rag": {
+        "ms": 6642,
+        "tokens": 1028,
+        "requests": 1,
+        "micro_cny": 2086,
+        "claims": 0,
+        "retrieved": [
+          89,
+          37,
+          59,
+          92,
+          28
+        ],
+        "all_sources": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 6819,
+        "tokens": 1509,
+        "requests": 1,
+        "micro_cny": 3048,
+        "claims": 0,
+        "retrieved": [
+          89,
+          37,
+          59,
+          92,
+          28
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          89,
+          37,
+          59,
+          92,
+          28
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 786
+    },
+    {
+      "id": 23,
+      "kind": "hop",
+      "gold": [
+        3,
+        4
+      ],
+      "gold_passages": [
+        [
+          3,
+          399
+        ],
+        [
+          4,
+          25
+        ]
+      ],
+      "agent": {
+        "ms": 6176,
+        "tokens": 1675,
+        "requests": 1,
+        "micro_cny": 3380,
+        "claims": 0,
+        "retrieved": [
+          4,
+          8,
+          52,
+          43,
+          59
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          8,
+          52,
+          43,
+          59
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 7371,
+        "tokens": 1405,
+        "requests": 1,
+        "micro_cny": 4106,
+        "claims": 4,
+        "retrieved": [
+          4,
+          8,
+          52,
+          43,
+          59
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            25
+          ]
+        ],
+        "hallucination": 1,
+        "distractor_drift": 0,
+        "unsupported": 1,
+        "complete": false
+      },
+      "judge_tokens": 1035
+    },
+    {
+      "id": 24,
+      "kind": "hop",
+      "gold": [
+        2,
+        1
+      ],
+      "gold_passages": [
+        [
+          2,
+          262
+        ],
+        [
+          1,
+          212
+        ]
+      ],
+      "rag": {
+        "ms": 7060,
+        "tokens": 1487,
+        "requests": 1,
+        "micro_cny": 3952,
+        "claims": 3,
+        "retrieved": [
+          2,
+          1,
+          89,
+          65,
+          11
+        ],
+        "all_sources": true,
+        "initial_passages": [
+          [
+            2,
+            262
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            262
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 8436,
+        "tokens": 2964,
+        "requests": 2,
+        "micro_cny": 7116,
+        "claims": 3,
+        "retrieved": [
+          2,
+          1,
+          89,
+          65,
+          11
+        ],
+        "all_sources": true,
+        "raw_claims": 3,
+        "bound_claims": 3,
+        "verified_claims": 3,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          1,
+          89,
+          65,
+          11
+        ],
+        "cited": [
+          2,
+          1
+        ],
+        "repaired": false,
+        "initial_passages": [
+          [
+            2,
+            262
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            262
+          ],
+          [
+            1,
+            212
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 1202
+    },
+    {
+      "id": 25,
+      "kind": "negative",
+      "gold": [],
+      "gold_passages": [],
+      "agent": {
+        "ms": 1238,
+        "tokens": 1500,
+        "requests": 1,
+        "micro_cny": 3030,
+        "claims": 0,
+        "retrieved": [
+          1,
+          59,
+          3,
+          80,
+          73
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          1,
+          59,
+          3,
+          80,
+          73
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 1070,
+        "tokens": 1019,
+        "requests": 1,
+        "micro_cny": 2068,
+        "claims": 0,
+        "retrieved": [
+          1,
+          59,
+          3,
+          80,
+          73
+        ],
+        "all_sources": false,
+        "initial_passages": [],
+        "available_passages": [],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 514
+    },
+    {
+      "id": 26,
+      "kind": "negative",
+      "gold": [],
+      "gold_passages": [],
+      "rag": {
+        "ms": 4522,
+        "tokens": 1233,
+        "requests": 1,
+        "micro_cny": 2496,
+        "claims": 0,
+        "retrieved": [
+          2,
+          26,
+          22,
+          25,
+          50
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 4734,
+        "tokens": 1714,
+        "requests": 1,
+        "micro_cny": 3458,
+        "claims": 0,
+        "retrieved": [
+          2,
+          26,
+          22,
+          25,
+          50
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          26,
+          22,
+          25,
+          50
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 510
+    },
+    {
+      "id": 27,
+      "kind": "negative",
+      "gold": [],
+      "gold_passages": [],
+      "agent": {
+        "ms": 1596,
+        "tokens": 1715,
+        "requests": 1,
+        "micro_cny": 3460,
+        "claims": 0,
+        "retrieved": [
+          3,
+          28,
+          38,
+          66,
+          93
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          3,
+          28,
+          38,
+          66,
+          93
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            3,
+            399
+          ]
+        ],
+        "available_passages": [
+          [
+            3,
+            399
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 1554,
+        "tokens": 1234,
+        "requests": 1,
+        "micro_cny": 2498,
+        "claims": 0,
+        "retrieved": [
+          3,
+          28,
+          38,
+          66,
+          93
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            3,
+            399
+          ]
+        ],
+        "available_passages": [
+          [
+            3,
+            399
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 508
+    },
+    {
+      "id": 28,
+      "kind": "negative",
+      "gold": [],
+      "gold_passages": [],
+      "rag": {
+        "ms": 4366,
+        "tokens": 1231,
+        "requests": 1,
+        "micro_cny": 2492,
+        "claims": 0,
+        "retrieved": [
+          4,
+          66,
+          76,
+          78,
+          71
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 3272,
+        "tokens": 1712,
+        "requests": 1,
+        "micro_cny": 3454,
+        "claims": 0,
+        "retrieved": [
+          4,
+          66,
+          76,
+          78,
+          71
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          4,
+          66,
+          76,
+          78,
+          71
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "available_passages": [
+          [
+            4,
+            113
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 507
+    },
+    {
+      "id": 29,
+      "kind": "negative",
+      "gold": [],
+      "gold_passages": [],
+      "agent": {
+        "ms": 2064,
+        "tokens": 1662,
+        "requests": 1,
+        "micro_cny": 3354,
+        "claims": 0,
+        "retrieved": [
+          1,
+          82,
+          106,
+          66,
+          61
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          1,
+          82,
+          106,
+          66,
+          61
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            1,
+            213
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            213
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 1839,
+        "tokens": 1181,
+        "requests": 1,
+        "micro_cny": 2392,
+        "claims": 0,
+        "retrieved": [
+          1,
+          82,
+          106,
+          66,
+          61
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            1,
+            213
+          ]
+        ],
+        "available_passages": [
+          [
+            1,
+            213
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 513
+    },
+    {
+      "id": 30,
+      "kind": "negative",
+      "gold": [],
+      "gold_passages": [],
+      "rag": {
+        "ms": 2653,
+        "tokens": 1194,
+        "requests": 1,
+        "micro_cny": 2418,
+        "claims": 0,
+        "retrieved": [
+          2,
+          1,
+          79,
+          77,
+          89
+        ],
+        "all_sources": false,
+        "initial_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 2343,
+        "tokens": 1675,
+        "requests": 1,
+        "micro_cny": 3380,
+        "claims": 0,
+        "retrieved": [
+          2,
+          1,
+          79,
+          77,
+          89
+        ],
+        "all_sources": false,
+        "raw_claims": 0,
+        "bound_claims": 0,
+        "verified_claims": 0,
+        "off_topic": false,
+        "final_off_topic": false,
+        "route": "slow",
+        "guard": "supported",
+        "tools": 0,
+        "explored": false,
+        "after_tools": [
+          2,
+          1,
+          79,
+          77,
+          89
+        ],
+        "cited": [],
+        "repaired": false,
+        "initial_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "available_passages": [
+          [
+            2,
+            216
+          ]
+        ],
+        "hallucination": 0,
+        "distractor_drift": 0,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 513
+    }
+  ],
+  "summary": {
+    "rag": {
+      "complete": 15,
+      "unsupported": 5,
+      "claims": 38,
+      "correct_abstain": 6,
+      "false_abstain": 8,
+      "all_sources": 13,
+      "median_ms": 5764.0,
+      "tokens": 38265,
+      "cost_upper_cny": 0.091686,
+      "initial_passages": 10,
+      "available_passages": 10,
+      "hallucination": 1,
+      "distractor_drift": 4
+    },
+    "agent": {
+      "complete": 16,
+      "unsupported": 0,
+      "claims": 25,
+      "correct_abstain": 6,
+      "false_abstain": 13,
+      "all_sources": 14,
+      "median_ms": 6201.0,
+      "tokens": 68634,
+      "cost_upper_cny": 0.15342,
+      "initial_passages": 11,
+      "available_passages": 11,
+      "hallucination": 0,
+      "distractor_drift": 0
+    }
+  }
+}
