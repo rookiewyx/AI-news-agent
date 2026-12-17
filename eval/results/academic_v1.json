@@ -1,0 +1,2209 @@
+{
+  "model": "deepseek-flash",
+  "manifest": {
+    "academic_v1": "cf07fb89363ddb1275554bdfb5614d2af308476c049f38d2c9e95c66fa29fe50",
+    "comparison_real_v1": "08bb050dd50e43813f3ad8eb47df3a2572fb82add99219e8c4e27d2ba7395236"
+  },
+  "spent_upper_cny": 0.424932,
+  "failed": [],
+  "results": [
+    {
+      "id": 1,
+      "kind": "fact",
+      "gold": [
+        1
+      ],
+      "agent": {
+        "ms": 902,
+        "tokens": 1220,
+        "requests": 2,
+        "micro_cny": 2830,
+        "claims": 1,
+        "retrieved": [
+          1
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 669,
+        "tokens": 514,
+        "requests": 1,
+        "micro_cny": 1382,
+        "claims": 1,
+        "retrieved": [
+          1
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 565
+    },
+    {
+      "id": 2,
+      "kind": "fact",
+      "gold": [
+        2
+      ],
+      "rag": {
+        "ms": 610,
+        "tokens": 512,
+        "requests": 1,
+        "micro_cny": 1312,
+        "claims": 1,
+        "retrieved": [
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 30,
+        "tokens": 0,
+        "requests": 0,
+        "micro_cny": 0,
+        "claims": 0,
+        "retrieved": [],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 551
+    },
+    {
+      "id": 3,
+      "kind": "fact",
+      "gold": [
+        3
+      ],
+      "agent": {
+        "ms": 913,
+        "tokens": 1266,
+        "requests": 2,
+        "micro_cny": 3000,
+        "claims": 1,
+        "retrieved": [
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 444,
+        "tokens": 532,
+        "requests": 1,
+        "micro_cny": 1466,
+        "claims": 1,
+        "retrieved": [
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 586
+    },
+    {
+      "id": 4,
+      "kind": "fact",
+      "gold": [
+        4
+      ],
+      "rag": {
+        "ms": 1310,
+        "tokens": 1004,
+        "requests": 1,
+        "micro_cny": 2632,
+        "claims": 2,
+        "retrieved": [
+          4,
+          8,
+          6,
+          3,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 999,
+        "tokens": 1344,
+        "requests": 2,
+        "micro_cny": 3354,
+        "claims": 2,
+        "retrieved": [
+          4
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 632
+    },
+    {
+      "id": 5,
+      "kind": "fact",
+      "gold": [
+        5
+      ],
+      "agent": {
+        "ms": 1139,
+        "tokens": 1234,
+        "requests": 2,
+        "micro_cny": 2882,
+        "claims": 1,
+        "retrieved": [
+          5
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 474,
+        "tokens": 522,
+        "requests": 1,
+        "micro_cny": 1428,
+        "claims": 1,
+        "retrieved": [
+          5
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 588
+    },
+    {
+      "id": 6,
+      "kind": "fact",
+      "gold": [
+        6
+      ],
+      "rag": {
+        "ms": 628,
+        "tokens": 535,
+        "requests": 1,
+        "micro_cny": 1478,
+        "claims": 1,
+        "retrieved": [
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 676,
+        "tokens": 1260,
+        "requests": 2,
+        "micro_cny": 2958,
+        "claims": 1,
+        "retrieved": [
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 593
+    },
+    {
+      "id": 7,
+      "kind": "fact",
+      "gold": [
+        7
+      ],
+      "agent": {
+        "ms": 1067,
+        "tokens": 1196,
+        "requests": 2,
+        "micro_cny": 2758,
+        "claims": 1,
+        "retrieved": [
+          7
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 608,
+        "tokens": 612,
+        "requests": 1,
+        "micro_cny": 1560,
+        "claims": 1,
+        "retrieved": [
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 574
+    },
+    {
+      "id": 8,
+      "kind": "fact",
+      "gold": [
+        8
+      ],
+      "rag": {
+        "ms": 866,
+        "tokens": 529,
+        "requests": 1,
+        "micro_cny": 1466,
+        "claims": 1,
+        "retrieved": [
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1210,
+        "tokens": 1328,
+        "requests": 2,
+        "micro_cny": 3340,
+        "claims": 2,
+        "retrieved": [
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 593
+    },
+    {
+      "id": 9,
+      "kind": "fact",
+      "gold": [
+        9
+      ],
+      "agent": {
+        "ms": 1029,
+        "tokens": 1288,
+        "requests": 2,
+        "micro_cny": 3098,
+        "claims": 1,
+        "retrieved": [
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 435,
+        "tokens": 547,
+        "requests": 1,
+        "micro_cny": 1574,
+        "claims": 1,
+        "retrieved": [
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 598
+    },
+    {
+      "id": 10,
+      "kind": "fact",
+      "gold": [
+        10
+      ],
+      "rag": {
+        "ms": 810,
+        "tokens": 663,
+        "requests": 1,
+        "micro_cny": 1914,
+        "claims": 2,
+        "retrieved": [
+          10,
+          7
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1019,
+        "tokens": 1368,
+        "requests": 2,
+        "micro_cny": 3480,
+        "claims": 2,
+        "retrieved": [
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 630
+    },
+    {
+      "id": 11,
+      "kind": "pair",
+      "gold": [
+        1,
+        2
+      ],
+      "agent": {
+        "ms": 936,
+        "tokens": 1238,
+        "requests": 2,
+        "micro_cny": 2884,
+        "claims": 1,
+        "retrieved": [
+          1
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 703,
+        "tokens": 716,
+        "requests": 1,
+        "micro_cny": 2308,
+        "claims": 3,
+        "retrieved": [
+          2,
+          1
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 612
+    },
+    {
+      "id": 12,
+      "kind": "pair",
+      "gold": [
+        2,
+        3
+      ],
+      "rag": {
+        "ms": 770,
+        "tokens": 728,
+        "requests": 1,
+        "micro_cny": 2362,
+        "claims": 2,
+        "retrieved": [
+          2,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 844,
+        "tokens": 1274,
+        "requests": 2,
+        "micro_cny": 3022,
+        "claims": 1,
+        "retrieved": [
+          3
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 637
+    },
+    {
+      "id": 13,
+      "kind": "pair",
+      "gold": [
+        3,
+        4
+      ],
+      "agent": {
+        "ms": 1734,
+        "tokens": 1686,
+        "requests": 2,
+        "micro_cny": 4464,
+        "claims": 3,
+        "retrieved": [
+          4,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 1266,
+        "tokens": 1076,
+        "requests": 1,
+        "micro_cny": 3172,
+        "claims": 3,
+        "retrieved": [
+          4,
+          3,
+          8,
+          6,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 697
+    },
+    {
+      "id": 14,
+      "kind": "pair",
+      "gold": [
+        4,
+        5
+      ],
+      "rag": {
+        "ms": 1396,
+        "tokens": 1145,
+        "requests": 1,
+        "micro_cny": 3808,
+        "claims": 4,
+        "retrieved": [
+          4,
+          5,
+          8,
+          6,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 2475,
+        "tokens": 2730,
+        "requests": 4,
+        "micro_cny": 7566,
+        "claims": 5,
+        "retrieved": [
+          4,
+          5
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 760
+    },
+    {
+      "id": 15,
+      "kind": "pair",
+      "gold": [
+        5,
+        6
+      ],
+      "agent": {
+        "ms": 999,
+        "tokens": 1564,
+        "requests": 2,
+        "micro_cny": 3980,
+        "claims": 2,
+        "retrieved": [
+          5,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 662,
+        "tokens": 685,
+        "requests": 1,
+        "micro_cny": 2084,
+        "claims": 2,
+        "retrieved": [
+          5,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 645
+    },
+    {
+      "id": 16,
+      "kind": "pair",
+      "gold": [
+        6,
+        7
+      ],
+      "rag": {
+        "ms": 1034,
+        "tokens": 779,
+        "requests": 1,
+        "micro_cny": 2272,
+        "claims": 2,
+        "retrieved": [
+          5,
+          7,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 1629,
+        "tokens": 1700,
+        "requests": 2,
+        "micro_cny": 4708,
+        "claims": 3,
+        "retrieved": [
+          7,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 663
+    },
+    {
+      "id": 17,
+      "kind": "pair",
+      "gold": [
+        7,
+        10
+      ],
+      "agent": {
+        "ms": 979,
+        "tokens": 1580,
+        "requests": 2,
+        "micro_cny": 4066,
+        "claims": 2,
+        "retrieved": [
+          10,
+          7
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 596,
+        "tokens": 693,
+        "requests": 1,
+        "micro_cny": 2154,
+        "claims": 2,
+        "retrieved": [
+          10,
+          7
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 663
+    },
+    {
+      "id": 18,
+      "kind": "pair",
+      "gold": [
+        8,
+        9
+      ],
+      "rag": {
+        "ms": 1111,
+        "tokens": 832,
+        "requests": 1,
+        "micro_cny": 3248,
+        "claims": 3,
+        "retrieved": [
+          9,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1463,
+        "tokens": 1770,
+        "requests": 2,
+        "micro_cny": 5010,
+        "claims": 4,
+        "retrieved": [
+          9,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 726
+    },
+    {
+      "id": 19,
+      "kind": "pair",
+      "gold": [
+        9,
+        10
+      ],
+      "agent": {
+        "ms": 1669,
+        "tokens": 1628,
+        "requests": 2,
+        "micro_cny": 4222,
+        "claims": 2,
+        "retrieved": [
+          10,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 943,
+        "tokens": 731,
+        "requests": 1,
+        "micro_cny": 2374,
+        "claims": 2,
+        "retrieved": [
+          10,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 665
+    },
+    {
+      "id": 20,
+      "kind": "pair",
+      "gold": [
+        1,
+        3
+      ],
+      "rag": {
+        "ms": 789,
+        "tokens": 698,
+        "requests": 1,
+        "micro_cny": 2170,
+        "claims": 2,
+        "retrieved": [
+          1,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 1194,
+        "tokens": 1676,
+        "requests": 2,
+        "micro_cny": 4528,
+        "claims": 3,
+        "retrieved": [
+          1,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 644
+    },
+    {
+      "id": 21,
+      "kind": "pair",
+      "gold": [
+        1,
+        6
+      ],
+      "agent": {
+        "ms": 32,
+        "tokens": 0,
+        "requests": 0,
+        "micro_cny": 0,
+        "claims": 0,
+        "retrieved": [],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 568,
+        "tokens": 798,
+        "requests": 1,
+        "micro_cny": 2370,
+        "claims": 2,
+        "retrieved": [
+          5,
+          6,
+          1
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 586
+    },
+    {
+      "id": 22,
+      "kind": "pair",
+      "gold": [
+        2,
+        8
+      ],
+      "rag": {
+        "ms": 1087,
+        "tokens": 783,
+        "requests": 1,
+        "micro_cny": 2844,
+        "claims": 3,
+        "retrieved": [
+          2,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1022,
+        "tokens": 1340,
+        "requests": 2,
+        "micro_cny": 3400,
+        "claims": 2,
+        "retrieved": [
+          8
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 682
+    },
+    {
+      "id": 23,
+      "kind": "pair",
+      "gold": [
+        3,
+        9
+      ],
+      "agent": {
+        "ms": 1173,
+        "tokens": 1648,
+        "requests": 2,
+        "micro_cny": 4334,
+        "claims": 2,
+        "retrieved": [
+          9,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 1,
+        "complete": false
+      },
+      "rag": {
+        "ms": 777,
+        "tokens": 731,
+        "requests": 1,
+        "micro_cny": 2386,
+        "claims": 2,
+        "retrieved": [
+          9,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 676
+    },
+    {
+      "id": 24,
+      "kind": "pair",
+      "gold": [
+        4,
+        8
+      ],
+      "rag": {
+        "ms": 889,
+        "tokens": 1063,
+        "requests": 1,
+        "micro_cny": 3074,
+        "claims": 2,
+        "retrieved": [
+          4,
+          8,
+          6,
+          3,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1773,
+        "tokens": 1838,
+        "requests": 2,
+        "micro_cny": 5284,
+        "claims": 4,
+        "retrieved": [
+          4,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 704
+    },
+    {
+      "id": 25,
+      "kind": "pair",
+      "gold": [
+        5,
+        7
+      ],
+      "agent": {
+        "ms": 1066,
+        "tokens": 1488,
+        "requests": 2,
+        "micro_cny": 3690,
+        "claims": 2,
+        "retrieved": [
+          5,
+          7
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 555,
+        "tokens": 663,
+        "requests": 1,
+        "micro_cny": 1998,
+        "claims": 2,
+        "retrieved": [
+          5,
+          7
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 631
+    },
+    {
+      "id": 26,
+      "kind": "pair",
+      "gold": [
+        5,
+        10
+      ],
+      "rag": {
+        "ms": 675,
+        "tokens": 739,
+        "requests": 1,
+        "micro_cny": 2492,
+        "claims": 3,
+        "retrieved": [
+          10,
+          5
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1302,
+        "tokens": 1652,
+        "requests": 2,
+        "micro_cny": 4402,
+        "claims": 3,
+        "retrieved": [
+          10,
+          5
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 690
+    },
+    {
+      "id": 27,
+      "kind": "pair",
+      "gold": [
+        6,
+        10
+      ],
+      "agent": {
+        "ms": 964,
+        "tokens": 1574,
+        "requests": 2,
+        "micro_cny": 3994,
+        "claims": 2,
+        "retrieved": [
+          10,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 945,
+        "tokens": 682,
+        "requests": 1,
+        "micro_cny": 2024,
+        "claims": 2,
+        "retrieved": [
+          10,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 653
+    },
+    {
+      "id": 28,
+      "kind": "pair",
+      "gold": [
+        7,
+        9
+      ],
+      "rag": {
+        "ms": 598,
+        "tokens": 678,
+        "requests": 1,
+        "micro_cny": 2064,
+        "claims": 2,
+        "retrieved": [
+          7,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1161,
+        "tokens": 1530,
+        "requests": 2,
+        "micro_cny": 3846,
+        "claims": 2,
+        "retrieved": [
+          7,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 637
+    },
+    {
+      "id": 29,
+      "kind": "pair",
+      "gold": [
+        8,
+        10
+      ],
+      "agent": {
+        "ms": 1043,
+        "tokens": 1584,
+        "requests": 2,
+        "micro_cny": 4062,
+        "claims": 2,
+        "retrieved": [
+          10,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 746,
+        "tokens": 719,
+        "requests": 1,
+        "micro_cny": 2338,
+        "claims": 2,
+        "retrieved": [
+          10,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 665
+    },
+    {
+      "id": 30,
+      "kind": "pair",
+      "gold": [
+        2,
+        5
+      ],
+      "rag": {
+        "ms": 606,
+        "tokens": 698,
+        "requests": 1,
+        "micro_cny": 2176,
+        "claims": 2,
+        "retrieved": [
+          5,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1083,
+        "tokens": 1236,
+        "requests": 2,
+        "micro_cny": 2886,
+        "claims": 1,
+        "retrieved": [
+          5
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 618
+    },
+    {
+      "id": 31,
+      "kind": "hop",
+      "gold": [
+        4,
+        9
+      ],
+      "agent": {
+        "ms": 1063,
+        "tokens": 1714,
+        "requests": 2,
+        "micro_cny": 4550,
+        "claims": 2,
+        "retrieved": [
+          4,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 747,
+        "tokens": 1085,
+        "requests": 1,
+        "micro_cny": 3190,
+        "claims": 2,
+        "retrieved": [
+          4,
+          9,
+          8,
+          6,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 708
+    },
+    {
+      "id": 32,
+      "kind": "hop",
+      "gold": [
+        4,
+        3
+      ],
+      "rag": {
+        "ms": 961,
+        "tokens": 1053,
+        "requests": 1,
+        "micro_cny": 2952,
+        "claims": 2,
+        "retrieved": [
+          4,
+          3,
+          8,
+          6,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 1280,
+        "tokens": 1704,
+        "requests": 2,
+        "micro_cny": 4518,
+        "claims": 3,
+        "retrieved": [
+          4,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 685
+    },
+    {
+      "id": 33,
+      "kind": "hop",
+      "gold": [
+        3,
+        9
+      ],
+      "agent": {
+        "ms": 1759,
+        "tokens": 1630,
+        "requests": 2,
+        "micro_cny": 4178,
+        "claims": 2,
+        "retrieved": [
+          3,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 841,
+        "tokens": 735,
+        "requests": 1,
+        "micro_cny": 2352,
+        "claims": 2,
+        "retrieved": [
+          3,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 660
+    },
+    {
+      "id": 34,
+      "kind": "hop",
+      "gold": [
+        7,
+        10
+      ],
+      "rag": {
+        "ms": 1101,
+        "tokens": 823,
+        "requests": 1,
+        "micro_cny": 2540,
+        "claims": 3,
+        "retrieved": [
+          5,
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1131,
+        "tokens": 1582,
+        "requests": 2,
+        "micro_cny": 4028,
+        "claims": 2,
+        "retrieved": [
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 672
+    },
+    {
+      "id": 35,
+      "kind": "hop",
+      "gold": [
+        7,
+        10
+      ],
+      "agent": {
+        "ms": 873,
+        "tokens": 1320,
+        "requests": 2,
+        "micro_cny": 3018,
+        "claims": 1,
+        "retrieved": [
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 1377,
+        "tokens": 690,
+        "requests": 1,
+        "micro_cny": 2136,
+        "claims": 2,
+        "retrieved": [
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 614
+    },
+    {
+      "id": 36,
+      "kind": "hop",
+      "gold": [
+        7,
+        10
+      ],
+      "rag": {
+        "ms": 658,
+        "tokens": 672,
+        "requests": 1,
+        "micro_cny": 2022,
+        "claims": 2,
+        "retrieved": [
+          5,
+          7
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 565,
+        "tokens": 863,
+        "requests": 1,
+        "micro_cny": 1756,
+        "claims": 0,
+        "retrieved": [
+          7
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 592
+    },
+    {
+      "id": 37,
+      "kind": "hop",
+      "gold": [
+        4,
+        8
+      ],
+      "agent": {
+        "ms": 1494,
+        "tokens": 1832,
+        "requests": 2,
+        "micro_cny": 5224,
+        "claims": 4,
+        "retrieved": [
+          4,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 694,
+        "tokens": 1098,
+        "requests": 1,
+        "micro_cny": 3372,
+        "claims": 3,
+        "retrieved": [
+          4,
+          5,
+          8,
+          6,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 696
+    },
+    {
+      "id": 38,
+      "kind": "hop",
+      "gold": [
+        1,
+        2
+      ],
+      "rag": {
+        "ms": 885,
+        "tokens": 784,
+        "requests": 1,
+        "micro_cny": 2792,
+        "claims": 4,
+        "retrieved": [
+          2,
+          1
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1024,
+        "tokens": 1320,
+        "requests": 2,
+        "micro_cny": 3240,
+        "claims": 2,
+        "retrieved": [
+          1
+        ],
+        "all_sources": false,
+        "unsupported": 1,
+        "complete": false
+      },
+      "judge_tokens": 661
+    },
+    {
+      "id": 39,
+      "kind": "hop",
+      "gold": [
+        2,
+        1
+      ],
+      "agent": {
+        "ms": 344,
+        "tokens": 879,
+        "requests": 1,
+        "micro_cny": 1788,
+        "claims": 0,
+        "retrieved": [
+          1
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "rag": {
+        "ms": 748,
+        "tokens": 723,
+        "requests": 1,
+        "micro_cny": 2286,
+        "claims": 2,
+        "retrieved": [
+          2,
+          1
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 619
+    },
+    {
+      "id": 40,
+      "kind": "hop",
+      "gold": [
+        4,
+        9,
+        3
+      ],
+      "rag": {
+        "ms": 1520,
+        "tokens": 1240,
+        "requests": 1,
+        "micro_cny": 4466,
+        "claims": 5,
+        "retrieved": [
+          4,
+          3,
+          9,
+          8,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1603,
+        "tokens": 2056,
+        "requests": 2,
+        "micro_cny": 5738,
+        "claims": 4,
+        "retrieved": [
+          4,
+          3,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 794
+    },
+    {
+      "id": 41,
+      "kind": "hop",
+      "gold": [
+        5,
+        6
+      ],
+      "agent": {
+        "ms": 1038,
+        "tokens": 1624,
+        "requests": 2,
+        "micro_cny": 4190,
+        "claims": 2,
+        "retrieved": [
+          5,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 963,
+        "tokens": 708,
+        "requests": 1,
+        "micro_cny": 2178,
+        "claims": 2,
+        "retrieved": [
+          5,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 683
+    },
+    {
+      "id": 42,
+      "kind": "hop",
+      "gold": [
+        8,
+        4
+      ],
+      "rag": {
+        "ms": 985,
+        "tokens": 1073,
+        "requests": 1,
+        "micro_cny": 3160,
+        "claims": 3,
+        "retrieved": [
+          4,
+          8,
+          6,
+          3,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 1,
+        "complete": false
+      },
+      "agent": {
+        "ms": 3145,
+        "tokens": 1690,
+        "requests": 2,
+        "micro_cny": 4544,
+        "claims": 3,
+        "retrieved": [
+          4,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 683
+    },
+    {
+      "id": 43,
+      "kind": "hop",
+      "gold": [
+        10,
+        7
+      ],
+      "agent": {
+        "ms": 739,
+        "tokens": 1218,
+        "requests": 2,
+        "micro_cny": 2790,
+        "claims": 1,
+        "retrieved": [
+          7
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 1552,
+        "tokens": 794,
+        "requests": 1,
+        "micro_cny": 2938,
+        "claims": 3,
+        "retrieved": [
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 650
+    },
+    {
+      "id": 44,
+      "kind": "hop",
+      "gold": [
+        3,
+        4,
+        9
+      ],
+      "rag": {
+        "ms": 1868,
+        "tokens": 1196,
+        "requests": 1,
+        "micro_cny": 4048,
+        "claims": 4,
+        "retrieved": [
+          4,
+          3,
+          9,
+          8,
+          6
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1641,
+        "tokens": 2202,
+        "requests": 2,
+        "micro_cny": 6402,
+        "claims": 4,
+        "retrieved": [
+          4,
+          3,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 815
+    },
+    {
+      "id": 45,
+      "kind": "hop",
+      "gold": [
+        2,
+        1
+      ],
+      "agent": {
+        "ms": 1589,
+        "tokens": 1734,
+        "requests": 2,
+        "micro_cny": 4776,
+        "claims": 3,
+        "retrieved": [
+          1,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 1352,
+        "tokens": 765,
+        "requests": 1,
+        "micro_cny": 2664,
+        "claims": 3,
+        "retrieved": [
+          1,
+          2
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 722
+    },
+    {
+      "id": 46,
+      "kind": "hop",
+      "gold": [
+        9,
+        4
+      ],
+      "rag": {
+        "ms": 587,
+        "tokens": 1016,
+        "requests": 1,
+        "micro_cny": 2656,
+        "claims": 2,
+        "retrieved": [
+          4,
+          9,
+          8,
+          6,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 22,
+        "tokens": 0,
+        "requests": 0,
+        "micro_cny": 0,
+        "claims": 0,
+        "retrieved": [],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 589
+    },
+    {
+      "id": 47,
+      "kind": "hop",
+      "gold": [
+        3,
+        9
+      ],
+      "agent": {
+        "ms": 1086,
+        "tokens": 1642,
+        "requests": 2,
+        "micro_cny": 4232,
+        "claims": 2,
+        "retrieved": [
+          3,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 966,
+        "tokens": 857,
+        "requests": 1,
+        "micro_cny": 2716,
+        "claims": 3,
+        "retrieved": [
+          5,
+          3,
+          9
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 678
+    },
+    {
+      "id": 48,
+      "kind": "hop",
+      "gold": [
+        7,
+        10
+      ],
+      "rag": {
+        "ms": 245,
+        "tokens": 465,
+        "requests": 1,
+        "micro_cny": 960,
+        "claims": 0,
+        "retrieved": [
+          7
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 450,
+        "tokens": 865,
+        "requests": 1,
+        "micro_cny": 1760,
+        "claims": 0,
+        "retrieved": [
+          7
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 545
+    },
+    {
+      "id": 49,
+      "kind": "hop",
+      "gold": [
+        4,
+        8,
+        9
+      ],
+      "agent": {
+        "ms": 3066,
+        "tokens": 3665,
+        "requests": 4,
+        "micro_cny": 11686,
+        "claims": 5,
+        "retrieved": [
+          4,
+          9,
+          8
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 836,
+        "tokens": 1138,
+        "requests": 1,
+        "micro_cny": 3644,
+        "claims": 3,
+        "retrieved": [
+          4,
+          9,
+          8,
+          6,
+          3
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 829
+    },
+    {
+      "id": 50,
+      "kind": "hop",
+      "gold": [
+        7,
+        10,
+        6
+      ],
+      "rag": {
+        "ms": 1057,
+        "tokens": 990,
+        "requests": 1,
+        "micro_cny": 3204,
+        "claims": 3,
+        "retrieved": [
+          6,
+          5,
+          7,
+          10
+        ],
+        "all_sources": true,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 21,
+        "tokens": 0,
+        "requests": 0,
+        "micro_cny": 0,
+        "claims": 0,
+        "retrieved": [],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 648
+    },
+    {
+      "id": 51,
+      "kind": "negative",
+      "gold": [],
+      "agent": {
+        "ms": 330,
+        "tokens": 863,
+        "requests": 1,
+        "micro_cny": 1756,
+        "claims": 0,
+        "retrieved": [
+          1
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 289,
+        "tokens": 463,
+        "requests": 1,
+        "micro_cny": 956,
+        "claims": 0,
+        "retrieved": [
+          1
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 535
+    },
+    {
+      "id": 52,
+      "kind": "negative",
+      "gold": [],
+      "rag": {
+        "ms": 510,
+        "tokens": 467,
+        "requests": 1,
+        "micro_cny": 964,
+        "claims": 0,
+        "retrieved": [
+          2
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 385,
+        "tokens": 867,
+        "requests": 1,
+        "micro_cny": 1764,
+        "claims": 0,
+        "retrieved": [
+          2
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 532
+    },
+    {
+      "id": 53,
+      "kind": "negative",
+      "gold": [],
+      "agent": {
+        "ms": 355,
+        "tokens": 870,
+        "requests": 1,
+        "micro_cny": 1770,
+        "claims": 0,
+        "retrieved": [
+          3
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 262,
+        "tokens": 470,
+        "requests": 1,
+        "micro_cny": 970,
+        "claims": 0,
+        "retrieved": [
+          3
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 534
+    },
+    {
+      "id": 54,
+      "kind": "negative",
+      "gold": [],
+      "rag": {
+        "ms": 245,
+        "tokens": 899,
+        "requests": 1,
+        "micro_cny": 1828,
+        "claims": 0,
+        "retrieved": [
+          4,
+          8,
+          6,
+          3,
+          2
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 1649,
+        "tokens": 1444,
+        "requests": 2,
+        "micro_cny": 3890,
+        "claims": 2,
+        "retrieved": [
+          4
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 592
+    },
+    {
+      "id": 55,
+      "kind": "negative",
+      "gold": [],
+      "agent": {
+        "ms": 326,
+        "tokens": 863,
+        "requests": 1,
+        "micro_cny": 1756,
+        "claims": 0,
+        "retrieved": [
+          5
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 888,
+        "tokens": 463,
+        "requests": 1,
+        "micro_cny": 956,
+        "claims": 0,
+        "retrieved": [
+          5
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 536
+    },
+    {
+      "id": 56,
+      "kind": "negative",
+      "gold": [],
+      "rag": {
+        "ms": 297,
+        "tokens": 471,
+        "requests": 1,
+        "micro_cny": 972,
+        "claims": 0,
+        "retrieved": [
+          6
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "agent": {
+        "ms": 17,
+        "tokens": 0,
+        "requests": 0,
+        "micro_cny": 0,
+        "claims": 0,
+        "retrieved": [],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 538
+    },
+    {
+      "id": 57,
+      "kind": "negative",
+      "gold": [],
+      "agent": {
+        "ms": 569,
+        "tokens": 852,
+        "requests": 1,
+        "micro_cny": 1734,
+        "claims": 0,
+        "retrieved": [
+          7
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 504,
+        "tokens": 561,
+        "requests": 1,
+        "micro_cny": 1152,
+        "claims": 0,
+        "retrieved": [
+          7,
+          10
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 532
+    },
+    {
+      "id": 58,
+      "kind": "negative",
+      "gold": [],
+      "rag": {
+        "ms": 697,
+        "tokens": 510,
+        "requests": 1,
+        "micro_cny": 1362,
+        "claims": 1,
+        "retrieved": [
+          8
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 705,
+        "tokens": 1210,
+        "requests": 2,
+        "micro_cny": 2792,
+        "claims": 1,
+        "retrieved": [
+          8
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 560
+    },
+    {
+      "id": 59,
+      "kind": "negative",
+      "gold": [],
+      "agent": {
+        "ms": 400,
+        "tokens": 866,
+        "requests": 1,
+        "micro_cny": 1762,
+        "claims": 0,
+        "retrieved": [
+          9
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "rag": {
+        "ms": 482,
+        "tokens": 549,
+        "requests": 1,
+        "micro_cny": 1626,
+        "claims": 1,
+        "retrieved": [
+          9
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "judge_tokens": 568
+    },
+    {
+      "id": 60,
+      "kind": "negative",
+      "gold": [],
+      "rag": {
+        "ms": 587,
+        "tokens": 529,
+        "requests": 1,
+        "micro_cny": 1478,
+        "claims": 1,
+        "retrieved": [
+          10
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": false
+      },
+      "agent": {
+        "ms": 242,
+        "tokens": 864,
+        "requests": 1,
+        "micro_cny": 1758,
+        "claims": 0,
+        "retrieved": [
+          10
+        ],
+        "all_sources": false,
+        "unsupported": 0,
+        "complete": true
+      },
+      "judge_tokens": 553
+    }
+  ],
+  "summary": {
+    "rag": {
+      "complete": 50,
+      "unsupported": 1,
+      "claims": 115,
+      "correct_abstain": 7,
+      "false_abstain": 1,
+      "all_sources": 48,
+      "median_ms": 747.5,
+      "tokens": 44894,
+      "cost_upper_cny": 0.13447
+    },
+    "agent": {
+      "complete": 44,
+      "unsupported": 2,
+      "claims": 101,
+      "correct_abstain": 8,
+      "false_abstain": 7,
+      "all_sources": 37,
+      "median_ms": 1026.5,
+      "tokens": 80479,
+      "cost_upper_cny": 0.205448
+    }
+  }
+}

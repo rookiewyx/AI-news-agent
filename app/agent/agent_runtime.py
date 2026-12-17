@@ -47,7 +47,7 @@ class ExecutionLimits(BaseModel):
 
 
 Stage = Literal["run", "retrieve", "search", "replan", "freeze", "verify", "tool", "excerpt", "sources",
-                "report_plan", "radar_query", "draft", "radar_verdict", "radar_repair"]
+                "report_plan", "radar_query", "draft", "radar_verdict", "research_worker", "research_critic", "radar_repair"]
 Outcome = Literal["running", "completed", "fallback", "interrupted", "cancelled", "failed"]
 StopReason = Literal["", "model_calls", "tokens", "time", "context"]
 STOP_MESSAGES = {"model_calls": "已用完模型调用次数预算", "tokens": "已达到模型 Token 预算",
@@ -126,6 +126,7 @@ class Execution:
         self.saved_approved = saved_approved is True and not report
         self.blocked: StopReason = ""
         self.closed = False
+        self.reserved_tokens = 0
         self.emit("run", "started")
 
     def elapsed(self):
@@ -224,6 +225,11 @@ class Execution:
             self.security.tool_risk = tool_risk(granted[0])
             options["tool_limit"] = self.tools_remaining
             options["context_remaining"] = self.limits.context_tokens - prepared.usage.after
+        reserve_tokens = prepared.usage.after + max_tokens if operation == "research_worker" else 0
+        if reserve_tokens and self.tokens + self.reserved_tokens + reserve_tokens > self.limits.tokens:
+            self.emit(operation, "blocked")
+            raise ModelRunError("并行任务剩余预算不足")
+        self.reserved_tokens += reserve_tokens
         call = dict(operation=operation, status="incomplete", requests=0, usage=normalize_usage(0))
         self.calls.append(call)
         self.emit(operation, "started")
@@ -238,7 +244,10 @@ class Execution:
                 self.blocked = "time"
                 raise ModelRunError(self.message)
             async with asyncio.timeout(remaining):
-                budget = self.limits.tokens - self.tokens
+                budget = self.limits.tokens - self.tokens - self.reserved_tokens + reserve_tokens
+                if budget <= 0:
+                    self.blocked = "tokens"
+                    raise ModelRunError(self.message)
                 general = (operation == "draft" and isinstance(prompt, dict)
                            and prompt.get("profile", {}).get("mode") == "general" and "database" not in options)
                 if not general:
@@ -266,6 +275,7 @@ class Execution:
                 self.blocked = "time"
             raise ModelRunError(self.message or "模型调用超时") from exc
         finally:
+            self.reserved_tokens -= reserve_tokens
             call["requests"], call["usage"] = meter.latest
             if meter.model:
                 call["model"] = meter.model

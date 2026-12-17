@@ -1,7 +1,7 @@
 const stages = {
   run: "执行", retrieve: "准备资料", search: "检索", replan: "补查", freeze: "冻结证据",
   excerpt: "整理本地摘录", sources: "核对专题来源",
-  report_plan: "模型规划", radar_query: "改写追问", draft: "生成", verify: "核对证据",
+  research_worker: "研究员筛选", research_critic: "证据审查", report_plan: "模型规划", radar_query: "改写追问", draft: "生成", verify: "核对证据",
   radar_verdict: "模型核验", radar_repair: "修复结论", tool: "MCP 工具"
 };
 const states = {

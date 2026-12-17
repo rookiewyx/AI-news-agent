@@ -531,6 +531,12 @@ async function ask(question, quick = false) {
       data.execution?.security?.saved_scope ? "本轮不带入后续对话" : "", data.reason].filter(Boolean);
     const reply = message(messages, "assistant", data.answer, meta.join(" · "), data.evidence);
     appendExecution(reply, node, data.execution);
+    if (data.memory_suggestion) {
+      const remember = node("button", "save-note", "核对并记住偏好");
+      remember.type = "button";
+      remember.onclick = () => library.suggest(data.memory_suggestion);
+      reply.append(remember);
+    }
     if (data.personal_context?.length) reply.append(library.memoryPanel(data.personal_context));
     if (data.mode === "模型回答" || data.evidence.length) {
       const save = node("button", "save-note", "保存为记忆");
@@ -554,6 +560,7 @@ async function ask(question, quick = false) {
 
 for (const element of all("[data-icon]")) draw(element, element.dataset.icon);
 chatMode.addEventListener("change", showDialogue);
+$("#rolling-summary").addEventListener("change", event => dialogue.setRolling(event.target.checked));
 historySize.addEventListener("change", () => dialogue.setLimit(Number(historySize.value)));
 showDialogue();
 window.addEventListener("hashchange", go);

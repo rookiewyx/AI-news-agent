@@ -33,6 +33,12 @@ class SearchArgs(_Contract):
     days: int = Field(default=7, ge=0, le=365)
 
 
+class SearchBatch(_Contract):
+    """Private runtime provenance. Never include query arguments in model responses or traces."""
+    args: SearchArgs
+    numbers: list[Annotated[int, Field(ge=1, le=MAX_EVIDENCE)]] = Field(min_length=1, max_length=PAGE_SIZE)
+
+
 class Passage(_Contract):
     article_id: str = Field(min_length=1)
     ordinal: int = Field(ge=1)
@@ -246,6 +252,7 @@ class ResearchTools:
     scope: RetrievalScope | None = field(default=None, kw_only=True)
     allow_saved: bool = field(default=False, kw_only=True)
     saved_target: str = field(default="", kw_only=True, repr=False)
+    batches: list[dict] = field(default_factory=list, kw_only=True, repr=False)
     limit: int = field(default=MAX_CALLS, kw_only=True)
     context_remaining: int | None = field(default=None, kw_only=True)
 
@@ -339,7 +346,12 @@ class ResearchTools:
             if saved and self.saved_target:
                 # A model may refine the query, never replace the user's approved target.
                 rows = guard_rows(self.saved_target, rows)
-            return self._collect(rows, allowed, trace)
+            prior = len(self.evidence)
+            result = self._collect(rows, allowed, trace)
+            if len(self.evidence) > prior:
+                numbers = [item.number for item in result.evidence] + result.reused_numbers
+                self.batches.append(SearchBatch(args=args, numbers=numbers).model_dump())
+            return result
         except (KeyError, ValueError, TypeError, AttributeError):
             return self._result("invalid_output")
 

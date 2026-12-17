@@ -48,6 +48,8 @@ class ModelResult:
     model_requests: int
     tokens: int = 0
     usage: dict[str, int] = field(default_factory=dict)
+    # Host-generated tool provenance is transient, never part of an assistant response.
+    search_batches: list[dict] = field(default_factory=list, repr=False)
 
 
 @dataclass

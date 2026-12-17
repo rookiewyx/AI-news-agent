@@ -13,7 +13,7 @@ from app.retrieval.retrieval import chinese_terms
 
 MODEL = "BAAI/bge-reranker-v2-m3-int8"
 CROSS_LIMIT = 8
-CROSS_CHARS = 300
+CROSS_CHARS = 1200
 IDENTIFIER = re.compile(r"[a-z0-9]+(?:[-._][a-z0-9]+)*")
 STOP = frozenset("what which this that how the a an is are of or and for in on with to about "
                  "news latest today 论文 发布 今天 昨天 本周 最近 哪篇 有没有 模型".split())
@@ -40,7 +40,9 @@ def _cross_text(row):
     parts = [row["title"][:120]]
     if "passage" in row.keys() and (passage := row["passage"]):
         parts.append(f"{passage.get('section', '')[:50]} {passage['text']}")
-    parts.append(row["summary"])
+    else:
+        parts.append(row["summary"])
+        return "\n".join(parts).strip()[:300]
     return "\n".join(parts).strip()[:CROSS_CHARS]
 
 

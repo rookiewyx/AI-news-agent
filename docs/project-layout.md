@@ -6,6 +6,9 @@
 
 | 想了解的行为 | 建议的阅读顺序 |
 | --- | --- |
+| 正文段落怎样成为引用 | [原文与段落](../app/ingestion/paper_text.py) → [子窗口与融合](../app/retrieval/passages.py) → [文章级合并](../app/storage/store.py) |
+| 自适应规划和并行研究如何协作 | [专题执行器](../app/workflow/research_jobs.py) → [研究任务](../app/workflow/research_team.py) → [联网补采确认](../app/paper_api.py) |
+| 如何复现第十八至二十二轮实验 | [实测报告](../eval/rounds_18_22.md) → [离线校准](../eval/calibrate_retrieval.py) → [线上配对评测](../eval/evaluate_academic.py) |
 | 一条资讯问答如何生成 | [问答流程](../app/agent/assistant.py) → [查询计划](../app/retrieval/query_plan.py) → [检索策略](../app/retrieval/retrieval_policy.py) → [证据核验](../app/retrieval/evidence_check.py) |
 | 模型请求如何计量 | [执行预算](../app/agent/agent_runtime.py) → [上下文组装](../app/agent/context_engine.py) → [SDK 适配](../app/agent/harness_runtime.py) |
 | 工具如何限制检索范围 | [MCP 入口](../app/tools/radar_mcp.py) → [参数、权限与证据账本](../app/tools/research_tools.py) |

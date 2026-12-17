@@ -192,7 +192,8 @@ class HarnessRuntime:
                 if not answer.strip():
                     meter.failure = "empty"
                     raise HarnessRunError(FAILURES[meter.failure])
-                return HarnessResult(answer, result["evidence"], result["trace"], requests, sum(usage.values()), usage)
+                return HarnessResult(answer, result["evidence"], result["trace"], requests, sum(usage.values()), usage,
+                                     search_batches=result.get("batches", []))
             except TimeoutError:
                 raise
             except (HarnessError, ValueError, OSError) as error:

@@ -241,7 +241,8 @@
                   <option value="0">不携带</option>
                 </select>
               </label>
-              <small id="history-hint">仅本页有效，每轮问答计 2 条。两种模式各自保留历史，缩小范围会清除两边超出的缓存。长期记忆单独设置。</small>
+              <label><input id="rolling-summary" type="checkbox" autocomplete="off"> 保留较早的偏好摘要</label>
+              <small id="history-hint">开启摘要后，从超出历史窗口的提问中保留至多 4 条偏好，随提问发送。关闭或缩小历史范围清空摘要。仅本页有效，每轮问答计 2 条。两种模式各自保留历史，缩小范围会清除两边超出的缓存。长期记忆单独设置。</small>
             </header>
             <div class="messages" id="messages" aria-live="polite" aria-label="资讯研究">
               <p class="chat-placeholder">可以从「本周有哪些新论文」或「整理我收藏的 Agent 动态」开始。</p>
@@ -265,7 +266,7 @@
               </div>
               <label class="report-topic">研究主题<input name="topic" placeholder="例如 DeepSeek-R1 vs ReAct" maxlength="160" required></label>
               <label>发布或更新于<select name="days"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="0">全部时间</option></select></label>
-              <label>规划方式<select name="planner" aria-describedby="planner-hint"><option value="local">本地规划</option><option value="model">模型规划</option></select></label>
+              <label>规划方式<select name="planner" aria-describedby="planner-hint"><option value="local">本地规划</option><option value="model">模型规划</option><option value="adaptive">自适应规划</option><option value="team">并行研究</option></select></label>
               <button class="button primary" type="submit"><i data-icon="spark"></i> 提交到后台</button>
             </form>
             <p class="report-hint" id="report-deep-hint" aria-live="polite" hidden>输入一个具体的主题关键词，如 agent memory。系统从本地论文库自动选取 2–5 篇论文，按证据缺口补查，最多检索 3 轮。全程不调用模型。</p>

@@ -493,21 +493,31 @@ def read_passages(db, article_id, *, offset=0, limit=20, layout=False):
             WHERE p.article_id=? ORDER BY p.ordinal LIMIT ? OFFSET ?""", (article_id, limit, offset))]
 
 
-def search_passages(db, lexical_query, *, scope, args, limit):
-    """Return the highest-ranked matching paragraph per paper. Scope SQL is owned by Store.find."""
-    if not lexical_query or limit <= 0:
-        return []
-    rows = db.execute(
-        f"""SELECT {_FIELDS} FROM paper_search
+def matching_passages(db, lexical_query, *, scope, args):
+    """Rank parent passages within the article filters owned by Store.find."""
+    return db.execute(
+        f"""SELECT p.id, a.title, a.summary, {_FIELDS} FROM paper_search
             JOIN paper_passages p ON p.id=paper_search.rowid
             JOIN paper_documents d ON d.article_id=p.article_id
             JOIN articles a ON a.id=d.article_id AND a.revision=d.revision
             LEFT JOIN bookmarks b ON b.article_id=a.id
             WHERE paper_search MATCH ? AND ({scope})
-            ORDER BY bm25(paper_search, 1, 3), a.id, p.ordinal""", (lexical_query, *args))
+            ORDER BY bm25(paper_search, 1, 3), p.id""", (lexical_query, *args))
+
+
+def passage_candidate(row):
+    # Keep ranking signals outside the citation contract.
+    fields = {k: row[k] for k in row.keys() if k not in ("id", "title", "summary", "distance")}
+    return {"id": row["id"], "title": row["title"], "summary": row["summary"], "passage": _passage(fields)}
+
+
+def search_passages(db, lexical_query, *, scope, args, limit):
+    """Return the highest-ranked matching paragraph per paper."""
+    if not lexical_query or limit <= 0:
+        return []
     best = {}
-    for row in rows:
-        best.setdefault(row["article_id"], _passage(row))
+    for row in matching_passages(db, lexical_query, scope=scope, args=args):
+        best.setdefault(row["article_id"], passage_candidate(row)["passage"])
         if len(best) == limit:
             break
     return list(best.values())

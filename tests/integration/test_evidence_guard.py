@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
+from app.agent.agent_runtime import ExecutionLimits
 from app.agent.assistant import Assistant, Question
 from app.ingestion.catalog import Source, make_article
 from app.observability.run_metrics import workflow_summary
@@ -43,6 +44,28 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard_rows(query, [first, second, article("a paper")]), [first, second])
         self.assertEqual(guard_rows("Orion-R3", [article("Orion R3")]), [article("Orion R3")])
 
+    def test_alias_targets_and_metrics_are_distinct(self):
+        from app.retrieval.evidence_guard import requirements
+        a = article("Retrieval Augmented Generation")
+        b = article("RLHF experiments")
+        c = article("模型上下文协议")
+        question = "RAG 与 RLHF 和 MCP 各自的 top-1 及 pass@1 如何？"
+        self.assertEqual(requirements(question).names, {"rag", "rlhf", "mcp"})
+        self.assertFalse(requirements(question).versions)
+        self.assertEqual(guard_rows(question, [a, b]), [])
+        self.assertEqual(guard_rows(question, [a, b, c, article("top-1")]), [a, b, c])
+        self.assertEqual(guard_rows("RAG 的非参数记忆是什么？", [a]), [a])
+
+    def test_comparison_across_documents_keeps_version_owners(self):
+        q = "QuillFerry 3.0 与 QuillFerry 3.1 各自的结果"
+        rows = [article("QuillFerry 3.0"), article("QuillFerry 3.1")]
+        self.assertEqual(guard_rows(q, rows), rows)
+        self.assertEqual(guard_rows("QuillFerry 3.0 与 3.1 各自的结果", rows), rows)
+        self.assertEqual(guard_rows(q, [rows[0], article("Other 3.1")]), [])
+        rows = [article("Atlas-R1"), article("MCP")]
+        for connector in ("和", "与", "以及", "再找", "分别", "反查"):
+            self.assertEqual(guard_rows("Atlas-R1 " + connector + " MCP 的 top-1", rows), rows)
+
     def test_scores_are_per_candidate_and_aliases_are_bounded(self):
         a, b = article("Short speech samples"), article("A weather forecast")
         for stats in ({"page_distances": [.3, .65]}, {"cross_scores": [1, -8]}):
@@ -64,6 +87,34 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(plan.screen([article("OrionKit 2.7"), article("Other 2.8")], {}), [])
         self.assertEqual(plan.screen([article("OrionKit 2.8")], {}), [article("OrionKit 2.8")])
 
+    def test_tool_receipts_cannot_mix_queries_time_categories_or_targets(self):
+        from app.tools.research_tools import RetrievalScope
+        state = {"target": "Orion vs Lumen", "evidence": [], "policy_id": "standard",
+                 "scope": RetrievalScope(after="2025-01-01", category="papers")}
+        base = dict(demo=False, category="papers", published_at="2026-01-01", summary="")
+        rows = [dict(base, number=n, title=name) for n, name in enumerate(
+            ("RiverBench", "Other", "RiverBench", "RiverBench", "RiverBench"), 1)]
+        rows[2]["published_at"] = "2024-01-01"
+        rows[3]["category"] = "engineering"
+        valid = {"args": {"query": "RiverBench", "days": 0}, "numbers": [1, 2, 3, 4]}
+        malformed = {"args": {"query": "RiverBench", "unknown": 1}, "numbers": [5]}
+        self.assertEqual(Assistant._checked_batches(state, [], rows, [valid, malformed]), rows[:1])
+        self.assertEqual(Assistant._checked_batches(state, [], rows, []), [])
+        self.assertEqual(Assistant._checked_batches(dict(state, exploring=True), [], rows, [valid]), [])
+        state["scope"] = RetrievalScope(saved=True)
+        rows[0]["saved"] = True
+        self.assertFalse(Assistant._checked_batches(state, [], rows, [valid]))
+
+    def test_verdict_rejects_metric_substitution_and_keeps_legacy_format(self):
+        from app.retrieval.evidence_check import misses_requested_count, read_verdict
+        self.assertEqual(read_verdict('{"supported":[true]}', 1), [True])
+        self.assertEqual(read_verdict('{"supported":[true],"answers_question":false}', 1), [False])
+        self.assertTrue(misses_requested_count("测试样本数是多少？", ["成功率为 74.5%。"]))
+        self.assertFalse(misses_requested_count("测试样本数是多少？", ["包含 200 个样本，成功率为 74.5%。"]))
+        self.assertFalse(misses_requested_count("成功率是多少？", ["成功率为 74.5%。"]))
+        with self.assertRaises(ValueError):
+            read_verdict('{"supported":[true],"answers_question":"true"}', 1)
+
     def test_model_planner_cannot_drop_version_or_name(self):
         for proposal in ("OrionKit", "3.0", "检索"):
             with self.assertRaises(ValueError):
@@ -84,12 +135,12 @@ class CorrectiveSearchTests(unittest.IsolatedAsyncioTestCase):
                  for i, title in enumerate(titles)]
         self.store.refresh_report([({"key": "fixture", "state": "ok"}, items)], 0, "test")
 
-    async def test_rejected_results_do_not_call_model_or_cite_memory_or_enter_mcp(self):
+    async def test_rejected_results_without_tool_budget_never_send_memory_or_call_model(self):
         self.save("Atlas-R1 agent", "Other engine agent")
         memory = Mock()
         memory.context.return_value = [{"title": "Local preference", "content": "private-text"}]
         model = SimpleNamespace(configuration_error="", model="fixture", run=AsyncMock())
-        agent = Assistant(self.store, model, memory=memory)
+        agent = Assistant(self.store, model, memory=memory, limits=ExecutionLimits(tools=0))
         query = "Atlas-R9 Agent"
         result = await agent.run(Question(question=query))
         self.assertEqual(result["evidence"], [])
@@ -118,7 +169,7 @@ class CorrectiveSearchTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(first[name], second[name])
         step = result["steps"][0]
         self.assertEqual(step["attempts"], 1)
-        self.assertEqual(step["replans"], [{"reason": "low_support", "query": second["query"], "hits": 1}])
+        self.assertEqual(step["replans"], [{"reason": "missing_target", "query": second["query"], "hits": 1}])
         metrics = workflow_summary(self.store)
         self.assertEqual((metrics["replans"], metrics["retries"]), (1, 0))
 

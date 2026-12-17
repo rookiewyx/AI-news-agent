@@ -6,6 +6,7 @@ import logging
 import re
 import sqlite3
 from time import perf_counter
+from typing import Literal
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -18,7 +19,7 @@ from app.retrieval.evidence_guard import alternate_query, requirements
 from app.security.content import risky_evidence
 from app.storage.store import Store
 from app.tools.research_tools import cite, is_retryable_store_error
-from app.workflow import deep_research, paper_comparison, paper_synthesis, report_diff
+from app.workflow import research_team, deep_research, paper_comparison, paper_synthesis, report_diff
 from app.workflow.research_plan import (
     PaperIDs, Planner, Replan, Workflow, confirmed, local_queries, make_plan, search_batch, select_sources,
 )
@@ -46,11 +47,14 @@ class ReportSpec(BaseModel):
     planner: Planner = "local"
     deep: bool = Field(default=False, strict=True)
     paper_ids: PaperIDs | None = None
-    synthesis: Planner = "local"
+    synthesis: Literal["local", "model"] = "local"
     request_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
     @model_validator(mode="after")
     def check_selection(self):
+        if self.planner in ("adaptive", "team") and (risky_evidence({"title": self.topic})
+                or not requirements(self.topic).terms):
+            raise ValueError("请使用不含敏感信息的研究主题")
         if self.deep:
             if (self.paper_ids is not None or self.planner != "local" or self.synthesis != "local"
                     or ("days" in self.model_fields_set and self.days != 0)):
@@ -368,6 +372,18 @@ class ResearchJobs:
                 return await self._compare(row, plan, execution)
             except paper_comparison.ComparisonError as error:
                 raise ReportUnavailable(str(error)) from None
+        if plan.source in ("adaptive", "team") and not row["snapshot"]:
+            if not any(plan.batches.values()):
+                plan.demo = await asyncio.to_thread(self.store.demo_mode)
+                plan.anchor = _now()
+            await research_team.investigate(row, plan, self.assistant, execution)
+            missing = [s for s in plan.steps if s.tool == "search" and not plan.batches.get(s.id)]
+            if missing and (len(local_queries(row["topic"])) > 1 or not any(plan.batches.values())):
+                for step in missing:
+                    step.status = "failed"
+                    step.error = "未找到相关资料，可确认联网补采后继续"
+                raise ReportUnavailable("有子问题尚无可用证据，请补充资料后继续")
+            await execution.reserve()
         while step := plan.next_step():
             if step.tool == "search":
                 row = await self._search(row, plan, step, execution)
@@ -532,12 +548,21 @@ class ResearchJobs:
         return Workflow.build(local_queries(row["topic"]))
 
     async def _attempt(self, row, plan, execution):
+        lock = asyncio.Lock()
+
         async def reserve():
-            await asyncio.to_thread(self._checkpoint, row, plan, execution)
+            async with lock:
+                # Parallel workers never mutate a checkpoint while a thread serializes it.
+                frozen = plan.model_copy(deep=True)
+                frozen.execution = execution.record()
+                await asyncio.to_thread(self._checkpoint, row, frozen)
 
         execution.reserve = reserve
         try:
             async with asyncio.timeout(execution.remaining()):
+                if row["planner"] in ("adaptive", "team") and plan.source == "local" and not row["snapshot"]:
+                    await research_team.plan_tasks(row, plan, self.assistant, execution)
+                    await reserve()
                 if not row["workflow"] and not row["snapshot"] and row["planner"] == "model":
                     await make_plan(row["topic"], plan, self.assistant, execution)
                     await reserve()

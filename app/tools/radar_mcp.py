@@ -35,7 +35,7 @@ class RadarServer(FastMCP):
         # A restarted stdio process within this same turn inherits the spent budget.
         self.provider = ResearchTools(Store(Path(inputs["database"]), read_only=True), inputs["demo"],
                                       inputs["evidence"], calls=inputs.get("calls", 0),
-                                      trace=inputs.get("trace", []), scope=scope,
+                                      trace=inputs.get("trace", []), scope=scope, batches=inputs.get("batches", []),
                                       allow_saved=inputs.get("allow_saved", False),
                                       saved_target=inputs.get("saved_target", ""),
                                       limit=inputs.get("tool_limit", MAX_CALLS),
@@ -53,8 +53,10 @@ class RadarServer(FastMCP):
     def _execute(self, name, arguments):
         prior_count = len(self.provider.evidence)
         prior_tokens = self.provider.context_remaining
+        prior_batches = len(self.provider.batches)
         result = self.provider.execute(name, arguments)
-        self.inputs.update(evidence=self.provider.evidence, trace=self.provider.trace, calls=self.provider.calls)
+        self.inputs.update(evidence=self.provider.evidence, trace=self.provider.trace, calls=self.provider.calls,
+                           batches=self.provider.batches)
         if prior_tokens is not None:
             self.inputs["context_remaining"] = self.provider.context_remaining
         # Refuse references that the caller would not find in the citation ledger.
@@ -63,6 +65,7 @@ class RadarServer(FastMCP):
             replacement.write_text(json.dumps(self.inputs, ensure_ascii=False), encoding="utf-8")
             replacement.replace(self.ledger_path)
         except OSError:
+            del self.provider.batches[prior_batches:]
             self.provider.context_remaining = prior_tokens
             if prior_tokens is not None:
                 self.inputs["context_remaining"] = prior_tokens

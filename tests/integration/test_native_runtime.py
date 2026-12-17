@@ -88,6 +88,83 @@ class NativeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(answer["calls"][1]["model"], "fast")
         self.assertEqual(answer["runtime"], "deepseek-native")
 
+    async def test_authorized_exploration_uses_individual_queries_then_verifies(self):
+        from unittest.mock import Mock
+        from app.ingestion.catalog import Source, make_article
+
+        rows = [make_article(Source("test", "Synthetic", "", "papers"), name, summary,
+                             f"https://example.invalid/{i}", "2025-01-01") for i, (name, summary) in enumerate([
+                                 ("Orion", "Orion uses the RiverBench benchmark"),
+                                 ("RiverBench", "The suite contains 400 samples")])]
+        self.store.refresh_report([({"key": "fixture", "state": "ok"}, rows)], 0, "test")
+        memory = Mock()
+        memory.context.return_value = [{"title": "private", "content": "never-send-this"}]
+        memory.suggest.return_value = None
+
+        async def handler(body):
+            step = len(self.requests)
+            self.assertNotIn("never-send-this", json.dumps(body))
+            if step == 1:
+                self.assertIn("search_news", body["messages"][0]["content"])
+                self.assertEqual(json.loads(body["messages"][1]["content"])["request"]["local_evidence"], [])
+            if step <= 2:
+                query = ("Orion", "RiverBench")[step-1]
+                calls = [{"id": f"s{step}", "type": "function", "function": {
+                    "name": "search_news", "arguments": json.dumps({"query": query, "days": 0})}}]
+                return httpx.Response(200, json=completion(None, calls=calls, finish="tool_calls"))
+            if step == 3:
+                self.assertNotIn("tools", body)
+                claim = {"text": "Orion 采用的测试集有 400 个样本。", "references": [
+                    {"number": 1, "quote": "Orion uses the RiverBench benchmark"},
+                    {"number": 2, "quote": "The suite contains 400 samples"}]}
+                return httpx.Response(200, json=completion(json.dumps({"claims": [claim]})))
+            return httpx.Response(200, json=completion('{"supported":[true],"answers_question":true}'))
+
+        assistant = Assistant(self.store, await self.runtime(handler), memory=memory, limits=ExecutionLimits(tools=2))
+        def initial_miss(plan, hybrid, diagnostics):
+            diagnostics.update(guard_decision="abstain", guard_reason="missing_target", policy_id="standard")
+            return []
+
+        with patch.object(assistant, "_research_search", side_effect=initial_miss):
+            result = await assistant.run(Question(question="Orion 采用的测试集包含多少个样本？"))
+        self.assertEqual(result["mode"], "模型回答")
+        self.assertEqual([e["title"] for e in result["evidence"]], ["Orion", "RiverBench"])
+        self.assertEqual(result["execution"]["tools"], 2)
+        self.assertTrue(result["trace"][0]["exploring"])
+        self.assertNotIn("RiverBench", json.dumps(self.store.runs()))
+
+    async def test_low_support_exploration_cannot_publish_an_invented_reference(self):
+        async def handler(body):
+            self.assertEqual([t["function"]["name"] for t in body["tools"]], ["search_news"])
+            return httpx.Response(200, json=completion(json.dumps({"claims": [CLAIM]})))
+
+        assistant = Assistant(self.store, await self.runtime(handler), limits=ExecutionLimits(tools=1))
+        def initial_miss(plan, hybrid, diagnostics):
+            diagnostics.update(guard_decision="abstain", guard_reason="low_support", policy_id="standard")
+            return []
+
+        with patch.object(assistant, "_research_search", side_effect=initial_miss):
+            result = await assistant.run(Question(question="语义记忆中的向量检索"))
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(result["evidence"], [])
+        self.assertNotIn("强化学习", result["answer"])
+        self.assertIn("补查", result["reason"])
+
+    async def test_unrelated_supported_fact_is_not_streamed_or_cited(self):
+        async def handler(body):
+            if len(self.requests) == 1:
+                return httpx.Response(200, json=completion(json.dumps({"claims": [CLAIM]})))
+            self.assertIn("answers_question", body["messages"][0]["content"])
+            return httpx.Response(200, json=completion('{"supported":[true],"answers_question":false}'))
+
+        assistant = Assistant(self.store, await self.runtime(handler), limits=ExecutionLimits(tools=0))
+        events = [e async for e in assistant.stream(Question(question="DeepSeek-R1 的训练耗时是多少？"))]
+        result = events[-1]["result"]
+        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(result["evidence"], [])
+        self.assertNotIn("强化学习", json.dumps(events, ensure_ascii=False))
+        self.assertIn("没有直接回答", result["answer"])
+
     async def test_stream_before_completion_with_split_secret_and_cache(self):
         release = asyncio.Event()
 

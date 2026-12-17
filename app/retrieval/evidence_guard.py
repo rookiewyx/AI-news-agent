@@ -31,6 +31,13 @@ ALIASES = (
     ("rlhf", "人类反馈强化学习", "reinforcement learning from human feedback"),
 )
 ALIAS = {name: group for group in ALIASES for name in group}
+# Use the same comparison boundaries for the safety screen and the wider candidate policy.
+COMPARISON = re.compile(
+    r"\b(?:vs|versus|compare|both|respectively)\b|比较|对比|区别|分别|各自|异同|相比|、|又|以及|与|和|对照|再找|再查|再定位|反查",
+    re.I,
+)
+# A metric is useful for ranking, but is not a document identity or a release.
+METRIC = re.compile(r"\b(?:top[-_]?\d+|f[012]|p(?:50|90|95|99)|(?:pass|recall|precision|hit|ndcg|mrr)@\d+)\b", re.I | re.ASCII)
 TIME = re.compile(r"(?:近|最近|过去)\s*\d{1,3}\s*天")
 
 
@@ -61,7 +68,7 @@ def requirements(question):
     original = TIME.sub(" ", _normal(question))
     names, versions, terms = set(), set(), set()
     mixed = re.search(r"[\u3400-\u9fff]", original)
-    words = WORD.findall(original)
+    words = WORD.findall(METRIC.sub(" ", original))
     for index, token in enumerate(words):
         key = token.lower()
         if key in IGNORED or len(key) <= 1 or key.isdigit():
@@ -72,7 +79,7 @@ def requirements(question):
             continue
         title_case = token[0].isupper() and (mixed or index or len(words) <= 3 or "vs" in words)
         named = title_case or token.isupper() or re.search(r"[a-z][A-Z]|[-_]", token)
-        if key not in ALIAS and named:
+        if named and (key not in ALIAS or token.isupper()):
             names.add(key)
     terms.update(set(chinese_terms(original)) - IGNORED)
     # Chinese segmentation may split a known technical term into several pieces.
@@ -100,7 +107,7 @@ def alternate_query(question):
     return expanded if split != text and len(expanded) <= 300 else ""
 
 
-def guard_rows(question, rows, stats=None, *, separate_targets=False):
+def guard_rows(question, rows, stats=None, *, separate_targets=False, max_distance=MAX_DISTANCE, min_logit=MIN_LOGIT):
     """Only trust visible citation text, never topic tags, memory or the source URL."""
     stats = stats if stats is not None else {}
     rows = rows or []
@@ -119,7 +126,15 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False):
     accepted, covered = [], set()
     required = req.names | req.versions
     # A comparison may have one versioned subject and one plain name.
-    comparison = re.search(r"\b(?:vs|versus|compare)\b|比较|对比|相比|区别|异同|、", question, re.I)
+    comparison = COMPARISON.search(question)
+    # Keep a standalone version attached to its named owner even within comparisons.
+    normalized = _normal(question).casefold()
+    owners = {name: {version for version in req.versions if version[0].isdigit() and re.search(
+        rf"(?<![a-z0-9]){re.escape(name)}\s+{re.escape(version)}(?![a-z0-9]|\.\d)", normalized)}
+        for name in req.names}
+    if len(owners) == 1 and any(owners.values()):
+        # "Tool 1.3 and 1.4" has an implicit second owner.
+        next(iter(owners.values())).update(v for v in req.versions if v[0].isdigit())
     variants = {token.lower(): _split_words(token).lower() for token in WORD.findall(_normal(question))
                 if token.lower() in required}
     for rank, row in enumerate(rows):
@@ -128,6 +143,13 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False):
                                  passage.get("text", "")])).casefold()
         hits = {key for key in req.terms if _contains(key, body)
                 or (key in variants and _matches(variants[key], body))}
+        for owner, versions in owners.items():
+            if versions and not hits.intersection(versions):
+                hits.discard(owner)
+        for version in req.versions & hits:
+            named = {owner for owner, versions in owners.items() if version in versions}
+            if named and not hits.intersection(named):
+                hits.discard(version)
         if (comparison or separate_targets) and required:
             if not hits & required:
                 continue
@@ -135,10 +157,10 @@ def guard_rows(question, rows, stats=None, *, separate_targets=False):
             continue
         score = scores[rank] if rank < len(scores) else None
         distance = distances[rank] if rank < len(distances) else None
-        near = distance is not None and distance <= MAX_DISTANCE
+        near = distance is not None and distance <= max_distance
         # Marginal cross-encoder scores need a second signal. A distant match
         # on a generic scope term is insufficient to justify a citation.
-        semantic = near if score is None else score >= MIN_LOGIT and (score >= -1.5 or near or bool(hits))
+        semantic = near if score is None else score >= min_logit and (score >= -1.5 or near or bool(hits))
         # Without semantic support, incidental matches on common words are weak.
         lexical = len(hits) >= (2 if len(req.terms) >= 4 else 1)
         alias = any(term in ALIAS and question.casefold().strip() == term for term in hits)

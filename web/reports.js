@@ -17,6 +17,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
   const brief = document.querySelector("#report-brief"), deep = document.querySelector("#report-deep");
   const placeholder = topic.placeholder;
   const plannerHint = document.querySelector("#planner-hint");
+  const standardHint = plannerHint.textContent;
   let briefSettings;
   function updateMode() {
     if (deep.checked) {
@@ -30,7 +31,10 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     }
     planner.disabled = days.disabled = deep.checked;
     topic.placeholder = deep.checked ? "例如 agent memory" : placeholder;
-    plannerHint.hidden = deep.checked || planner.value !== "model";
+    plannerHint.hidden = deep.checked || planner.value === "local";
+    plannerHint.textContent = planner.value === "team"
+      ? "最多 3 名研究员并行检索，分别向模型发送子问题和候选摘录，再审查证据、汇总核验。额外调用计入专题预算。联网补采需另行确认。"
+      : planner.value === "adaptive" ? "允许模型翻译检索词并分解子问题，仍按原始主题与时间检查资料。补采需另行确认。" : standardHint;
     document.querySelector("#report-hint").hidden = deep.checked;
     document.querySelector("#report-deep-hint").hidden = !deep.checked;
   }
@@ -86,7 +90,7 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     const completed = steps.filter(step => step.status === "done").length;
     const plan = node("section", "report-plan");
     const header = node("div", "plan-header");
-    const metrics = [job.plan_source === "model" ? "模型规划" : "本地规划"];
+    const metrics = [{model: "模型规划", team: "并行研究", adaptive: "自适应规划"}[job.plan_source] || "本地规划"];
     if (job.planning_ms) metrics.push("规划耗时 " + job.planning_ms + " ms");
     if (job.planning_tokens) metrics.push(job.planning_tokens + " tokens");
     header.append(node("h3", "", "执行计划"), node("small", "", metrics.join(" · ")),
@@ -111,6 +115,28 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
       }
       body.append(node("strong", "", step.label));
       if (step.query) body.append(node("span", "step-query", step.query));
+      if (step.role_status) meta.push({selected: "已筛选", empty: "无支持", fallback: "本地筛选"}[step.role_status]);
+      if (["team", "adaptive"].includes(job.planner) && job.status === "interrupted" &&
+          step.tool === "search" && step.status === "failed" && job.queue_state !== "cancelled" && !active(job)) {
+        const supplement = node("button", "button outline", "确认联网补采");
+        supplement.type = "button";
+        supplement.onclick = async () => {
+          supplement.disabled = true;
+          try {
+            const request = {job: job.id, step: step.id};
+            const offer = await api("papers/supplement", "POST", request);
+            if (!window.confirm("将「" + offer.query + "」发送到 arXiv 和 OpenAlex，各检索至多 3 篇并入库。继续吗？")) return;
+            const report = await api("papers/supplement", "POST", {...request, grant: offer.grant});
+            const available = report.items.filter(item => /^https:\/\/arxiv\.org\/abs\//.test(item.url) && !item.paper);
+            if (available.length && window.confirm("同时下载并解析以下论文全文？\n" + available.map(item => item.title).join("\n"))) {
+              await api("papers/batches", "POST", {request_id: crypto.randomUUID(), paper_ids: available.map(item => item.id)});
+              toast("已提交全文解析，请在论文库查看进度，完成后继续任务。");
+            } else toast(report.items.length ? "补采已完成，可手动继续专题。" : "未找到论文，请检查检索词和来源。");
+          } catch (error) { toast(error.message); }
+          finally { supplement.disabled = false; }
+        };
+        body.append(supplement);
+      }
       for (const change of step.replans || []) {
         const result = change.hits == null ? "" : " · 命中 " + change.hits + " 条";
         body.append(node("small", "replan-note", reasons[change.reason] + "，改用「" + change.query + "」" + result));

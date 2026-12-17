@@ -2,7 +2,7 @@
 from itertools import combinations
 import re
 
-from app.retrieval.evidence_guard import alternate_query, guard_rows, requirements
+from app.retrieval.evidence_guard import COMPARISON, alternate_query, guard_rows, requirements
 from app.retrieval.retrieval import chinese_terms
 
 
@@ -10,7 +10,6 @@ DEFAULT = "standard"
 FEATURES = {"coverage": "多目标覆盖", "precision": "中文专名核对", "aliases": "术语补查"}
 POLICIES = {"+".join(group) or DEFAULT: group for n in range(len(FEATURES) + 1)
             for group in combinations(FEATURES, n)}
-COMPARISON = re.compile(r"\b(?:vs|versus|compare|both|respectively)\b|比较|对比|区别|分别|异同|相比|、|又|以及|与|和", re.I)
 # A short, unsegmented subject in a question, e.g. a newly coined product name.
 SUBJECT = re.compile(r"^(?:请问|介绍一下|查一下)?([\u3400-\u9fff]{3,6}?)(?:是怎么|怎么|如何|在|能否|是否|支持|采用)")
 WINDOW = 20
@@ -48,8 +47,7 @@ def _narrow(question, rows, subject):
 
 def check_tools(question, rows, policy_id):
     features = POLICIES[policy_id]
-    separate = bool("coverage" in features and re.search(r"分别|各自|respectively", question, re.I))
-    checked = guard_rows(question, rows, separate_targets=separate)
+    checked = guard_rows(question, rows)
     if checked and "coverage" in features and COMPARISON.search(question):
         checked = _diversify(question, rows, checked, len(rows))
     if "precision" in features and (subject := _subject(question)):
@@ -110,13 +108,12 @@ def apply_policy(plan, store, policy_id, window, stats, *, limit=5):
     wide = comparison and "coverage" in features
     rows = window if wide else window[:limit]
     stats.update(policy_id=policy_id, comparison=comparison, extra_reads=0)
-    separate = bool(wide and re.search(r"分别|各自|respectively", target, re.I))
-    accepted = guard_rows(target, rows, stats, separate_targets=separate)
+    accepted = guard_rows(target, rows, stats)
     if wide and accepted:
         candidates = _diversify(target, rows, accepted, limit)
         # Re-check that truncating the broader page didn't discard a required identifier.
         req = requirements(target)
-        if (req.names or req.versions) and not guard_rows(target, candidates, separate_targets=separate):
+        if (req.names or req.versions) and not guard_rows(target, candidates):
             candidates = []
             stats.update(guard_decision="abstain", guard_reason="missing_target")
         accepted = candidates

@@ -5,6 +5,7 @@ const privacy = "默认关闭。启用后每轮最多向模型发送 3 条记忆
 
 function localReason(note) {
   switch (note.local_only_reason) {
+    case "expired": return "已过期";
     case "sensitive": return "可能含有敏感信息";
     case "instruction": return "可能含有指令";
     case "user": return "由你设置";
@@ -111,14 +112,29 @@ export function createLibrary({api, node, link, toast, onParseAttempt}) {
     content.rows = 7;
     heading.append(title);
     text.append(content);
-    view.body.append(heading, text, pinned.label, local.label);
+    const kind = node("select", "library-input");
+    for (const [value, label] of Object.entries({semantic:"事实与兴趣",procedural:"回答偏好",episodic:"研究记录"})) {
+      const option = node("option", "", label);
+      option.value = value;
+      kind.append(option);
+    }
+    kind.value = note.kind || "semantic";
+    const ttl = node("input", "library-input");
+    ttl.type = "number"; ttl.min = "0"; ttl.max = "3650"; ttl.value = String(note.ttl_days || 0);
+    const lifespan = node("label", "library-field", "保存后有效天数 · 0 表示长期");
+    lifespan.append(ttl);
+    const semantic = checkbox("允许本地语义匹配（需准备向量模型）", !!note.semantic_recall);
+    const category = node("label", "library-field", "记忆类型");
+    category.append(kind);
+    view.body.append(heading, text, category, lifespan, pinned.label, local.label, semantic.label);
     const reason = localReason(note);
     if (reason) view.body.append(node("p", "library-hint", "当前仅本地 · " + reason));
     view.body.append(node("p", "library-hint",
       "记忆原文保存在本机。启用记忆后，片段可能随问答发送给模型。疑似含敏感信息或指令的记忆会自动设为仅本地。检查可能漏判，私人内容请主动勾选。"));
     function save() {
       const payload = {title: title.value.trim(), content: content.value.trim(), pinned: pinned.input.checked,
-        exclude_from_recall: local.input.checked};
+        exclude_from_recall: local.input.checked, kind: kind.value, ttl_days: Number(ttl.value),
+        semantic_recall: semantic.input.checked, expected_update: note.updated_at || null};
       for (const [field, value, max] of [[title, payload.title, 120], [content, payload.content, 3000]]) {
         field.setCustomValidity(!value ? "请填写内容" : Array.from(value).length > max ? "请精简至 " + max + " 字以内" : "");
         if (!field.reportValidity()) return;
@@ -138,7 +154,7 @@ export function createLibrary({api, node, link, toast, onParseAttempt}) {
 
   function saveAnswer(question, answer) {
     // Keep the entire draft for review, including answers that need shortening.
-    editor({title: question.replace(/\s+/g, " ").trim(), content: answer}, toast);
+    editor({kind: "episodic", ttl_days: 90, title: question.replace(/\s+/g, " ").trim(), content: answer}, toast);
   }
 
   function openMemories() {
@@ -164,6 +180,9 @@ export function createLibrary({api, node, link, toast, onParseAttempt}) {
       const card = node("details", "library-note");
       const summary = node("summary");
       if (item.pinned) summary.append(node("span", "pill", "置顶"));
+      const kind = {semantic: "事实与兴趣", procedural: "回答偏好", episodic: "研究记录"}[item.kind];
+      if (kind) summary.append(node("span", "pill", kind));
+      if (item.expires_at) summary.append(node("small", "", "有效至 " + item.expires_at.slice(0, 10)));
       const reason = localReason(item);
       if (reason) summary.append(node("span", "pill library-local", "仅本地 · " + reason));
       summary.append(node("strong", "", item.title));
@@ -284,5 +303,14 @@ export function createLibrary({api, node, link, toast, onParseAttempt}) {
     return trigger;
   }
 
-  return {openMemories, saveAnswer, paperButton, memoryPanel};
+  async function suggest(draft) {
+    try {
+      const existing = (await api("memories/search", "POST", {q: draft.title})).items
+        .find(n => n.title === draft.title && n.kind === draft.kind);
+      const replace = existing && window.confirm("发现同类记忆，确认后可编辑并替换原内容。取消则另存。\n原内容：" +
+        existing.content + "\n新内容：" + draft.content);
+      editor(replace ? {...existing, ...draft} : {...draft, pinned: draft.kind === "procedural"}, toast);
+    } catch (error) { toast(error.message); }
+  }
+  return {openMemories, saveAnswer, suggest, paperButton, memoryPanel};
 }

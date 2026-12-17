@@ -12,6 +12,7 @@ from app.ingestion.catalog import (
     ARXIV_SOURCE, DEFAULT_SUBSCRIPTIONS, SHANGHAI, TOPICS, Source, make_article, subscribed_sources,
 )
 from app.ingestion.collection_schedule import advance, is_due
+from app.retrieval import passages as paragraphs
 from app.retrieval.retrieval import chinese_terms, reciprocal_rank, segmented
 from app.retrieval.vector_index import ENCODING, MAX_COSINE_DISTANCE, SCHEMA as VECTOR_SCHEMA, VectorIndex, fingerprint
 from app.storage import papers
@@ -96,7 +97,7 @@ class Store:
             return
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
-            db.executescript(SCHEMA + VECTOR_SCHEMA + paper_text.SCHEMA + papers.SCHEMA)
+            db.executescript(SCHEMA + VECTOR_SCHEMA + paper_text.SCHEMA + paragraphs.SCHEMA + papers.SCHEMA)
             db.execute("BEGIN IMMEDIATE")
             self._migrate(db)
             records = []
@@ -349,9 +350,13 @@ class Store:
         if self.vector_index is None or self.read_only:
             raise RuntimeError("Dense indexing is disabled")
         with self.connection() as db:
-            return self.vector_index.fill(db, on_progress=on_progress, stop=stop)
+            progress = self.vector_index.fill(db, on_progress=on_progress, stop=stop)
+            if db.execute("SELECT 1 FROM paper_passages LIMIT 1").fetchone():
+                from app.retrieval.vector_index import load_extension
+                paragraphs.fill(db, self.vector_index, load_extension(db), stop)
+            return progress
 
-    def _dense_rows(self, db, scope, args, query, limit, stats):
+    def _dense_rows(self, db, scope, args, query_blob, limit, stats):
         """Score the complete filtered set, never a partially populated cache."""
         try:
             total, indexed = db.execute(
@@ -363,7 +368,7 @@ class Store:
             if indexed != total:
                 stats["fallback"] = "index_warming"
                 return []
-            blob = self.vector_index.query_blob(db, query)
+            blob = query_blob()
             matches = db.execute(
                 f"""SELECT {ARTICLE_FIELDS}, vec_distance_cosine(v.embedding, ?) AS distance
                     FROM {ARTICLE_TABLES} JOIN article_vectors v ON v.article_id=a.id
@@ -384,6 +389,8 @@ class Store:
              diagnostics=None, include_updates=False, rerank=True):
         stats = diagnostics if diagnostics is not None else {}
         stats.update(lexical_hits=0, dense_hits=0, fallback="", dense_rejected=False, best_dense_distance=None)
+        for key in ("page_distances", "cross_scores", "passage_fallback"):
+            stats.pop(key, None)
         where = [] if saved and demo is None else ["a.demo = ?"]
         args = [] if not where else [int(demo)]
         latest = "COALESCE(a.updated_at, a.published_at)"
@@ -433,44 +440,75 @@ class Store:
                 stats["lexical_hits"] = len(lexical)
                 text_keys = terms(dense_query) if dense_query and dense_query != query else keys
                 passage_query = " OR ".join(f'"{term}"' for term in text_keys if term.lower() not in PAPER_STOP)
-                matches = paper_text.search_passages(db, passage_query, scope=scope, args=args, limit=page_limit)
-                passages = {item["article_id"]: item for item in matches}
-                if passages:
-                    placeholders = ",".join("?" for _ in passages)
-                    by_id = {r["id"]: r for r in db.execute(
-                        f"{select} WHERE {scope} AND a.id IN ({placeholders})", (*args, *passages))}
-                    papers = [by_id[key] for key in passages if key in by_id]
-                stats["passage_hits"] = len(papers)
+                blob = None
+
+                def query_blob():
+                    nonlocal blob
+                    if blob is None:
+                        blob = self.vector_index.query_blob(db, dense_query or query)
+                    return blob
+
                 if use_vectors:
-                    dense = self._dense_rows(db, scope, args, dense_query or query, page_limit, stats)
-                    if (not lexical and not papers and dense and dense_only_max_distance is not None
-                            and stats["best_dense_distance"] > dense_only_max_distance):
-                        stats["dense_rejected"] = True
-                        dense = []
-            rows = reciprocal_rank(lexical, papers, dense) if keys else lexical
-            result = []
-            for row in rows:
-                record = dict(row)
-                record.pop("distance", None)
-                record.update(topics=json.loads(row["topics"]), saved=bool(row["saved"]), demo=bool(row["demo"]))
-                if record["id"] in passages:
-                    record["passage"] = passages[record["id"]]
-                result.append(record)
-            # A compact status flag avoids a network request per card.
-            ready = {item["id"]: item for item in result if item["category"] == "papers"}
+                    words, vectors = paragraphs.candidates(
+                        db, passage_query, scope, args, query_blob=query_blob, limit=page_limit, stats=stats)
+                    dense = self._dense_rows(db, scope, args, query_blob, page_limit, stats)
+                else:
+                    words, vectors = [], []
+                    # Preserve lexical-only diversity even with many hits from a single article.
+                    passages = {p["article_id"]: p for p in paper_text.search_passages(
+                        db, passage_query, scope=scope, args=args, limit=page_limit)}
+            else:
+                words, vectors = [], []
+            ids = set(passages) | {item["passage"]["article_id"] for item in [*words, *vectors]}
+            by_id = {}
+            if ids:
+                markers = ",".join("?" for _ in ids)
+                by_id = {r["id"]: r for r in db.execute(
+                    f"{select} WHERE {scope} AND a.id IN ({markers})", (*args, *ids))}
+            ready = {r["id"] for r in [*lexical, *dense, *by_id.values()] if r["category"] == "papers"}
+            info = {}
             if ready:
-                placeholders = ",".join("?" for _ in ready)
-                for row in db.execute(f"SELECT article_id,format,chunks FROM paper_documents "
-                                      f"WHERE article_id IN ({placeholders})", tuple(ready)):
-                    ready[row["article_id"]]["paper"] = {"format": row["format"], "chunks": row["chunks"]}
+                markers = ",".join("?" for _ in ready)
+                info = {r["article_id"]: {"format": r["format"], "chunks": r["chunks"]} for r in db.execute(
+                    f"SELECT article_id,format,chunks FROM paper_documents WHERE article_id IN ({markers})", tuple(ready))}
+
+        # Rerank citable parents before collapsing to one passage per article. No open SQLite snapshot.
+        distances = {r["id"]: r["distance"] for r in dense}
+        if keys:
+            ceiling = dense_only_max_distance if dense_only_max_distance is not None else MAX_COSINE_DISTANCE
+            vectors = [v for v in vectors if v["distance"] <= ceiling]
+            ranked = paragraphs.rank(dense_query or query, words, vectors,
+                                     self.reranker if rerank and vectors else None, page_limit)
+            for match in ranked:
+                passage = match["passage"]
+                key = passage["article_id"]
+                if key not in passages:
+                    passages[key] = passage
+                    if "distance" in match:
+                        distances[key] = min(distances.get(key, 2), match["distance"])
+            papers = [by_id[key] for key in passages]
+            stats["passage_hits"] = len(papers)
+            if not lexical and not papers and dense and stats["best_dense_distance"] > ceiling:
+                stats["dense_rejected"] = True
+                dense = []
+        rows = reciprocal_rank(lexical, papers, dense) if keys else lexical
+        result = []
+        for row in rows:
+            record = dict(row)
+            record.pop("distance", None)
+            record.update(topics=json.loads(row["topics"]), saved=bool(row["saved"]), demo=bool(row["demo"]))
+            if record["id"] in passages:
+                record["passage"] = passages[record["id"]]
+            if record["id"] in info:
+                record["paper"] = info[record["id"]]
+            result.append(record)
 
         if keys and rerank and self.reranker and result:
             # Never hold SQLite locks during a cross-encoder call.
             result[:20] = self.reranker.rerank(dense_query or query, result[:20], lexical=lexical,
                                                dense=dense, diagnostics=stats)
         page = result[offset:offset + limit] if keys else result
-        if diagnostics is not None and dense:
-            distances = {item["id"]: item["distance"] for item in dense}
+        if diagnostics is not None and distances:
             stats["page_distances"] = [distances.get(row["id"]) for row in page]
         if "cross_scores" in stats:
             stats["cross_scores"] = stats["cross_scores"][offset:offset + limit]

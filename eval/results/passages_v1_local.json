@@ -1,0 +1,97 @@
+{
+  "document_sha256": {
+    "2611.03743": "aaaffd37953e5fad5e61e7ae4aff1a834e52b3900a9f3f2c646af3d8ab2abbe4",
+    "2612.02770": "5b0ea5c60f4873e957d6587d882d968558380cf2b74c9a235c34b93eb77f0650",
+    "2608.01739": "ecddb0ef8cda64aa0468143cce1f86f3ef0403c5cd88005692618f7bee346d51",
+    "2611.38998": "54831ff1f8e279a4633d487523e059b5ac7cb2723b73430ec544f2204a74f9d9"
+  },
+  "parents": 1482,
+  "children": 1827,
+  "candidates": {
+    "bm25": {
+      "recall_at_5": 0.08333333333333333,
+      "ranks_at_40": [
+        3,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        10
+      ]
+    },
+    "dense": {
+      "recall_at_5": 0.5833333333333334,
+      "ranks_at_40": [
+        1,
+        null,
+        4,
+        21,
+        31,
+        1,
+        3,
+        2,
+        7,
+        1,
+        null,
+        2
+      ]
+    },
+    "rrf": {
+      "recall_at_5": 0.5,
+      "ranks_at_40": [
+        1,
+        null,
+        4,
+        21,
+        31,
+        null,
+        3,
+        2,
+        7,
+        1,
+        null,
+        1
+      ]
+    },
+    "rerank": {
+      "recall_at_5": 0.5833333333333334,
+      "ranks_at_40": [
+        1,
+        null,
+        1,
+        21,
+        31,
+        null,
+        1,
+        1,
+        1,
+        1,
+        null,
+        2
+      ]
+    }
+  },
+  "application": {
+    "recall_at_5": 0.5,
+    "ranks": [
+      1,
+      null,
+      1,
+      null,
+      null,
+      null,
+      1,
+      1,
+      1,
+      1,
+      null,
+      null
+    ]
+  }
+}

@@ -52,6 +52,9 @@ test("saving an answer includes the exclusion choice and reports the effective s
     assert.equal(path, "memories");
     assert.equal(method, "POST");
     assert.equal(note.exclude_from_recall, true);
+    assert.equal(note.kind, "episodic");
+    assert.equal(note.ttl_days, 90);
+    assert.equal(note.semantic_recall, false);
     return {...note, local_only_reason: "sensitive"};
   }, message => notices.push(message));
   library.saveAnswer("标题", "alice@example.invalid");
@@ -60,4 +63,29 @@ test("saving an answer includes the exclusion choice and reports the effective s
   getElements().find(item => item.textContent === "确认保存").onclick();
   await flush();
   assert.deepEqual(notices, ["记忆已保存 · 仅本地（可能含有敏感信息）"]);
+});
+
+test("suggested preferences require a save and preserve the local-only flag on replacement", async t => {
+  const previous = globalThis.window;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  globalThis.window = {confirm: () => true};
+  const writes = [];
+  const draft = {title: "回答偏好", content: "以后请用表格回答", kind: "procedural"};
+  const {library, getElements} = setup(t, async (path, method, body) => {
+    if (path === "memories/search") return {items: [{...draft, id: "abc", content: "以后请先写摘要",
+      exclude_from_recall: true, updated_at: "2026-01-01", ttl_days: 30}]};
+    writes.push({path, method, body});
+    return body;
+  }, () => {});
+  await library.suggest(draft);
+  assert.deepEqual(writes, []);
+  getElements().find(item => item.textContent === "确认保存").onclick();
+  await flush();
+  assert.deepEqual(writes, [{path: "memories/abc", method: "PUT", body: {
+    ...draft, pinned: false, exclude_from_recall: true, semantic_recall: false,
+    ttl_days: 30, expected_update: "2026-01-01"
+  }}]);
 });

@@ -12,11 +12,11 @@ from app.agent.context_size import compact_json, estimate
 from app.retrieval.query_plan import FOLLOWUP
 
 PACKING_VERSION = "extractive-v1"
-Operation = Literal["draft", "radar_query", "radar_repair", "radar_verdict", "report_plan"]
+Operation = Literal["draft", "radar_query", "research_worker", "research_critic", "radar_repair", "radar_verdict", "report_plan"]
 # These hints affect dialogue selection only, never retrieval permissions.
 _BACKREF = re.compile(r"最早|最初|第一[次轮条]|开头|一开始|之前|前文|先前|前者|后者|上述|刚才|继续|"
                       r"\b(?:original|first|earlier|previous|continue|former|latter)\b", re.I)
-_ONGOING = re.compile(r"后续|以后|接下来|始终|每次|一直|全程|本次对话|本轮|默认|请记住|"
+_ONGOING = re.compile(r"先前偏好摘要|后续|以后|接下来|始终|每次|一直|全程|本次对话|本轮|默认|请记住|"
                       r"\b(?:always|throughout|remember|from now on)\b", re.I)
 _RESET = re.compile(r"换个话题|另一个话题|新话题|不再讨论|忽略之前|"
                     r"\b(?:new topic|switch topics|forget the previous)\b", re.I)

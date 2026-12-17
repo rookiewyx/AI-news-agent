@@ -35,7 +35,12 @@ function isSavedChallenge(detail) {
 // The prompt history lives only in this page. Visible messages are never used to refill it.
 export function createDialogue(initialLimit = 6, {request = fetch, confirm = text => window.confirm(text)} = {}) {
   const histories = new Map([["research", []], ["general", []]]);
-  let limit;
+  let limit, rolling = false;
+  const summaries = new Map();
+  function setRolling(value) {
+    rolling = value === true;
+    summaries.clear();
+  }
 
   function trim(messages) {
     if (messages.length > limit) messages.splice(0, messages.length - limit);
@@ -43,13 +48,19 @@ export function createDialogue(initialLimit = 6, {request = fetch, confirm = tex
 
   function setLimit(value) {
     if (![0, 6, 24].includes(value)) throw new RangeError("无效的历史消息数量");
+    if (value < limit) summaries.clear();
     limit = value;
     for (const messages of histories.values()) trim(messages);
   }
 
   function payload(mode, question) {
     if (!limit) return {mode, question};
-    return {mode, question, history: histories.get(mode).map(item => ({...item}))};
+    if (/换个话题|另一个话题|新话题|不再讨论|忽略之前|new topic|switch topics|forget the previous/i.test(question)) {
+      summaries.delete(mode);
+      if (rolling) histories.get(mode).length = 0;
+    }
+    const summary = summaries.get(mode);
+    return {mode, question, ...(summary ? {summary} : {}), history: histories.get(mode).map(item => ({...item}))};
   }
 
   function remember(mode, question, answer) {
@@ -57,6 +68,16 @@ export function createDialogue(initialLimit = 6, {request = fetch, confirm = tex
     const messages = histories.get(mode);
     messages.push({role: "user", content: question},
       {role: "assistant", content: Array.from(answer).slice(0, 3000).join("")});
+    if (rolling && messages.length > limit) {
+      const previous = (summaries.get(mode) || "").split("\n").filter(Boolean);
+      for (const item of messages.slice(0, messages.length - limit)) {
+        if (item.role !== "user" || /收藏|书签|bookmark|saved/i.test(item.content)) continue;
+        const parts = item.content.split(/[。！？\n]/).filter(text =>
+          /以后|后续|偏好|关注|主要使用|每次|一直|默认|请记住/.test(text) && text.length <= 140);
+        previous.push(...parts);
+      }
+      summaries.set(mode, [...new Set(previous)].slice(-4).join("\n"));
+    }
     trim(messages);
   }
 
@@ -95,5 +116,5 @@ export function createDialogue(initialLimit = 6, {request = fetch, confirm = tex
   }
 
   setLimit(initialLimit);
-  return {setLimit, payload, remember, send};
+  return {setLimit, setRolling, payload, remember, send};
 }

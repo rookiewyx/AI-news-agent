@@ -75,6 +75,42 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(len(self.store.find(**request)), 1)
         self.assertFalse(diagnostics["dense_rejected"])
 
+    def test_child_search_returns_exact_parent_and_invalidates_on_reparse(self):
+        from app.ingestion import paper_text
+        from app.ingestion.catalog import ARXIV_SOURCE
+
+        article = make_article(ARXIV_SOURCE, "Original title", "Abstract only",
+                               "https://arxiv.org/abs/2611.11111v1", "2026-11-30")
+        self.save(article)
+        key = article["id"]
+        original, _, _ = paper_text._prepare(self.store, key)
+
+        def cache(text):
+            paper_text._save(self.store, key, original, "html", original["url"], text.encode(),
+                             [("Experiments", "Sec. 4", text, "S4")])
+
+        parent = "Repeatable evaluation. " * 28 + "similar evidence"
+        cache(parent)
+        diagnostics = {}
+        args = dict(demo=False, query="similar", dense_only_max_distance=.1, diagnostics=diagnostics)
+        self.store.prepare_index()
+        self.assertTrue(any("Experiments" in s and "Original title" in s for s in self.encoded))
+        # Zero lexical overlap. Only the second child has the matching vector.
+        args["query"] = "unseenword"
+        self.index.encode = lambda texts: [0 for _ in texts]
+        hits = self.store.find(**args)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["passage"]["text"], parent)
+        self.assertEqual(hits[0]["passage"]["ordinal"], 1)
+        self.assertEqual(diagnostics["passage_dense_hits"], 1)
+        self.assertEqual(self.store.find(**args, saved=True), [])
+        self.assertEqual(self.store.find(**args, hybrid=False), [])
+        cache("New experiments")
+        self.assertEqual(self.store.find(**args), [])
+        self.assertEqual(diagnostics["passage_fallback"], "index_warming")
+        with self.store.connection() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM paper_passage_vectors").fetchone()[0], 0)
+
     def test_interruption_restart_and_old_article_recall(self):
         oldest = article(0, "similar document", "2019-01-01")
         self.save(oldest, *(article(i) for i in range(1, 515)))

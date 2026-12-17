@@ -18,6 +18,56 @@ class MemoryTests(unittest.TestCase):
         self.store = Store(self.path)
         self.memory = MemoryStore(self.store)
 
+    def test_suggest_expire_and_reject_outdated_edits(self):
+        self.assertIsNone(self.memory.suggest("以后请用表格回答"))
+        self.memory.set_enabled(True)
+        proposal = self.memory.suggest("以后请用表格回答。今天有哪些论文？")
+        self.assertEqual(proposal["kind"], "procedural")
+        self.assertEqual(self.memory.list(), [])
+        note = self.memory.save(MemoryNote(**proposal, ttl_days=1, pinned=True))
+        self.assertTrue(self.memory.context("RAG"))
+        with self.store.connection() as db:
+            db.execute("UPDATE memory_notes SET expires_at='2020-01-01',updated_at='2020-01-01'")
+        self.assertEqual(self.memory.context("表格"), [])
+        self.assertEqual(self.memory.list()[0]["kind"], "procedural")
+        with self.assertRaises(NoteError):
+            self.memory.save(MemoryNote(**proposal, expected_update=note["updated_at"]), note["id"])
+
+    def test_semantic_recall_opt_in_excludes_private_notes_and_version_questions(self):
+        from unittest.mock import Mock
+        self.memory.set_enabled(True)
+        self.memory.save(MemoryNote(title="偏好", content="颜色尽量柔和", semantic_recall=True))
+        self.memory.save(MemoryNote(title="私人", content="绝不能发送", semantic_recall=True,
+                                    exclude_from_recall=True))
+        self.memory.save(MemoryNote(title="手记", content="仅词面匹配"))
+        index = self.store.vector_index = Mock()
+        index.encode.return_value = [[0.1, 1.0], [0.1, 1.0]]
+        notes = self.memory.context("向量检索")
+        self.assertEqual([n["title"] for n in notes], ["偏好"])
+        self.assertEqual(len(index.encode.call_args.args[0]), 2)
+        self.assertEqual(self.memory.context("Qwen-99"), [])
+        index.encode.assert_called_once()
+
+    def test_assistant_preference_is_only_a_draft_and_never_saved_automatically(self):
+        import asyncio
+        from app.agent.assistant import Assistant, Question
+
+        self.memory.set_enabled(True)
+        assistant = Assistant(self.store, memory=self.memory)
+        request = Question(question="以后请用表格回答。", mode="general")
+        result = asyncio.run(assistant.run(request))
+        self.assertEqual(result["memory_suggestion"]["kind"], "procedural")
+        self.assertEqual(self.memory.list(), [])
+        self.memory.set_enabled(False)
+        self.assertNotIn("memory_suggestion", asyncio.run(assistant.run(request)))
+
+    def test_pins_leave_room_for_topical_note(self):
+        self.memory.set_enabled(True)
+        self.memory.save(MemoryNote(title="评测", content="RAG 重点关注召回率"))
+        for i in range(3):
+            self.memory.save(MemoryNote(title="习惯", content=f"采用格式编号 {i}", pinned=True))
+        self.assertIn("评测", [x["title"] for x in self.memory.context("RAG")])
+
     def test_manual_notes_survive_restart_recall_is_opt_in(self):
         self.assertFalse(self.memory.enabled())
         note = self.memory.save(MemoryNote(title="个人偏好", content="回答尽量使用简短表格", pinned=True))

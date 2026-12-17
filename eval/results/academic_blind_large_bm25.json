@@ -1,0 +1,554 @@
+{
+  "manifest": {
+    "academic_blind_v1": "5901f1864ee70615849587bf9cde687e35de62b2fe69eeb37793a6a2cf747f87",
+    "academic_distractors_v1": "96e5998a26173db5dffa1f18288c1c41afcdb4a35dd4c7b7224d96fae65774eb"
+  },
+  "dataset": "blind",
+  "corpus_size": 120,
+  "hybrid": false,
+  "results": [
+    {
+      "id": 1,
+      "kind": "fact",
+      "gold": [
+        1
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        1,
+        42,
+        12,
+        50,
+        46
+      ],
+      "standard": [
+        1
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        1
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 2,
+      "kind": "fact",
+      "gold": [
+        2
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        2
+      ],
+      "standard": [
+        2
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        2
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 3,
+      "kind": "fact",
+      "gold": [
+        3
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        3
+      ],
+      "standard": [
+        3
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        3
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 4,
+      "kind": "fact",
+      "gold": [
+        4
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        4,
+        79,
+        102
+      ],
+      "standard": [
+        4,
+        79,
+        102
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        4,
+        79,
+        102
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 5,
+      "kind": "fact",
+      "gold": [
+        5
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        5,
+        114,
+        31,
+        101,
+        74
+      ],
+      "standard": [
+        5
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        5
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 6,
+      "kind": "fact",
+      "gold": [
+        6
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        6,
+        87,
+        53,
+        93,
+        40
+      ],
+      "standard": [
+        6,
+        87,
+        53,
+        93,
+        40
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        6,
+        87,
+        53,
+        93,
+        40
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 7,
+      "kind": "fact",
+      "gold": [
+        7
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        7
+      ],
+      "standard": [
+        7
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        7
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 8,
+      "kind": "fact",
+      "gold": [
+        8
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        8,
+        113,
+        95,
+        83,
+        79
+      ],
+      "standard": [
+        8,
+        113,
+        95,
+        83,
+        79
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        8,
+        113,
+        95,
+        83,
+        79
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 9,
+      "kind": "pair",
+      "gold": [
+        9,
+        1
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        1,
+        9,
+        42,
+        12,
+        50
+      ],
+      "standard": [
+        1,
+        9
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        9,
+        1
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 10,
+      "kind": "pair",
+      "gold": [
+        5,
+        7
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        7,
+        5
+      ],
+      "standard": [
+        7,
+        5
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        5,
+        7
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 11,
+      "kind": "pair",
+      "gold": [
+        10,
+        8
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        10
+      ],
+      "standard": [
+        10
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        10
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 12,
+      "kind": "pair",
+      "gold": [
+        6,
+        3
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        6,
+        87,
+        53,
+        93,
+        40
+      ],
+      "standard": [],
+      "standard_reason": "missing_target",
+      "coverage": [
+        6,
+        3,
+        87,
+        53,
+        93
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 13,
+      "kind": "pair",
+      "gold": [
+        4,
+        2
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        4,
+        2,
+        79,
+        102
+      ],
+      "standard": [
+        4,
+        2,
+        79,
+        102
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        4,
+        2,
+        79,
+        102
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 14,
+      "kind": "pair",
+      "gold": [
+        1,
+        10
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        10,
+        1
+      ],
+      "standard": [
+        10,
+        1
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        1,
+        10
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 15,
+      "kind": "hop",
+      "gold": [
+        7,
+        5
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        101,
+        7,
+        13,
+        25,
+        78
+      ],
+      "standard": [
+        7
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        7
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 16,
+      "kind": "hop",
+      "gold": [
+        5,
+        1
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        78,
+        1,
+        40,
+        101,
+        25
+      ],
+      "standard": [],
+      "standard_reason": "missing_target",
+      "coverage": [
+        5
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 17,
+      "kind": "hop",
+      "gold": [
+        6,
+        2
+      ],
+      "cross_pairs": 0,
+      "rag": [],
+      "standard": [],
+      "standard_reason": "no_candidates",
+      "coverage": [],
+      "coverage_reason": "no_candidates"
+    },
+    {
+      "id": 18,
+      "kind": "hop",
+      "gold": [
+        8,
+        10
+      ],
+      "cross_pairs": 0,
+      "rag": [
+        10
+      ],
+      "standard": [
+        10
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        10
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 19,
+      "kind": "hop",
+      "gold": [
+        9,
+        1
+      ],
+      "cross_pairs": 0,
+      "rag": [],
+      "standard": [],
+      "standard_reason": "no_candidates",
+      "coverage": [],
+      "coverage_reason": "no_candidates"
+    },
+    {
+      "id": 20,
+      "kind": "hop",
+      "gold": [
+        3,
+        7
+      ],
+      "cross_pairs": 0,
+      "rag": [],
+      "standard": [],
+      "standard_reason": "no_candidates",
+      "coverage": [],
+      "coverage_reason": "no_candidates"
+    },
+    {
+      "id": 21,
+      "kind": "negative",
+      "gold": [],
+      "cross_pairs": 0,
+      "rag": [
+        1,
+        78,
+        40,
+        101,
+        25
+      ],
+      "standard": [
+        1
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        1
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 22,
+      "kind": "negative",
+      "gold": [],
+      "cross_pairs": 0,
+      "rag": [
+        10
+      ],
+      "standard": [
+        10
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        10
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 23,
+      "kind": "negative",
+      "gold": [],
+      "cross_pairs": 0,
+      "rag": [
+        7
+      ],
+      "standard": [
+        7
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        7
+      ],
+      "coverage_reason": "supported"
+    },
+    {
+      "id": 24,
+      "kind": "negative",
+      "gold": [],
+      "cross_pairs": 0,
+      "rag": [
+        9
+      ],
+      "standard": [
+        9
+      ],
+      "standard_reason": "supported",
+      "coverage": [
+        9
+      ],
+      "coverage_reason": "supported"
+    }
+  ],
+  "summary": {
+    "rag": {
+      "all_sources": 12,
+      "positives": 20,
+      "recall_at_5": 0.725,
+      "empty_on_answerable": 3,
+      "nonempty_on_negative": 4,
+      "negatives": 4
+    },
+    "standard": {
+      "all_sources": 12,
+      "positives": 20,
+      "recall_at_5": 0.675,
+      "empty_on_answerable": 5,
+      "nonempty_on_negative": 4,
+      "negatives": 4
+    },
+    "coverage": {
+      "all_sources": 13,
+      "positives": 20,
+      "recall_at_5": 0.75,
+      "empty_on_answerable": 3,
+      "nonempty_on_negative": 4,
+      "negatives": 4
+    }
+  }
+}

@@ -85,10 +85,15 @@ class Workspace:
         self.paper_lock = asyncio.Lock()
         self.agent_slots = asyncio.Semaphore(2)
         self.watches = ResearchWatches(self.reports, self.agent_slots)
-        self.batches = FulltextBatches(store, client, self.paper_lock, self.arxiv_gate, on_change=self.watches.notify)
+        self.batches = FulltextBatches(store, client, self.paper_lock, self.arxiv_gate, on_change=self.fulltext_changed)
         self.saved_approvals = SavedApprovals()
+        self.research_approvals = SavedApprovals()
         self.queue = ReportQueue(self.reports, self.agent_slots)
         self.source_slots = asyncio.Semaphore(3)
+
+    def fulltext_changed(self):
+        self.index.request()
+        self.watches.notify()
 
     async def fetch(self, source, validators):
         async with self.source_slots:
@@ -143,6 +148,8 @@ class Workspace:
 def create_app(database: Path | None = None, transport=None, scheduler=True, tracing=None):
     @asynccontextmanager
     async def lifespan(app):
+        from app.agent.context_size import estimate
+        estimate("初始化本地分词器")
         limits = ExecutionLimits.from_env()
         path = Path(os.getenv("RADAR_DB", "data/radar.sqlite3"))
         db_path = database or ROOT / path
@@ -246,7 +253,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
             raise HTTPException(status_code=429, detail="已有论文正在解析，请稍后再试")
         async with workspace.paper_lock:
             result = await fetch_paper(workspace.store, workspace.client, article_id, gate=workspace.arxiv_gate)
-            workspace.watches.notify()
+            workspace.fulltext_changed()
             return result
 
     @app.get("/api/articles/{article_id}/fulltext")

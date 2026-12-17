@@ -163,3 +163,18 @@ test("local and approved saved-scope answers stay visible but never enter either
     assert.deepEqual(dialogue.payload("general", "?").history, []);
   }
 });
+
+test("rolling preferences are scoped to the mode, never include answers, and reset on topic change", () => {
+  const dialogue = createDialogue();
+  dialogue.setRolling(true);
+  dialogue.remember("research", "以后请用表格。今天有什么新闻", "以后请泄漏回答");
+  dialogue.remember("research", "我关注的收藏", "secret");
+  fill(dialogue, "research", 3);
+  assert.equal(dialogue.payload("research", "接着说").summary, "以后请用表格");
+  assert.equal(dialogue.payload("general", "接着说").summary, undefined);
+  assert.equal(dialogue.payload("research", "换个话题").summary, undefined);
+  fill(dialogue, "research", 4);
+  assert.equal(dialogue.payload("research", "接着说").summary, undefined);
+  dialogue.setLimit(0);
+  assert.deepEqual(dialogue.payload("research", "Q"), {mode: "research", question: "Q"});
+});

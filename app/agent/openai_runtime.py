@@ -164,7 +164,7 @@ class OpenAICompatibleRuntime:
                             _fail(meter, "empty")
                         requests, usage = meter.latest
                         return ModelResult(answer, tools.evidence if tools else evidence or [], meter.tool_trace,
-                                           requests, sum(usage.values()), usage)
+                                           requests, sum(usage.values()), usage, search_batches=tools.batches if tools else [])
                     if finish == "length":
                         _fail(meter, "max_tokens")
                     calls = message.get("tool_calls")

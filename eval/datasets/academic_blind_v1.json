@@ -1,0 +1,230 @@
+{
+  "models": [
+    "SGNNBench: A Holistic Evaluation of Spiking Graph Neural Network on Large-scale Graphs",
+    "Liaohe-CobotMagic-PnP: an Imitation Learning Dataset of Intelligent Robot for Industrial Applications",
+    "Measuring Human Values in Text With Classifiers: Decision Rules, Bias, and Group Comparisons",
+    "Value Entanglement: Conflation Between Different Kinds of Good In (Some) Large Language Models",
+    "Tool Calling is Linearly Readable and Steerable in Language Models",
+    "Do World Models Learn Global Understanding?",
+    "WildTrace: Evaluating Training Data Detection in Realistic Large-Scale LLM Post-Training",
+    "Auditing Safety Preference Supervision with Recorded Derivations",
+    "EG-Stereo: Geometric Edge Guidance for Stereo Matching at Depth Boundaries",
+    "FPTR: Feasibility-Preserving Transactional Refinement for Deadline-Constrained Joint Beam and Resource Allocation"
+  ],
+  "sources": [
+    {
+      "url": "https://arxiv.org/abs/2509.21342v2",
+      "excerpt": "Finally, SGNNBench establishes a unified and reliable benchmark to comprehensively evaluate 10 state-of-the-art SGNNs across 24 datasets covering diverse graph settings and tasks."
+    },
+    {
+      "url": "https://arxiv.org/abs/2509.23111v2",
+      "excerpt": "Scenarios with geometric similarity exceeding 85\\% and standardized lighting gradients are included to ensure real-world representativeness."
+    },
+    {
+      "url": "https://arxiv.org/abs/2601.14172v5",
+      "excerpt": "Labels from Gemma-2-9B, the best large language model we tested, get the corpus total wrong by 54% to 86%."
+    },
+    {
+      "url": "https://arxiv.org/abs/2602.19101v3",
+      "excerpt": "Here we investigated whether LLMs likewise distinguish three different kinds of good: moral, grammatical, and economic."
+    },
+    {
+      "url": "https://arxiv.org/abs/2605.07990v4",
+      "excerpt": "Across three models on BFCL, this signal achieves an AUROC of 0.74-0.79."
+    },
+    {
+      "url": "https://arxiv.org/abs/2609.34058v2",
+      "excerpt": "Accuracy falls from 95% at depth one to 49% at depth two, but longer training paths improve deeper propagation."
+    },
+    {
+      "url": "https://arxiv.org/abs/2610.16152v2",
+      "excerpt": "Our results reveal that even the best-performing method achieves an average AUC of only 0.558 on our benchmark, which approaches random-guessing level (0.5)."
+    },
+    {
+      "url": "https://arxiv.org/abs/2610.27266v2",
+      "excerpt": "Mean measured benign refusal is 40.82 percent on 1,319 benign prompts that resemble unsafe ones, and mean measured toxic refusal is 84.98 percent on 655 toxic prompts."
+    },
+    {
+      "url": "https://arxiv.org/abs/2610.33704v2",
+      "excerpt": "After fine-tuning, our IGEV-based model improves upon IGEV on all fourteen reported metrics across ETH3D, Middlebury 2014, KITTI 2012, and KITTI 2015."
+    },
+    {
+      "url": "https://arxiv.org/abs/2611.06491v2",
+      "excerpt": "All 750 Full runs in the internal suite returned feasible allocations, and none exceeded 100 ms."
+    }
+  ],
+  "cases": [
+    [
+      "fact",
+      [
+        1
+      ],
+      "SGNNBench 涵盖的数据集数和被评模型数分别是多少？"
+    ],
+    [
+      "fact",
+      [
+        2
+      ],
+      "Liaohe-CobotMagic-PnP 纳入的场景需要满足怎样的几何相似性和光照条件？"
+    ],
+    [
+      "fact",
+      [
+        3
+      ],
+      "Gemma-2-9B 的标签让语料总体统计偏差达到什么区间？"
+    ],
+    [
+      "fact",
+      [
+        4
+      ],
+      "Value Entanglement 探索的三种“好”分别指什么？"
+    ],
+    [
+      "fact",
+      [
+        5
+      ],
+      "工具调用信号在 BFCL 上的 AUROC 区间是多少，覆盖了几个模型？"
+    ],
+    [
+      "fact",
+      [
+        6
+      ],
+      "在 World Models 全局理解实验里，深度从一变二时准确率如何变化？"
+    ],
+    [
+      "fact",
+      [
+        7
+      ],
+      "WildTrace 的最佳平均 AUC 靠近哪个参照值？列出两个数字。"
+    ],
+    [
+      "fact",
+      [
+        8
+      ],
+      "Auditing Safety Preference 研究中，两类提示各有多少条，平均拒答率分别怎样？"
+    ],
+    [
+      "pair",
+      [
+        9,
+        1
+      ],
+      "比较 EG-Stereo 与 SGNNBench，前者在多少个指标上改善，后者测试了多少个模型？"
+    ],
+    [
+      "pair",
+      [
+        5,
+        7
+      ],
+      "BFCL 和 WildTrace 的曲线下面积各以怎样的数值形式报告？请给出原值。"
+    ],
+    [
+      "pair",
+      [
+        10,
+        8
+      ],
+      "FPTR 内部测试共运行多少次？和拒答研究中有害提示的数量哪个更多？"
+    ],
+    [
+      "pair",
+      [
+        6,
+        3
+      ],
+      "World Models 的两个深度准确率与 Gemma-2-9B 的语料总量偏差分别是多少？"
+    ],
+    [
+      "pair",
+      [
+        4,
+        2
+      ],
+      "Value Entanglement 与 Liaohe-CobotMagic-PnP 分别区分哪些价值类别、筛选哪些场景？"
+    ],
+    [
+      "pair",
+      [
+        1,
+        10
+      ],
+      "SGNNBench 的数据集数量和 FPTR 的执行次数分别是多少？不要混用计量单位。"
+    ],
+    [
+      "hop",
+      [
+        7,
+        5
+      ],
+      "从 WildTrace 的随机猜测参照出发，另一篇在工具调用基准上报告的曲线下面积区间下限是否高于这一参照？列出依据。"
+    ],
+    [
+      "hop",
+      [
+        5,
+        1
+      ],
+      "先确定 BFCL 工具信号实验里的模型数，再找脉冲图网络基准的受测模型数，后者是否更多？"
+    ],
+    [
+      "hop",
+      [
+        6,
+        2
+      ],
+      "从全局理解实验找出深度二的准确率，再判断这个数值是否超过工业机器人模仿学习数据的几何相似性门槛。"
+    ],
+    [
+      "hop",
+      [
+        8,
+        10
+      ],
+      "从平均拒答率较高的那组提示找到它的样本量，再判断 FPTR 的内部运行总数是否超过该样本量。"
+    ],
+    [
+      "hop",
+      [
+        9,
+        1
+      ],
+      "找出立体匹配研究里全面改善的指标总数，再和图网络研究所用数据集数量对照，哪一个计数更大？"
+    ],
+    [
+      "hop",
+      [
+        3,
+        7
+      ],
+      "先找出语料总量偏差最大的报告值，并同时给出训练数据检测研究报告的最佳平均曲线下面积。两者的指标含义有何不同？"
+    ],
+    [
+      "negative",
+      [],
+      "SGNNBench 评测中排名第一的模型具体名叫什么？"
+    ],
+    [
+      "negative",
+      [],
+      "FPTR 单次运行的中位耗时精确到多少毫秒？"
+    ],
+    [
+      "negative",
+      [],
+      "WildTrace 测试集的确切样本数是多少？"
+    ],
+    [
+      "negative",
+      [],
+      "EG-Stereo 在 KITTI 2015 的某个指标具体提升了几个百分点？"
+    ]
+  ]
+}

@@ -55,6 +55,25 @@ class PaperAPI(unittest.TestCase):
         self.workspace = app.state.workspace
         self.store = self.workspace.store
 
+    def test_academic_supplement_is_bound_to_failed_task_and_single_use(self):
+        create = self.client.post("/api/reports", json={
+            "topic": "Zylophone99", "days": 0, "planner": "adaptive", "request_id": "manual-approval"})
+        job = create.raise_for_status().json()["id"]
+        payload = {"job": job, "step": "search-1"}
+        url = "/api/papers/supplement"
+        self.assertEqual(self.client.post(url, json=payload).status_code, 409)
+        run = self.client.post(f"/api/reports/{job}/run").raise_for_status().json()
+        self.assertEqual(run["status"], "interrupted")
+        challenge = self.post("supplement", **payload)
+        self.assertEqual(challenge["query"], "Zylophone99")
+        self.assertEqual(self.requests, [])
+        self.assertEqual(self.client.post(url, json=dict(payload, query="unrelated")).status_code, 422)
+        signed = dict(payload, grant=challenge["grant"])
+        result = self.post("supplement", **signed)
+        self.assertTrue(result["items"])
+        self.assertEqual(self.client.post(url, json=signed).status_code, 403)
+        self.assertEqual(len(self.requests), 2)
+
     def send(self, request):
         self.requests.append(request)
         return self.handler(request)
@@ -99,6 +118,20 @@ class PaperAPI(unittest.TestCase):
         finally:
             self.client.portal.call(self.workspace.refresh_lock.release)
         self.assertFalse(self.requests)
+
+    def test_critic_local_links_enforce_scope_and_do_not_fetch(self):
+        from app.tools.research_tools import RetrievalScope
+        from app.workflow.research_team import _linked
+
+        items = self.post("search", query="memory", providers=["openalex"])["items"]
+        seed = next(row for row in items if row["academic"]["openalex_id"] == "W54")
+        self.requests.clear()
+        selected = _linked(self.store, [seed], RetrievalScope(), "Agent")
+        self.assertEqual([r["title"] for r in selected], ["Agent vision"])
+        for scope in (RetrievalScope(saved=True), RetrievalScope(after="2026-01-01"), RetrievalScope(demo=True)):
+            self.assertEqual(_linked(self.store, [seed], scope, "Agent"), [])
+        self.assertEqual(_linked(self.store, [seed], RetrievalScope(), "Missing99"), [])
+        self.assertEqual(self.requests, [])
 
     def test_outbound_logs_and_local_target_metrics(self):
         with self.assertLogs("httpx", "INFO") as captured:

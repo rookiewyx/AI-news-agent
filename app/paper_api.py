@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.ingestion.catalog import ARXIV_FEEDS
 from app.ingestion.paper_providers import search_provider
 from app.security.privacy import contains_sensitive
+from app.security.content import risky_text
 from app.storage import paper_library
 
 
@@ -130,6 +131,33 @@ async def _discover(workspace, body: Search | None):
                 workspace.index.request()
             workspace.watches.notify()
         return report
+
+
+class Supplement(Contract):
+    job: str = Field(pattern=r"^[a-f0-9]{32}$")
+    step: str = Field(pattern=r"^search-[123]$")
+    grant: str = Field(default="", max_length=64)
+
+
+@router.post("/supplement")
+async def supplement(request: Request, body: Supplement):
+    """Only an explicit one-time grant can send a suggested subquery to academic services."""
+    workspace = request.app.state.workspace
+    job = await workspace.queue.get(body.job)
+    step = next((s for s in job["steps"] if s["id"] == body.step and s["tool"] == "search"), None)
+    if (job["planner"] not in ("team", "adaptive") or job["status"] != "interrupted"
+            or job.get("queue_state") in ("queued", "running", "cancelled") or not step or step["status"] != "failed"):
+        raise HTTPException(409, detail="仅能为等待补采的子问题联网检索")
+    query = step["query"].strip()
+    if not 2 <= len(query) <= 160 or contains_sensitive(query) or risky_text(query):
+        raise HTTPException(422, detail="此检索词不适合联网，请在论文库手动检索")
+    search = Search(query=query, providers=["arxiv", "openalex"], limit=3)
+    binding = body.job + body.step + search.model_dump_json()
+    if not body.grant:
+        return {"query": query, "providers": search.providers, "grant": workspace.research_approvals.issue(binding)}
+    if not workspace.research_approvals.consume(body.grant, binding):
+        raise HTTPException(403, detail="授权已使用或已过期，请重新确认")
+    return await _discover(workspace, search)
 
 
 @router.post("/search")

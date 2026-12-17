@@ -36,6 +36,16 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(parse_proposal('{"queries":["Orion","Lumen"]}', "跟踪 Orion、Lumen"),
                          ["Orion", "Lumen"])
 
+    def test_checked_translation_preserves_entity_and_rejects_scope_expansion(self):
+        from app.workflow.research_team import decompose, related
+        self.assertTrue(related("智能体记忆", "agent memory"))
+        self.assertTrue(related("Orion-2", "Orion-2 results"))
+        self.assertFalse(related("Orion 2", "Orion 3 results"))
+        for query in ("Orion-3", "Orion-2 weather", "Orion-2 https://example.org", "Orion-2 ../secret"):
+            self.assertFalse(related("Orion-2", query))
+        with self.assertRaises(ValueError):
+            decompose("Orion vs Lumen", '{"queries":["Orion"]}', None)
+
     def test_host_owns_scope_and_control_flow(self):
         for payload in [{"queries": ["Orion"], "days": 0}, {"queries": ["Lumen"], "tool": "exec"},
                         {"queries": ["Orion", "unrelated"]}, {"queries": ["Orion"]}, {"queries": []},
@@ -75,6 +85,54 @@ class ResumeTests(unittest.IsolatedAsyncioTestCase):
     def model(self, *responses):
         self.harness = SimpleNamespace(configuration_error="", model="fixture", run=AsyncMock(side_effect=responses))
         self.jobs = ResearchJobs(self.store, Assistant(self.store, self.harness))
+
+    async def test_parallel_workers_have_separate_scopes_and_share_one_ledger(self):
+        self.save()
+        self.save("Lumen")
+        workers = []
+        joined = asyncio.Event()
+
+        async def runtime(system, prompt, *, operation, **options):
+            self.assertNotIn("database", options)
+            if operation == "report_plan":
+                return completion({"queries": ["Orion", "Lumen"]})
+            if operation == "research_worker":
+                workers.append(json.loads(prompt))
+                if len(workers) == 2:
+                    joined.set()
+                await asyncio.wait_for(joined.wait(), 4)
+                return completion({"picks": [1]})
+            if operation == "research_critic":
+                return completion({"target": 2, "gap": "method"})
+            if operation == "draft":
+                return completion(CLAIMS)
+            return completion({"supported": [True]})
+
+        self.model()
+        self.harness.run.side_effect = runtime
+        result = await self.jobs.run(self.create("Orion vs Lumen", planner="team"))
+        self.assertEqual(result["status"], "review", result["error"])
+        self.assertEqual([s["role_status"] for s in result["steps"][:2]], ["selected", "selected"])
+        self.assertEqual(len(result["steps"][1]["replans"]), 1)
+        self.assertEqual(len(workers), 2)
+        for worker in workers:
+            self.assertEqual(len(worker["sources"]), 1)
+            self.assertIn(worker["subject"], worker["sources"][0]["title"])
+        self.assertEqual(result["execution"]["model_calls"], self.harness.run.await_count)
+        self.assertIn("research_critic", [call.kwargs["operation"] for call in self.harness.run.await_args_list])
+
+    async def test_adaptive_recovers_only_missing_subject(self):
+        self.save()
+        key = self.create("Orion vs Lumen", planner="adaptive")
+        partial = await self.jobs.run(key)
+        self.assertEqual(partial["status"], "interrupted")
+        self.assertEqual([s["status"] for s in partial["steps"][:2]], ["done", "failed"])
+        self.save("Lumen")
+        self.jobs.initialize()
+        result = await self.jobs.run(key)
+        self.assertEqual(result["status"], "review", result["error"])
+        self.assertEqual([s["attempts"] for s in result["steps"][:2]], [1, 2])
+        self.assertTrue(result["steps"][0]["reused"])
 
     async def test_partial_retrieval_survives_restart_without_rereading_successes(self):
         self.save()

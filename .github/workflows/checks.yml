@@ -50,6 +50,10 @@ jobs:
           python -m app.improvement.evaluate_holdout --dataset v3 --verify-only
           python -m app.improvement.policy_replay --rerank light
           python -m eval.evaluate_agent_holdout
+          python -m eval.evaluate_academic --verify
+          python -m eval.evaluate_academic --verify --output eval/results/academic_dev_live_bm25.json
+          python -m eval.evaluate_academic --verify --output eval/results/academic_dev_live_hybrid.json
+          python -m eval.evaluate_academic --verify --output eval/results/academic_blind_live_hybrid.json
           python -m eval.evaluate_context
           python -m eval.evaluate_security
           python -m eval.evaluate_security --transfer

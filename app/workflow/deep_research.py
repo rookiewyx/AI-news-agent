@@ -95,7 +95,8 @@ def candidates(store, topic, terms, *, target="", skip=(), expand=True):
     queries = [f"{expanded} {hint}".strip(), base] if expand else [base]
     by_id = {}
     for query in dict.fromkeys(queries):
-        for row in store.find(query=query, demo=False, category="papers", hybrid=False, rerank=False, limit=WINDOW):
+        hybrid = bool(getattr(store, "vector_index", None))
+        for row in store.find(query=query, demo=False, category="papers", hybrid=hybrid, rerank=hybrid, limit=WINDOW):
             if (row["id"] not in skip and row["id"] not in by_id
                     and not risky_evidence(row) and _relevant(terms, row)):
                 by_id[row["id"]] = row

@@ -18,7 +18,7 @@ from app.tools.research_tools import Evidence, RetrievalScope, SearchArgs, cite
 from app.workflow.deep_research import Discovery
 
 
-Planner = Literal["local", "model"]
+Planner = Literal["local", "model", "adaptive", "team"]
 PaperIDs = Annotated[list[Annotated[str, Field(pattern=r"^[0-9a-f]{24}$")]], Field(min_length=2, max_length=5)]
 Query = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[^\x00-\x1f]+$")]
 PLAN_PROMPT = """将研究主题拆为 1 至 3 个互补的本地检索词组，比较任务对每个对象单独检索。
@@ -99,6 +99,8 @@ class Step(BaseModel):
     hits: int | None = None
     error: str = ""
     replans: list[Replan] = Field(default_factory=list, max_length=1)
+    target: str = ""
+    role_status: Literal["", "selected", "empty", "fallback"] = ""
     guard_decision: str = ""
     guard_filtered: int = 0
 
@@ -118,9 +120,10 @@ class Workflow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Literal[1] = 1
     source: Planner
+    reviewed: bool = False
     paper_ids: PaperIDs | None = None
     discovery: Discovery | None = None
-    synthesis: Planner = "local"
+    synthesis: Literal["local", "model"] = "local"
     note: str = ""
     steps: list[Step] = Field(min_length=4, max_length=6)
     batches: dict[str, list[dict]] = Field(default_factory=dict)
