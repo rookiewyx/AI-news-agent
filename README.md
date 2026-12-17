@@ -12,6 +12,8 @@
 
 **自动补查论文**　在「专题研究 → 论文深度研究」输入 `agent memory` 或 `智能体记忆`。系统从本地论文库自动选取 2–5 篇，显示每轮查了什么、还缺哪些证据、为何停止。点击分歧数值能回到实验原行。[查看补查与停止规则](#论文深度研究)
 
+**跟进一个主题**　在深度研究结果中点「跟踪这个主题」。展开「持续跟踪」查看哪些论文值得先读、哪些实验数据有变化。按需勾选推荐论文并确认解析，之后可以打开新版草稿与原报告对照。[查看更新条件和范围](#持续跟踪)
+
 **快速演示**　在历史样例工作区打开「专题研究」，用默认的本地规划运行 `DeepSeek-R1 vs ReAct`。页面显示两次检索、去重并保存证据、生成草稿、核验共五步。没有模型密钥时生成本地摘录并核对来源。实时工作区请换成库中确实存在的两个主题。确认草稿后可导出 Markdown。
 
 **查看执行过程**　在问答结果、专题预览或「来源与运行记录 → 最近运行」中展开「执行预算与轨迹」。观察本地检索、模型调用和核验各发生在哪个阶段。专题中断后，手动继续时可查看复用了哪些步骤。[预算设置](#执行预算与轨迹) · [第六轮设计复盘](docs/runtime-review.md)
@@ -205,6 +207,17 @@ Harness 会把问题、近期对话和调用所需证据发送给配置的模型
 
 例如，`POST /api/reports` 发送 `{"topic":"agent memory","request_id":"memory-01","deep":true}`，再调用 `POST /api/reports/{id}/enqueue`。查看 `rounds`、`stop_reason` 和 `comparison.audit`。这里的 `paper_ids` 是自动选取的结果。请求不得同时指定论文、非零天数、模型规划或模型综合。
 
+### 持续跟踪
+
+深度研究产生草稿或已确认报告后，可以将它作为第 1 版开始跟踪。若检索已结束但有效证据不足两篇，也能先跟踪，等待有足够资料再生成首版。最多保存 12 个主题，大小写和多余空白相同的主题合并。重复点击保留原来的版本历史和暂停状态。
+
+1. **发现变化**　服务启动、恢复跟踪、采集或联网检索入库、补齐首发时间、单篇或批量解析全文后，自动检查启用的主题。也可以点「立即检查」。跟踪只查询本地论文库。要持续收到新论文，请在「论文库 → arXiv 订阅」保存关注的学科并启用原有定时采集。其他平台仍需主动检索。
+2. **优先补读**　从最多 40 篇本地匹配论文中推荐最多 5 篇缺少当前版本全文的 arXiv 论文。优先列出已选论文，注明缺少的定量结果、局限或方法。勾选后点「确认下载并解析」，核对标题和版本。批次沿用[逐篇解析和恢复规则](#批量解析全文)。暂停或取消跟踪不会中止已确认的批次，需要时在论文库暂停批次。
+3. **增量分析**　比较论文内容、版本、全文文件的 SHA-256 和引用信息。每次最多复核 8 篇，包括可复用的原有论文。优先保留仍相关的证据，再检查有变化的候选。证据不足两篇时回查其他候选。超过 5 篇时优先保留可复核的分歧和覆盖面更广的组合。搜索窗口和复核数量均有上限，无法保证覆盖全部新论文。
+4. **核对版本**　仅在入选证据、引用关系、支撑等级、缺口或分歧变化时创建待确认报告。打开「报告版本」查看相邻版本的差异，或在预览展开「本版证据变化」。新增分歧请回到实验表核对。未再标记的缺口也可能源于选文变化。每个版本需单独确认，导出保留对照说明。取消跟踪移除版本列表，已生成的报告仍按原 ID 保留。
+
+跟踪不调用模型，不会以主题名发起网络搜索，也不会自动下载全文。单机服务离线期间不运行，重启后检查当前库。手动继续曾经中断的任务是独立操作。若检查失败，保留上次成功记录，可再次点击「立即检查」。
+
 ### 指定论文对比
 
 在论文库可跨页选择，编号按勾选顺序固定，刷新页面会清空尚未提交的选择。只对比已入库的真实论文。对比任务按四步执行，沿用后台队列、暂停、手动继续和人工确认流程。
@@ -245,6 +258,10 @@ Harness 会把问题、近期对话和调用所需证据发送给配置的模型
 | `POST /api/reports/{id}/pause`、`POST /api/reports/{id}/cancel` | 暂停或取消，取消后再次提交返回 409 |
 | `POST /api/reports/{id}/run` | 在本次请求内执行或续跑，重复运行已完成任务不会重复生成 |
 | `POST /api/reports/{id}/approve`、`GET /api/reports/{id}/export` | 确认草稿，下载已确认的 Markdown |
+| `POST /api/watches`、`GET /api/watches` | 传 `{"report_id":"…"}` 从深度研究开始跟踪。GET 返回主题、检查状态、推荐和历史版本 |
+| `POST /api/watches/{id}/check`、`/pause`、`/resume` | 手动检查、暂停或恢复并补查。暂停期间禁止提交新下载 |
+| `POST /api/watches/{id}/fulltext` | 传 `request_id` 及 `papers` 数组，每项仅含推荐的 `id`、`revision`。确认 1–5 篇后返回 202，版本过期需重新检查 |
+| `DELETE /api/watches/{id}` | 取消跟踪，保留报告、审核状态、论文和全文 |
 | `GET /api/health` | 检查本地数据库并报告索引状态，无外部请求 |
 | `PUT /api/runs/{run_id}/feedback` | 提交单一 `label`，可选 `helpful`、`irrelevant`、`date`、`citation`、`other`，重复反馈覆盖原值 |
 | `GET /api/metrics` | 最近 100 次问答与报告生成，按模型、提示词版本和任务类型统计 |
@@ -352,11 +369,12 @@ docker compose up -d --wait --force-recreate
 
 ```powershell
 .\.venv\Scripts\python.exe -W always::ResourceWarning -m unittest discover -v
-node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs tests/frontend/test_comparison.mjs tests/frontend/test_fulltext.mjs
+node --test (Get-ChildItem -File tests/frontend/test_*.mjs).FullName
 .\.venv\Scripts\python.exe -m eval.evaluate_papers
 .\.venv\Scripts\python.exe -m eval.evaluate_comparison
 .\.venv\Scripts\python.exe -m eval.evaluate_real_papers
 .\.venv\Scripts\python.exe -m eval.evaluate_deep
+.\.venv\Scripts\python.exe -m eval.evaluate_research
 .\.venv\Scripts\python.exe -m eval.evaluate_context
 .\.venv\Scripts\python.exe -m eval.evaluate_security
 .\.venv\Scripts\python.exe -m eval.evaluate_security --transfer
@@ -367,6 +385,12 @@ node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mj
 ```
 
 测试覆盖旧库迁移、失败补采、条件请求、修订入库、SSE 事件、跨轮旧编号、逐条核验和降级。集成测试使用真实 Harness SDK、MCP 进程与本机模型模拟服务，无需 API 密钥。自动评测基于合成资料和人工标注用例，覆盖中文检索、指代、时效陷阱、引文和无证据拒答。GitHub Actions 运行回归测试与离线 BM25 门槛，预先准备模型后可在本机对照混合检索。离线评测结果以该数据集为准，真实模型的语义核验准确率需单独建立人工基线。 [arXiv RSS 规范](https://info.arxiv.org/help/rss_specifications.html)
+
+### 第十五轮真实摘要研究与增量更新回归
+
+[研究评测](eval/RESEARCH_V1.md)使用 10 条固定 arXiv 摘要片段，运行 8 次深度研究和一次跟踪更新。5 个正例均选中预期论文并通过模拟审核导出，10 个入选位置的原句、编号、版本和链接均核对一致，3 个证据不足的任务均中断。新增一篇论文后，跟踪任务只重新读取这一篇，生成单独待确认的版本。重复检查未增加版本，首版导出逐字相同。
+
+这组数据衡量已知样本的选文与证据绑定。它不衡量开放检索召回率、全文结论正确率或专家认可度。下载确认、并发、失败回滚和服务重启另见[全文批次](tests/integration/test_watch_fulltext.py)和[跟踪集成测试](tests/integration/test_research_watches.py)。
 
 ### 第十四轮证据审计回归
 

@@ -264,6 +264,34 @@ h2 { font-size: 1.22rem; line-height: 1.35; }
 .report-modes input { margin: 0; accent-color: #456634; }
 .report-form ~ .report-hint { margin-top: 8px; }
 .report-hint, #index-status, #metrics small { color: var(--muted); font-size: .84rem; }
+.watch-panel { margin-top: 14px; padding-block: 13px; font-size: .9rem; overflow-wrap: anywhere; scroll-margin-top: 96px; }
+.watch-panel summary { cursor: pointer; font-weight: 730; font-size: 1rem; }
+.watch-panel small { color: var(--muted); font-size: .8rem; font-weight: 450; }
+.watch-panel summary small { margin-left: 8px; }
+.watch-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.watch-opt-in, .watch-panel > .watch-line { margin-top: 10px; }
+.watch-opt-in small, .watch-line > p { flex: 1 1 225px; min-width: 0; }
+.watch-button { background: white; border: 1px solid var(--line); border-radius: 8px; color: #355830;
+  padding: 6px 11px; font-size: .84rem; font-weight: 650; min-height: 34px; }
+.watch-button:not(:disabled):hover, .watch-opt-in .watch-button { background: var(--lime-soft); border-color: #dae8c7; }
+#watches-status:not(:empty) { color: #934021; font-size: .85rem; }
+.watch-tools { margin: 12px 0 7px; }
+.watch-tools select { flex: 1 1 230px; min-width: 0; max-width: 100%; padding: 7px; border-radius: 8px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); font-weight: 650; }
+.watch-tools button:last-child { color: #934021; }
+.watch-message { margin-top: 5px; font-size: .86rem; color: #355830; }
+.watch-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px; margin-top: 12px; padding-block: 14px 3px; border-top: 1px solid var(--line); }
+.watch-sections h3 { font-size: .98rem; margin-bottom: 4px; }
+.watch-sections ol { max-height: 320px; overflow-y: auto; margin: 7px 0; padding: 3px 10px 4px 24px; }
+.watch-sections ol > li { padding: 6px 0; }
+.watch-sections ol > li + li { border-top: 1px solid var(--line); }
+.watch-recommendations label { display: flex; align-items: start; cursor: pointer; gap: 6px; }
+.watch-recommendations input { flex: none; accent-color: #456634; margin-top: 5px; }
+.watch-recommendations small, .watch-history li > small { display: block; margin-top: 4px; }
+.watch-history ol { list-style: none; padding-left: 6px; }
+.watch-changes { margin: 7px 0 0; padding-left: 18px; font-size: .85rem; color: var(--text); }
+.watch-changes li + li { margin-top: 4px; }
 .reports-layout { display: grid; grid-template-columns: minmax(215px, 27%) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
 .report-item { display: grid; gap: 4px; width: 100%; padding: 11px 12px; text-align: left; border: 1px solid transparent; border-radius: 9px; color: var(--text); background: transparent; overflow-wrap: anywhere; }
 .report-item:hover { background: var(--paper); }
@@ -271,7 +299,7 @@ h2 { font-size: 1.22rem; line-height: 1.35; }
 .report-item strong { font-size: .92rem; }
 .report-item small, .report-preview small { color: var(--muted); font-size: .8rem; }
 #report-list { margin-top: 12px; max-height: 63vh; overflow-y: auto; }
-.report-preview { padding: 21px; overflow-wrap: anywhere; }
+.report-preview { padding: 21px; overflow-wrap: anywhere; scroll-margin-top: 96px; }
 .report-preview .pill { flex-shrink: 0; font-size: .8rem; }
 .report-preview h3 { font-size: 1rem; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }

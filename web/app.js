@@ -185,6 +185,7 @@ async function syncState() {
   if (current === "sources" && changed) await renderSources();
   if (current === "feed" && previous && changed) await loadList("feed", true);
   if (current === "papers" && previous && previous.refresh?.time !== workspace.refresh?.time) void papers.refresh();
+  if (current === "reports" && previous && previous.refresh?.time !== workspace.refresh?.time) void reports.reload();
   if (current === "settings" && !previous) renderSettings();
 }
 

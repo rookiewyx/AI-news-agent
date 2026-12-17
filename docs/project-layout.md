@@ -12,6 +12,7 @@
 | 谁能把收藏发给模型 | [权限与数据边界](security.md) → [单次确认](../app/security/approvals.py) → [工具授权](../app/security/governance.py) → [输入筛查](../app/security/content.py) |
 | 专题如何断点恢复 | [任务队列](../app/workflow/report_queue.py) → [执行器](../app/workflow/research_jobs.py) → [计划与检查点](../app/workflow/research_plan.py) |
 | 如何自动选论文及决定何时停止 | [专题入口](../web/reports.js) → [轮次与候选筛选](../app/workflow/deep_research.py) → [证据绑定](../app/workflow/paper_comparison.py) → [支撑等级与分歧](../app/workflow/evidence_audit.py) |
+| 主题跟踪和版本对比 | [跟踪面板](../web/watches.js) → [请求契约](../app/watch_api.py) → [检查与发布](../app/workflow/research_watches.py) → [变化检测和补读排序](../app/workflow/watch_candidates.py) → [版本对比](../app/workflow/report_diff.py) |
 | 如何指定论文进行对比 | [选择与预览](../web/comparison.js) → [专题执行器](../app/workflow/research_jobs.py) → [逐句抽取](../app/workflow/paper_extract.py) → [证据绑定与并列](../app/workflow/paper_comparison.py) → [可选模型综合](../app/workflow/paper_synthesis.py) |
 | 批量全文与表格 | [批次面板](../web/fulltext.js) → [论文 API](../app/paper_api.py) → [逐篇执行与恢复](../app/workflow/fulltext_batches.py) → [隔离解析](../app/ingestion/paper_text.py) → [实验表](../app/workflow/experiment_tables.py) |
 | 论文如何进入本地库 | [采集源](../app/ingestion/catalog.py) → [全文解析](../app/ingestion/paper_text.py) → [数据存储](../app/storage/store.py) → [索引任务](../app/retrieval/index_worker.py) |
@@ -34,6 +35,7 @@
 | 前端测试 | `node --test tests/frontend/test_execution_ui.mjs tests/frontend/test_dialogue.mjs tests/frontend/test_memory_governance.mjs tests/frontend/test_papers.mjs tests/frontend/test_comparison.mjs tests/frontend/test_fulltext.mjs` |
 | 批量全文与表格测试 | `python -m unittest tests.integration.test_fulltext_batches tests.unit.test_paper_tables tests.unit.test_experiment_tables` |
 | 深度研究与证据审计 | `python -m eval.evaluate_deep`，`python -m unittest tests.integration.test_deep_research tests.unit.test_evidence_audit tests.unit.test_deep_eval` |
+| 持续研究与版本 | `python -m eval.evaluate_research`，`python -m unittest tests.integration.test_research_watches tests.integration.test_watch_fulltext tests.integration.test_research_eval tests.unit.test_report_diff`，`node --test tests/frontend/test_watches.mjs` |
 | 真实论文样本 | `python -m eval.evaluate_real_papers` 离线复现短摘要测试。`python -m eval.evaluate_fulltext` 列出公开全文样本，带 `--live` 才联网 |
 | 论文对比与证据归属 | `python -m eval.evaluate_comparison`，另可运行 `python -m unittest tests.unit.test_paper_extract tests.integration.test_paper_comparison` |
 | 论文覆盖、合并与重放 | `python -m eval.evaluate_papers`，也可[只读评测本地目标清单](../README.md#第十一轮论文覆盖回归) |
@@ -70,6 +72,12 @@
 | `POST /api/papers/backfill` | 空请求体或 `{}`，最多 20 个缺失日期的 arXiv ID | 服务端选择编号，按批轮换。仅写入缺失的首发日期和年份 |
 
 采集、联网检索、日期补查共享工作区互斥锁。并发提交返回 `409`。单个平台失败时，响应的 `sources` 逐一说明状态，调用方须检查 `state`。`matched` 表示本次命中的不同论文数，`added` 和 `updated` 是实际变更。主动检索不覆盖定时任务进度。
+
+## 持续研究的存储与调度
+
+[跟踪接口](../README.md#持续跟踪)随应用启动创建 `research_watches` 和 `watch_versions`。前者保存规范化主题、开关、最近成功检查的候选指纹和推荐。后者按主题和版本号关联已有的 `research_jobs`。取消跟踪只级联删除关联行。报告仍可按 ID 访问。
+
+单进程内，入库通知由一个后台任务合并，检查共用现有执行名额。扫描不持有长事务。候选没有变化时跳过报告快照读取，输入有变化时复用仍匹配的冻结摘录，重新做主题和引文校验。增量任务在内存完成冻结、起草与核验。新报告、版本、运行记录和候选指纹在一次 SQLite 写事务中提交。中断后可从最后一次成功检查继续。普通手动研究沿用逐步持久化和原有任务队列。
 
 ## 批量全文接口
 

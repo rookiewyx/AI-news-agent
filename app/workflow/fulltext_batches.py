@@ -59,12 +59,13 @@ def _selection(db, ids):
 class FulltextBatches:
     """Single-instance application. Never hold a database transaction over HTTP or parsing."""
 
-    def __init__(self, store, client, paper_lock, gate):
+    def __init__(self, store, client, paper_lock, gate, *, on_change=None):
         self.store, self.client = store, client
         self.paper_lock, self.gate = paper_lock, gate
         self.control = asyncio.Lock()
         self.dispatches = set()
         self.task = None
+        self.on_change = on_change
 
     def initialize(self):
         with self.store.connection() as db:
@@ -87,7 +88,7 @@ class FulltextBatches:
                     SELECT rowid FROM fulltext_batches ORDER BY rowid DESC LIMIT 5)
                 ORDER BY status IN ('running','pausing') DESC, rowid DESC""")]
 
-    def _create(self, ids, request_id):
+    def _create(self, ids, request_id, validate=None):
         with self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT * FROM fulltext_batches WHERE request_id=?", (request_id,)).fetchone()
@@ -95,10 +96,14 @@ class FulltextBatches:
                 job = _load(existing)
                 if [item["id"] for item in job["items"]] != ids:
                     raise PaperError(409, "该请求编号已用于其他论文")
+                if validate:
+                    validate(db, job["items"], replay=True)
                 return job, False
             _busy(db)
             job = dict(id=uuid4().hex, request_id=request_id, status="running",
                        items=_selection(db, ids), message="")
+            if validate:
+                validate(db, job["items"], replay=False)
             db.execute("INSERT INTO fulltext_batches(id,request_id,status,items) VALUES (?,?,'running',?)",
                        (job["id"], request_id, json.dumps(job["items"], ensure_ascii=False)))
             return job, True
@@ -169,8 +174,8 @@ class FulltextBatches:
             task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
             raise
 
-    async def submit(self, ids, request_id):
-        return await self._command("create", ids, request_id)
+    async def submit(self, ids, request_id, *, validate=None):
+        return await self._command("create", ids, request_id, validate)
 
     async def change(self, key, action):
         return await self._command(action, key, action)
@@ -193,6 +198,7 @@ class FulltextBatches:
 
     async def _work(self, key):
         result = None
+        changed = False
         try:
             while True:
                 job = await asyncio.to_thread(self._change, key, "advance", result)
@@ -200,10 +206,14 @@ class FulltextBatches:
                     return
                 index = next(i for i, item in enumerate(job["items"]) if item["status"] == "running")
                 changes, limited = await self._fetch(job["items"][index])
+                changed |= changes["status"] == "done"
                 result = index, changes, limited
         except Exception as exc:
             log.warning("Full-text worker interrupted (%s)", type(exc).__name__)
             await asyncio.to_thread(self.initialize)
+        finally:
+            if changed and self.on_change:
+                self.on_change()
 
     async def close(self):
         if self.dispatches:

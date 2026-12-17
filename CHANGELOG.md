@@ -1,5 +1,19 @@
 # 变更记录
 
+## 2026-12-17　第十五轮 · 持续跟踪研究主题与报告版本对比
+
+以往补齐全文或收到论文修订后，需要手动重做研究、逐篇对照两份报告。本轮让用户选择要跟踪的主题，自动检查已入库资料，按需补读全文，并在证据变化时生成单独待审的草稿。
+
+- [跟踪 API](app/watch_api.py)和[跟踪任务](app/workflow/research_watches.py)支持从深度研究报告或证据不足的检索结果开始跟踪。支持立即检查、暂停、恢复、取消和启动时补查。报告、输入指纹、版本号和运行记录一起写入，失败后可按原输入重试。
+- [应用入口](app/api.py)和[论文 API](app/paper_api.py)在采集、检索、首发时间补齐和全文落库后通知跟踪任务。[批量解析](app/workflow/fulltext_batches.py)在同一事务内校验推荐范围、论文身份和版本，重复确认不会重复创建批次。完成一批后合并通知。
+- [深度研究](app/workflow/deep_research.py)与[候选筛选](app/workflow/watch_candidates.py)共用本地检索和主题核对。候选按内容指纹判断变化，优先复用原摘录。有效证据不足时回查备选，按选入状态和缺少的证据推荐最多五篇未解析的 arXiv 论文。
+- [专题执行器](app/workflow/research_jobs.py)复用本地冻结、起草和核验流程。[版本差异](app/workflow/report_diff.py)按论文 ID 比较选文变动、版本、首发时间、引用关系、方法、实验、局限、证据缺口和数值分歧。预览和 Markdown 均展示变化，旧报告保持原有内容与审核状态。
+- [页面](web/index.html)、[样式](web/style.css)、[工作区刷新](web/app.js)、[任务预览](web/reports.js)和[跟踪面板](web/watches.js)提供跟踪入口、全文清单与确认、按版本打开报告。跟踪模块加载失败时仍可查看原任务。
+- [研究评测](eval/evaluate_research.py)与[样本说明](eval/RESEARCH_V1.md)用 10 条真实摘要片段验证 8 个研究任务及一次跟踪更新。[自动检查](.github/workflows/checks.yml)增加前端模块、离线评测与容器跟踪接口检查。同步[操作说明](README.md#持续跟踪)、[工程指南](docs/project-layout.md)和[权限说明](docs/security.md)。
+- 新增[版本差异单测](tests/unit/test_report_diff.py)、[跟踪与恢复](tests/integration/test_research_watches.py)、[全文确认](tests/integration/test_watch_fulltext.py)、[评测错误检出](tests/integration/test_research_eval.py)及[前端操作回归](tests/frontend/test_watches.mjs)。
+
+本轮本地通过 380 项 Python 测试、58 项前端测试和 15 项离线检查。断网 Linux 容器验证了新旧版本分别确认和导出。浏览器临时工作区使用模拟全文响应，确认新增证据后出现第 3 版和 1 组待核查的数值分歧。跟踪不发起付费模型调用，用户仍需判断研究结论。
+
 ## 2026-12-17　修复论文标题与专题草稿生成
 
 - [标题显示](web/papers.js)用纯文本转换常见希腊字母、数学符号和简单上下标。同步应用于[资讯卡片与引文](web/app.js)、[全文阅读器](web/library.js)、[批量解析](web/fulltext.js)、[对比](web/comparison.js)和[专题](web/reports.js)。保留存储的原始标题、引文和无法识别的公式。

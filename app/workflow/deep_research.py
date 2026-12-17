@@ -87,30 +87,36 @@ def _relevant(terms, row):
                                for t in terms)
 
 
-def _search(store, topic, state, terms):
-    target = state.target()
+def candidates(store, topic, terms, *, target="", skip=(), expand=True):
+    """Use the same local-only scope and exact subject checks when monitoring a topic."""
     hint = _HINTS.get(target, "")
     base = " ".join([topic, *(_ALIASES[t] for t in terms if t in _ALIASES)])
     expanded = alternate_query(base) or base
-    queries = [base] if not target else [f"{expanded} {hint}".strip(), base]
-    candidates = {}
+    queries = [f"{expanded} {hint}".strip(), base] if expand else [base]
+    by_id = {}
     for query in dict.fromkeys(queries):
         for row in store.find(query=query, demo=False, category="papers", hybrid=False, rerank=False, limit=WINDOW):
-            if (row["id"] not in state.checked_ids and row["id"] not in candidates
+            if (row["id"] not in skip and row["id"] not in by_id
                     and not risky_evidence(row) and _relevant(terms, row)):
-                candidates[row["id"]] = row
+                by_id[row["id"]] = row
 
     def priority(row):
         text = " ".join([row["title"], row["summary"], row.get("passage", {}).get("text", "")]).casefold()
         return any(word.casefold() in text for word in hint.split()), bool(row.get("paper"))
 
-    matches = list(candidates.values())
+    matches = list(by_id.values())
     if target:
         matches.sort(key=priority, reverse=True)
+    return matches[:WINDOW]
+
+
+def _search(store, topic, state, terms):
+    target = state.target()
+    matches = candidates(store, topic, terms, target=target, skip=state.checked_ids, expand=bool(target))
     return [r["id"] for r in matches[:FOLLOWUP_SIZE if target else SEED_SIZE]]
 
 
-def _coverage(audit):
+def coverage(audit):
     return sum(min(2, count) for count in audit["counts"].values())
 
 
@@ -130,7 +136,7 @@ def run_round(store, topic, state, previous):
         if not (paper["method"] or paper["results"] or paper["limitation"] or paper["experiments"]):
             continue
         proposed = comparison["audit"]
-        if _coverage(proposed) > _coverage(audit) or proposed["conflicts"]:
+        if coverage(proposed) > coverage(audit) or proposed["conflicts"]:
             rows, audit = trial, proposed
             if len(rows) == MAX_PAPERS or audit["conflicts"]:
                 break

@@ -125,8 +125,10 @@ async def _discover(workspace, body: Search | None):
                     status["has_more"] = False
         report = await asyncio.to_thread(paper_library.commit_search, workspace.store, results, query,
                                          started, requested=requested)
-        if body and (report["added"] or report["updated"]):
-            workspace.index.request()
+        if report["added"] or report["updated"]:
+            if body:
+                workspace.index.request()
+            workspace.watches.notify()
         return report
 
 

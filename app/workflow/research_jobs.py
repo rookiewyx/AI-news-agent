@@ -18,7 +18,7 @@ from app.retrieval.evidence_guard import alternate_query, requirements
 from app.security.content import risky_evidence
 from app.storage.store import Store
 from app.tools.research_tools import cite, is_retryable_store_error
-from app.workflow import deep_research, paper_comparison, paper_synthesis
+from app.workflow import deep_research, paper_comparison, paper_synthesis, report_diff
 from app.workflow.research_plan import (
     PaperIDs, Planner, Replan, Workflow, confirmed, local_queries, make_plan, search_batch, select_sources,
 )
@@ -415,15 +415,16 @@ class ResearchJobs:
         plan.batches["selected"] = selected
         return len(checked)
 
-    async def _compare(self, row, plan, execution):
-        """Use the existing task fence, durable checkpoints, queue and spending ledger."""
+    async def _compare(self, row, plan, execution, *, save=None):
+        """Normal runs checkpoint each step. Local watch updates stage before atomic publication."""
+        save = save or self._checkpoint
         papers = json.loads(row["snapshot"]) if row["snapshot"] else None
         comparison = None
         while step := plan.next_step():
             started = step.begin()
             stage = "excerpt" if step.tool == "draft" else step.tool
             execution.emit(stage, "started")
-            await asyncio.to_thread(self._checkpoint, row, plan, execution)
+            await asyncio.to_thread(save, row, plan, execution)
             freeze = None
             if step.tool == "search" and plan.discovery:
                 hits = await self._discover(row, plan, step, execution)
@@ -476,12 +477,41 @@ class ResearchJobs:
                     details = dict(metrics, snapshot=True, citations=len(papers), calls=plan.calls,
                                    usage=execution.usage, runtime=self.assistant.runtime if plan.calls else "local",
                                    request_mode="research")
-                    return await asyncio.to_thread(self._checkpoint, row, plan, execution, result=result,
+                    return await asyncio.to_thread(save, row, plan, execution, result=result,
                                                    run_details=details)
             step.complete(started, hits)
             execution.emit(stage, "completed")
-            row = await asyncio.to_thread(self._checkpoint, row, plan, execution, snapshot=freeze)
+            row = await asyncio.to_thread(save, row, plan, execution, snapshot=freeze)
         raise ReportUnavailable("论文对比缺少可执行步骤，请检查任务状态")
+
+    async def stage_update(self, topic, selected, checked, reused, execution):
+        """A watch cannot inherit a planner, prompts, model synthesis or approval from its source."""
+        plan = Workflow.discover(topic)
+        plan.note = f"持续跟踪 · 重新检查 {checked} 篇，复用 {reused} 篇未变化的论文"
+        plan.anchor = _now()
+        plan.paper_ids = [r["id"] for r in selected]
+        plan.batches["selected"] = selected
+        step = plan.steps[0]
+        step.label = "核对本地论文更新"
+        started = step.begin()
+        step.complete(started, checked)
+        step.ms = execution.elapsed()
+        execution.emit("search", "completed")
+
+        def stage(row, plan, execution, *, snapshot=None, result=None, run_details=None):
+            if snapshot is not None:
+                row["snapshot"] = snapshot
+            if result is not None:
+                audit = result["comparison"]["audit"]
+                plan.discovery.rounds.append(deep_research.Round(
+                    number=1, focus=step.label, checked=checked, selected=len(selected), gaps=audit["gaps"]))
+                plan.discovery.stop_reason = "已完成本次增量检查，等待下一次资料变化"
+                plan.execution = execution.record("completed")
+                run_details["execution"] = plan.execution.model_dump()
+                row.update(plan=plan, result=result, details=run_details)
+            return row
+
+        return await self._compare({"snapshot": None}, plan, execution, save=stage)
 
     @staticmethod
     def _load_plan(row):
@@ -577,6 +607,8 @@ class ResearchJobs:
         lines = [f"# 专题研究 · {_plain(job['topic'])}", "",
                  f"资料范围为{_period(job)}。快照时间 {_local_time(job['snapshot_at'])}。文中时间均为北京时间。", "",
                  f"生成方式为{job['mode']}，已人工确认。", "", _plain(job["answer"]), ""]
+        if job.get("change"):
+            lines.extend(report_diff.markdown(job["change"], _plain))
         if job.get("deep"):
             lines.extend(deep_research.markdown(job, _plain))
         if job.get("comparison"):

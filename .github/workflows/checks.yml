@@ -32,6 +32,7 @@ jobs:
         run: |
           node --input-type=module --check < web/app.js
           node --input-type=module --check < web/reports.js
+          node --input-type=module --check < web/watches.js
           node --input-type=module --check < web/execution.js
           node --input-type=module --check < web/improvement.js
           node --input-type=module --check < web/library.js
@@ -57,6 +58,7 @@ jobs:
           python -m eval.evaluate_comparison
           python -m eval.evaluate_real_papers
           python -m eval.evaluate_deep
+          python -m eval.evaluate_research
       - name: Optional real embedding regression
         if: github.event_name == 'workflow_dispatch' && inputs.hybrid
         run: |
@@ -95,7 +97,8 @@ jobs:
           with httpx.Client(base_url="http://127.0.0.1:8765", timeout=10) as client:
               for path in ("/", "/app.js", "/reports.js", "/execution.js", "/improvement.js", "/library.js", "/dialogue.js",
                            "/style.css", "/library.css", "/papers.js", "/papers.css", "/api/papers/quality",
-                           "/comparison.js", "/comparison.css", "/fulltext.js", "/api/papers/batches"):
+                           "/comparison.js", "/comparison.css", "/fulltext.js", "/api/papers/batches",
+                           "/watches.js", "/api/watches"):
                   client.get(path).raise_for_status()
               state = client.get("/api/state").raise_for_status().json()
               assert state["demo"] and not state["model_enabled"]
@@ -115,6 +118,9 @@ jobs:
               assert empty["status"] == "interrupted" and not empty["sources"]
               assert empty["stop_reason"] and empty["execution"]["model_calls"] == 0
               assert all(round_["checked"] == 0 for round_ in empty["rounds"])
+              watch = client.post("/api/watches", json={"report_id": deep["id"]}).raise_for_status().json()
+              assert watch["enabled"] and not watch["versions"] and not watch["recommendations"]
+              client.delete("/api/watches/" + watch["id"]).raise_for_status()
               metrics = client.get("/api/metrics/workflows").raise_for_status().json()
               assert metrics["status"]["review"] >= 1
               assert client.get("/api/improvement").raise_for_status().json()["active"]["id"] == "standard"

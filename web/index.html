@@ -272,9 +272,18 @@
             <p class="report-hint" id="planner-hint" aria-live="polite" hidden>模型规划会将主题发送给模型，最多增加一次规划请求。模型不可用或返回的计划无效时，会自动改用本地规划。</p>
             <p class="report-hint" id="report-hint"></p>
           </section>
+          <details class="panel watch-panel" id="watches-panel">
+            <summary>持续跟踪 <small id="watches-count"></small></summary>
+            <div class="watch-line">
+              <p class="report-hint">在深度研究结果中选择「跟踪这个主题」，最多跟踪 12 个主题。新论文入库、修订或全文解析后自动检查，只使用本地资料。</p>
+              <button type="button" class="watch-button" id="watches-refresh">刷新列表</button>
+            </div>
+            <p id="watches-status" role="status"></p>
+            <div id="watches-workspace"></div>
+          </details>
           <div class="reports-layout">
             <section class="panel history-panel"><h2>最近任务</h2><div id="report-list"></div></section>
-            <section class="panel report-preview" id="report-preview" aria-live="polite"></section>
+            <section class="panel report-preview" id="report-preview" tabindex="-1" aria-live="polite"></section>
           </div>
         </div>
         <div class="view" data-view="sources" hidden>

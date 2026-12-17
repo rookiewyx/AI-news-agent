@@ -36,9 +36,11 @@ from app.retrieval.reranker import Reranker
 from app.retrieval.vector_index import VectorIndex
 from app.security.approvals import SavedApprovals
 from app.storage.store import Store
+from app.watch_api import router as watch_router
 from app.workflow.fulltext_batches import FulltextBatches
 from app.workflow.report_queue import ReportQueue
 from app.workflow.research_jobs import ReportError, ReportSpec, ResearchJobs
+from app.workflow.research_watches import ResearchWatches
 
 logger = logging.getLogger(__name__)
 
@@ -81,8 +83,9 @@ class Workspace:
         self.refresh_lock = asyncio.Lock()
         self.arxiv_gate = ArxivGate()
         self.paper_lock = asyncio.Lock()
-        self.batches = FulltextBatches(store, client, self.paper_lock, self.arxiv_gate)
         self.agent_slots = asyncio.Semaphore(2)
+        self.watches = ResearchWatches(self.reports, self.agent_slots)
+        self.batches = FulltextBatches(store, client, self.paper_lock, self.arxiv_gate, on_change=self.watches.notify)
         self.saved_approvals = SavedApprovals()
         self.queue = ReportQueue(self.reports, self.agent_slots)
         self.source_slots = asyncio.Semaphore(3)
@@ -113,6 +116,8 @@ class Workspace:
                 )
                 if report["added"] or report["updated"] or self.index.status()["state"] == "error":
                     self.index.request()
+                if report["added"] or report["updated"]:
+                    self.watches.notify()
                 return report
 
     async def scheduled_refresh(self, now: datetime):
@@ -159,6 +164,8 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
             await asyncio.to_thread(workspace.batches.initialize)
             await asyncio.to_thread(workspace.improvement.initialize)
             await workspace.queue.start()
+            await asyncio.to_thread(workspace.watches.initialize)
+            workspace.watches.notify()
             workspace.index.start()
             schedule_enabled = scheduler and os.getenv("RADAR_SCHEDULE", "1") != "0"
             workspace.schedule_enabled = schedule_enabled
@@ -170,6 +177,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
+                await workspace.watches.close()
                 await workspace.batches.close()
                 await workspace.improvement.close()
                 await workspace.queue.close()
@@ -179,6 +187,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
 
     app = FastAPI(title="Frontier Radar API", version="1.0.0", lifespan=lifespan)
     app.include_router(paper_router)
+    app.include_router(watch_router)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
     @app.middleware("http")
@@ -237,7 +246,9 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         if workspace.paper_lock.locked():
             raise HTTPException(status_code=429, detail="已有论文正在解析，请稍后再试")
         async with workspace.paper_lock:
-            return await fetch_paper(workspace.store, workspace.client, article_id, gate=workspace.arxiv_gate)
+            result = await fetch_paper(workspace.store, workspace.client, article_id, gate=workspace.arxiv_gate)
+            workspace.watches.notify()
+            return result
 
     @app.get("/api/articles/{article_id}/fulltext")
     def article_passages(request: Request, article_id: str, offset: int = Query(default=0, ge=0),
@@ -466,6 +477,10 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
     @app.get("/reports.js", include_in_schema=False)
     async def report_script():
         return FileResponse(WEB / "reports.js", media_type="text/javascript")
+
+    @app.get("/watches.js", include_in_schema=False)
+    async def watch_script():
+        return FileResponse(WEB / "watches.js", media_type="text/javascript")
 
     @app.get("/app.js", include_in_schema=False)
     async def browser_script():

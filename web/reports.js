@@ -11,6 +11,8 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
   const form = document.querySelector("#report-form");
   const list = document.querySelector("#report-list");
   const preview = document.querySelector("#report-preview");
+  const tracking = document.querySelector("#watches-panel");
+  let watches, setup;
   const {planner, days, topic} = form.elements;
   const brief = document.querySelector("#report-brief"), deep = document.querySelector("#report-deep");
   const placeholder = topic.placeholder;
@@ -162,6 +164,10 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
     if (!job.paper_ids && job.sources.length) info.push(job.sources.length + " 条资料");
     if (job.snapshot_at) info.push("取自 " + timeFormat.format(new Date(job.snapshot_at)));
     preview.append(header, node("small", "", info.filter(Boolean).join(" · ")));
+    if (job.deep && !active(job) && job.queue_state !== "cancelled" &&
+        (["review", "approved"].includes(job.status) || (job.status === "interrupted" && job.stop_reason))) {
+      watches?.attach(preview, job, !!busy);
+    }
     renderPlan(job);
     renderRounds(job);
     appendExecution(preview, node, job.execution, true);
@@ -310,5 +316,32 @@ export function reportView({api, node, link, dateText, timeFormat, toast}) {
         : error.message);
     }
   };
-  return {reload, compare: create};
+  async function openReport(id) {
+    if (busy) return toast("请等当前操作结束后再查看报告。");
+    const previous = selected;
+    selected = id;
+    await reload(); // Fetch the selected report by ID if it has left the recent list.
+    if (selected !== id) return;
+    if (preview.dataset.job !== id) selected = previous;
+    else if (location.hash === "#reports") {
+      preview.focus();
+      preview.scrollIntoView({block: "start"});
+    }
+  }
+
+  async function showReports() {
+    if (tracking) {
+      // Old servers may still serve new .js files as text/plain on Windows.
+      setup ??= import("./watches.js").then(({watchPanel}) => {
+        watches = watchPanel({panel: tracking, api, node, timeFormat, toast, openReport, reloadReports: reload});
+      }).catch(() => {
+        document.querySelector("#watches-count").textContent = "暂不可用";
+        document.querySelector("#watches-status").textContent = "持续跟踪暂不可用，请重启服务后刷新页面。";
+        document.querySelector("#watches-refresh").disabled = true;
+      });
+      await setup;
+    }
+    await Promise.all([reload(), watches?.reload()]);
+  }
+  return {reload: showReports, compare: create};
 }
