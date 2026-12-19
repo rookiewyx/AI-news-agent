@@ -2,7 +2,7 @@ import {reportView} from "./reports.js";
 import {comparisonPicker} from "./comparison.js";
 import {appendExecution, toolLabels} from "./execution.js";
 import {createDialogue} from "./dialogue.js";
-import {createBookmarks, createLibrary} from "./library.js";
+import {createBookmarks, createLibrary, modelStatus} from "./library.js";
 import {paperView, appendPaperMetadata, articleTitle} from "./papers.js";
 import {fulltextBatches} from "./fulltext.js";
 import {improvementView, policyLabel} from "./improvement.js";
@@ -107,7 +107,7 @@ function articleCard(row, selectPaper) {
   const meta = node("div", "meta");
   const sources = row.academic?.sources?.join(" · ") || row.source;
   meta.append(node("span", "pill " + row.category, categories[row.category]), node("span", "", sources),
-    node("span", "", "· " + dateText(row.published_at)));
+    node("span", "", (row.source?.endsWith("· Hugging Face") ? "· 仓库创建 " : "· ") + dateText(row.published_at)));
   if (row.revision > 0) {
     const revision = row.updated_at ? " · 更新 " + dateText(row.updated_at) : "";
     meta.append(node("span", "", "· v" + row.revision + revision));
@@ -167,7 +167,7 @@ function runtimeName(id) {
   return id === "deepseek-harness" ? "DeepSeek Harness" : "Agent";
 }
 
-async function syncState() {
+async function syncState(forceFeed = false) {
   const previous = workspace;
   workspace = await api("state");
   comparison.setModelEnabled(workspace.model_enabled);
@@ -183,13 +183,16 @@ async function syncState() {
   const button = $("#refresh");
   button.disabled = collectionPending || workspace.refreshing;
   button.querySelector("span").textContent = button.disabled ? "采集中…" : "采集资讯";
+  $("#model-refresh").disabled = button.disabled;
+  $("#model-refresh").textContent = button.disabled ? "采集中…" : "补采模型来源";
+  $("#model-status").textContent = modelStatus(workspace.sources, dateText);
   const changed = !previous || previous.refresh?.time !== workspace.refresh?.time || previous.digest.date !== workspace.digest.date
     || previous.demo !== workspace.demo || previous.digest.count !== workspace.digest.count
     || previous.sources.map(s => s.key).join() !== workspace.sources.map(s => s.key).join()
     || JSON.stringify(previous.preferences) !== JSON.stringify(workspace.preferences);
   if (changed) renderBrief();
   if (current === "sources" && changed) await renderSources();
-  if (current === "feed" && previous && changed) await loadList("feed", true);
+  if (current === "feed" && (forceFeed === true || (previous && changed))) await loadList("feed", true);
   if (current === "papers" && previous && previous.refresh?.time !== workspace.refresh?.time) void papers.refresh();
   if (current === "reports" && previous && previous.refresh?.time !== workspace.refresh?.time) void reports.reload();
   if (current === "settings" && !previous) renderSettings();
@@ -205,6 +208,7 @@ async function loadList(route, reset) {
   if (route === "feed") {
     params.set("q", query);
     params.set("category", category);
+    if (reset) $("#model-coverage").hidden = category !== "models";
   }
   more.disabled = true;
   try {
@@ -214,7 +218,11 @@ async function loadList(route, reset) {
     const cards = rows.slice(0, pageSize).map(row => articleCard(row));
     list.append(...cards);
     if (reset && !cards.length) {
-      list.append(node("p", "empty", route === "saved" ? "暂无收藏。点击资讯旁的收藏图标保存。" : "没有找到匹配的资讯。试试其他关键词或类别。"));
+      const offer = route === "feed" && (category === "models" || (!category && query));
+      if (offer) $("#model-coverage").hidden = false;
+      const empty = offer ? "本地库暂无匹配结果。可补采模型来源后自动重查，或更换关键词。"
+        : "没有找到匹配的资讯。试试其他关键词或类别。";
+      list.append(node("p", "empty", route === "saved" ? "暂无收藏。点击资讯旁的收藏图标保存。" : empty));
     }
     state.offset = offset + cards.length;
     more.hidden = rows.length <= pageSize;
@@ -327,6 +335,12 @@ async function renderSources() {
     const row = node("div", "row");
     const copy = node("div");
     copy.append(link(source.name, source.url), node("small", "", source.detail || source.url));
+    if (Number.isInteger(source.model_count)) {
+      const label = source.registry ? " 个仓库" : " 条模型公告";
+      const latest = source.registry ? "最近创建 " : "最近发布 ";
+      copy.append(node("small", "", "本地 " + source.model_count + label +
+        (source.latest_model_at ? " · " + latest + dateText(source.latest_model_at) : "")));
+    }
     if (source.last_success_at) copy.append(node("small", "", "上次成功 " + timeFormat.format(new Date(source.last_success_at))));
     if (workspace.schedule_enabled && workspace.preferences.schedule && source.retry_at?.startsWith(workspace.digest.date)) {
       copy.append(node("small", "", "预计补采 " + timeFormat.format(new Date(source.retry_at))));
@@ -344,7 +358,7 @@ async function renderSources() {
       const item = node("details", "run-details");
       const details = run.details;
       const title = run.kind === "refresh"
-        ? (details.trigger === "schedule" ? "定时采集" : "手动采集") + " · " + collectionCounts(details)
+        ? (details.trigger === "schedule" ? "定时采集" : details.trigger === "models" ? "模型补采" : "手动采集") + " · " + collectionCounts(details)
         : runtimeName(details.runtime) + " · "
           + details.mode + " · " + details.citations + " 条引用";
       item.append(node("summary", "", timeFormat.format(new Date(run.time)) + " · " + title + " · " + details.duration_ms + " ms"));
@@ -610,26 +624,33 @@ function collectionCounts(report) {
   return "新增 " + report.added + " 条" + (report.updated ? " · 更新 " + report.updated + " 条" : "");
 }
 
-$("#refresh").addEventListener("click", async () => {
+async function collect(models) {
+  if (collectionPending) return;
   collectionPending = true;
   $("#refresh").disabled = true;
   $("#refresh span").textContent = "采集中…";
+  $("#model-refresh").disabled = true;
+  $("#model-refresh").textContent = "采集中…";
   try {
-    const report = await api("refresh", "POST");
+    const report = await api(models ? "refresh?scope=models" : "refresh", "POST");
     toast(report.successful
-      ? "采集完成 · " + collectionCounts(report) + " · " + report.successful + " 个来源成功"
+      ? "采集完成 · " + collectionCounts(report) + " · " + report.successful + "/" + report.sources.length + " 个来源成功"
       : "采集失败 · 请查看来源与运行记录");
   } catch (error) {
     toast(error.message);
   } finally {
     collectionPending = false;
-    try { await syncState(); } catch (error) { toast(error.message); }
+    try { await syncState(true); } catch (error) { toast(error.message); }
     if (!workspace?.refreshing) {
       $("#refresh").disabled = false;
       $("#refresh span").textContent = "采集资讯";
+      $("#model-refresh").disabled = false;
+      $("#model-refresh").textContent = "补采模型来源";
     }
   }
-});
+}
+$("#refresh").addEventListener("click", () => collect(false));
+$("#model-refresh").addEventListener("click", () => collect(true));
 
 go();
 syncState().catch((error) => toast(error.message));

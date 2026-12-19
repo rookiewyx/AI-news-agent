@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS articles (
     updated_at TEXT, UNIQUE(demo, title_key)
 );
 CREATE INDEX IF NOT EXISTS articles_date ON articles(demo, published_at DESC);
+CREATE INDEX IF NOT EXISTS model_dates ON articles(source, published_at) WHERE demo=0 AND category='models';
 CREATE VIRTUAL TABLE IF NOT EXISTS article_search USING fts5(id UNINDEXED, title, summary, topics);
 CREATE TABLE IF NOT EXISTS bookmarks (article_id TEXT PRIMARY KEY REFERENCES articles(id));
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -84,6 +85,13 @@ def terms(query: str) -> list[str]:
             expanded.extend((name, *aliases[:5]))
     chunks = chinese_terms(lowered)
     return list(dict.fromkeys([*sorted(words - STOP), *expanded, *chunks]))[:28]
+
+
+def model_match(query: str) -> str:
+    """Preserve model identifiers. Never expand an exact brand to the open-model topic."""
+    query = query.casefold().replace("深度求索", "deepseek").replace("anthropic", "claude")
+    parts = re.findall(r"[a-z0-9]+(?:[.-][a-z0-9]+)*|[\u3400-\u9fff]+", query)
+    return " AND ".join(f'"{segmented(part).strip()}"' for part in dict.fromkeys(parts))
 
 
 class Store:
@@ -386,7 +394,7 @@ class Store:
 
     def find(self, *, demo, query="", category="", days=0, saved=False, limit=30, offset=0,
              after="", before="", hybrid=True, dense_query=None, dense_only_max_distance=None,
-             diagnostics=None, include_updates=False, rerank=True):
+             diagnostics=None, include_updates=False, rerank=True, model_browser=False):
         stats = diagnostics if diagnostics is not None else {}
         stats.update(lexical_hits=0, dense_hits=0, fallback="", dense_rejected=False, best_dense_distance=None)
         for key in ("page_distances", "cross_scores", "passage_fallback"):
@@ -394,11 +402,19 @@ class Store:
         where = [] if saved and demo is None else ["a.demo = ?"]
         args = [] if not where else [int(demo)]
         latest = "COALESCE(a.updated_at, a.published_at)"
-        order = f"{latest} DESC"
+        order = "a.published_at DESC" if model_browser and category == "models" else f"{latest} DESC"
         date_field = latest if include_updates else "a.published_at"
         filters = []
         if category:
             filters.append(("a.category = ?", category))
+        if model_browser and category == "models" and query.strip():
+            match = model_match(query)
+            if not match:
+                return []
+            # Local library browsing is chronological. Keep semantic expansion,
+            # passage fusion and reranking on the independent Agent path.
+            filters.append(("a.id IN (SELECT id FROM article_search WHERE article_search MATCH ?)", match))
+            query = ""
         if after:
             filters.append((f"{date_field} >= ?", after))
         if before:
@@ -530,13 +546,21 @@ class Store:
         with self.connection() as db:
             report = self._read(db, "refresh")
             states = {row["key"]: json.loads(row["status"]) for row in db.execute("SELECT key, status FROM source_progress")}
+            counts = {row["source"]: row for row in db.execute(
+                """SELECT source, count(*) AS n, max(published_at) AS latest FROM articles
+                   WHERE demo=0 AND category='models' GROUP BY source""")}
+        sources = []
+        for source in self.sources():
+            entry = states.get(source.key, {"key": source.key, "name": source.name, "url": source.url,
+                                            "state": "pending", "count": 0, "detail": ""})
+            if source.category == "models":
+                stats = counts.get(source.name)
+                entry.update(model_count=stats["n"] if stats else 0, latest_model_at=stats["latest"] if stats else None,
+                             registry=source.parser == "registry")
+            sources.append(entry)
         return {
             "demo": demo, "digest": self.digest(demo), "preferences": self.preferences(), "refresh": report,
-            "sources": [
-                states.get(source.key, {"key": source.key, "name": source.name, "url": source.url,
-                                        "state": "pending", "count": 0, "detail": ""})
-                for source in self.sources()
-            ],
+            "sources": sources,
         }
 
 

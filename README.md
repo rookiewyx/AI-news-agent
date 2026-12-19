@@ -88,11 +88,25 @@ python -m venv .venv
 
 [OpenAPI 调试页面](http://127.0.0.1:8765/docs) 提供采集、检索、问答、收藏、偏好和运行记录接口。默认单实例，仅监听 `127.0.0.1`。数据库位于 `data/radar.sqlite3`，可在停止服务后备份。
 
+### 模型发布与历史补采
+
+在 **资讯库 → 模型发布** 搜索 `deepseek`、`深度求索` 或具体版本号。此分类按关键词共同匹配、时间倒序展示，不扩展为同主题的其他厂商。普通搜索只读本地库，首次使用或结果缺失时点击 **补采模型来源**。完成后自动重查当前关键词，采集不会把关键词发给厂商，也不调用付费模型。
+
+| 模型来源 | 采集范围 | 日期含义 |
+|---|---|---|
+| [DeepSeek 更新日志](https://api-docs.deepseek.com/zh-cn/updates/)、[Claude 发布日志](https://platform.claude.com/docs/en/release-notes/overview) | 每份日志最多 36 个有模型发布或升级的日期。同日模型合并，链接定位到原文日期，过滤常规 API 功能通知 | 日志标注日期 |
+| OpenAI News、Google DeepMind | RSS 前 36 条常规动态，另从第 37–200 条中筛选模型公告。补采这两个来源也会同步近期工程动态 | 文章发布时间 |
+| Hugging Face 官方账号 [Qwen](https://huggingface.co/Qwen)、[moonshotai](https://huggingface.co/moonshotai)、[zai-org](https://huggingface.co/zai-org)、[MiniMaxAI](https://huggingface.co/MiniMaxAI) | 各取最近创建的至多 30 个公开模型仓库，保留不同规格 | 仓库创建时间，不能据此推断正式发布日期 |
+
+**来源与运行记录** 可查看每个模型来源的在库数量、最新条目日期和上次采集成功时间。资讯库的来源覆盖按有真实模型记录的来源数除以配置的模型来源数计算，最新公告排除仓库时间。采集失败保留已入库记录。上游页面或订阅窗口以外的历史版本不保证收齐。
+
+定时采集和 **采集资讯** 使用条件请求。**补采模型来源** 调用 `POST /api/refresh?scope=models`，仅重读上述固定来源，跳过条件缓存，沿用采集锁与去重逻辑。升级旧库后建议补采一次。可在仓库根目录执行 `python -m eval.evaluate_model_releases`，用合成数据离线检查分类、版本检索、无结果和重放。
+
 ### 论文发现与数据质量
 
 | 入口 | 作用 | 访问外部平台的时机 |
 | --- | --- | --- |
-| arXiv 订阅 | 默认保留 `cs.AI`，可增减 `cs.CL`、`cs.LG`、`cs.IR`、`cs.MA`、`cs.SE`、`cs.CV`，至少保留一门 | 下次采集生效。Hugging Face Papers 和四个资讯源继续采集，取消订阅不会删除旧论文 |
+| arXiv 订阅 | 默认保留 `cs.AI`，可增减 `cs.CL`、`cs.LG`、`cs.IR`、`cs.MA`、`cs.SE`、`cs.CV`，至少保留一门 | 下次采集生效。Hugging Face Papers 和其他资讯源继续采集，取消订阅不会删除旧论文 |
 | 联网检索 | 在 [arXiv](https://info.arxiv.org/help/api/user-manual.html)、[OpenReview](https://openreview-py.readthedocs.io/en/stable/_modules/openreview/api/client.html#OpenReviewClient.search_notes)、[OpenAlex](https://help.openalex.org/api/authentication/) 中任选，默认只选 arXiv | 每次手动提交或翻页将关键词发给所选平台，每个平台每页最多 10 篇，网页最多查 10 页。成功的结果自动去重入库 |
 | 本地论文 | 按标题、摘要、作者、会议、arXiv 编号、DOI 或平台编号检索，按综合相关性或最近发布与修订排序 | 本地查询和展开本库参考文献都不联网。打开外链和主动解析全文会访问外部网站 |
 | 数据质量 | 统计实际收录的论文、独有来源、日期和作者等元数据覆盖、全文解析结果 | 仅在点击「补齐首发日期」时向 arXiv 发出最多 20 个缺日期的编号，轮换补查，保留原有修订与正文 |
@@ -382,7 +396,7 @@ data/                      本机数据库与模型缓存
 
 ```mermaid
 flowchart LR
-    A["公开 RSS / Atom / Daily Papers"] --> B["并发采集 · 超时 · 有限重试"]
+    A["公开 RSS / Atom / 发布日志 / 模型仓库 / Daily Papers"] --> B["并发采集 · 超时 · 有限重试"]
     B --> C["清洗 · URL / 标题去重 · 版本更新"]
     C --> D["SQLite · BM25 + 可选向量 RRF"]
     C --> W["后台索引 · 分批提交 · 版本检查"] --> D

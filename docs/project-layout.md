@@ -10,6 +10,7 @@
 | 自适应规划和并行研究如何协作 | [专题执行器](../app/workflow/research_jobs.py) → [研究任务](../app/workflow/research_team.py) → [联网补采确认](../app/paper_api.py) |
 | 如何复现第十八至二十二轮实验 | [实测报告](../eval/rounds_18_22.md) → [离线校准](../eval/calibrate_retrieval.py) → [线上配对评测](../eval/evaluate_academic.py) |
 | 如何复现第二十三至二十四轮实验 | [第 23 轮 · 多来源问答与检索消融](../eval/academic_ablation.md) → [第 24 轮 · 召回、拒答与正文留出评测](../eval/academic_round24.md) |
+| 模型发布如何采集与回填 | [固定来源与采集](../app/ingestion/catalog.py) → [公告和官方仓库解析](../app/ingestion/model_releases.py) → [模型检索回归](../eval/evaluate_model_releases.py) |
 | 一条资讯问答如何生成 | [问答流程](../app/agent/assistant.py) → [查询计划](../app/retrieval/query_plan.py) → [检索策略](../app/retrieval/retrieval_policy.py) → [证据核验](../app/retrieval/evidence_check.py) |
 | 模型请求如何计量 | [执行预算](../app/agent/agent_runtime.py) → [上下文组装](../app/agent/context_engine.py) → [SDK 适配](../app/agent/harness_runtime.py) |
 | 工具如何限制检索范围 | [MCP 入口](../app/tools/radar_mcp.py) → [参数、权限与证据账本](../app/tools/research_tools.py) |
@@ -45,6 +46,7 @@
 | 真实论文样本 | `python -m eval.evaluate_real_papers` 离线复现短摘要测试。`python -m eval.evaluate_fulltext` 列出公开全文样本，带 `--live` 才联网 |
 | 论文对比与证据归属 | `python -m eval.evaluate_comparison`，另可运行 `python -m unittest tests.unit.test_paper_extract tests.integration.test_paper_comparison` |
 | 论文覆盖、合并与重放 | `python -m eval.evaluate_papers`，也可[只读评测本地目标清单](../README.md#第十一轮论文覆盖回归) |
+| 模型发布分类、前五命中与去重 | `python -m eval.evaluate_model_releases`，使用[合成样例](../eval/datasets/model_releases_v1.json)和临时数据库 |
 | 基础检索与规则 | `python -m eval.evaluate --min-recall 0.90` |
 | Agent 专题流程 | `python -m eval.evaluate_agent_holdout` |
 | 上下文保真 | `python -m eval.evaluate_context` |

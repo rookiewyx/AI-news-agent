@@ -111,6 +111,14 @@ class RadarTests(unittest.TestCase):
             attempts.append(str(request.url))
             if request.url == ARXIV_SOURCE.url and failure:
                 return httpx.Response(404)
+            if request.url.host == "api-docs.deepseek.com":
+                return httpx.Response(200, text="<h2>时间: 2026-01-02</h2><h3>DeepSeek-V3</h3><p>发布</p>")
+            if request.url.host == "platform.claude.com":
+                return httpx.Response(200, text="### January 2, 2026\n* We’ve launched **Claude Sonnet 4**.")
+            if request.url.path == "/api/models":
+                org = request.url.params["author"]
+                return httpx.Response(200, json=[{"id": f"{org}/Model-{org}", "private": False,
+                                                  "createdAt": "2026-01-02T00:00:00Z"}])
             if request.url.path == "/api/daily_papers":
                 return httpx.Response(200, json=[])
             return httpx.Response(200, text="<rss><channel/></rss>")

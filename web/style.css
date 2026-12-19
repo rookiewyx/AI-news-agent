@@ -178,6 +178,13 @@ h2 { font-size: 1.22rem; line-height: 1.35; }
 }
 .search-form input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 5px; color: var(--ink); }
 .filterbar { display: flex; flex-wrap: wrap; gap: 7px; margin: 13px 0; }
+.model-coverage {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  background: #edf2e7; border-radius: 12px; padding: 13px 16px; margin-bottom: 12px; font-size: .9rem;
+}
+.model-coverage small { display: block; color: #51634f; margin-top: 4px; line-height: 1.6; }
+.model-coverage a { color: #355830; text-decoration: underline; text-underline-offset: 3px; }
+.model-coverage .button { margin: 0; min-height: 36px; padding: 6px 12px; }
 .filterbar button, .topic-option {
   background: white; border: 1px solid var(--line); color: var(--text); border-radius: 999px;
   padding: 6px 13px; font-size: .88rem; font-weight: 650;

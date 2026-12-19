@@ -1,6 +1,18 @@
 import {paperTitle} from "./papers.js";
 
 const pageSize = 12;
+
+export function modelStatus(sources, dateText) {
+  const models = sources.filter(s => Number.isInteger(s.model_count));
+  if (!models.length) return "暂无模型来源信息";
+  const covered = models.filter(s => s.model_count > 0).length;
+  const latest = models.filter(s => !s.registry && s.latest_model_at).map(s => s.latest_model_at).sort().at(-1);
+  const failed = models.filter(s => s.state === "error").length;
+  const parts = ["已收录 " + covered + "/" + models.length + " 个模型来源"];
+  if (latest) parts.push("最新公告 " + dateText(latest));
+  if (failed) parts.push(failed + " 个来源采集失败");
+  return parts.join(" · ");
+}
 const privacy = "默认关闭。启用后每轮最多向模型发送 3 条记忆片段，置顶内容即使与问题无关也可能发送。标为「仅本地」的记忆可在此搜索，置顶也不会自动发送。";
 
 function localReason(note) {

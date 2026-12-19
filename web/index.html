@@ -97,6 +97,13 @@
             <button type="button" data-category="papers" aria-pressed="false">研究论文</button>
             <button type="button" data-category="engineering" aria-pressed="false">Agent 与工程</button>
           </div>
+          <aside id="model-coverage" class="model-coverage" aria-label="模型来源" hidden>
+            <div>
+              <strong id="model-status" aria-live="polite"></strong>
+              <small>补采会访问厂商日志、新闻订阅和官方模型仓库，不发送搜索词。<a href="#sources">查看来源</a></small>
+            </div>
+            <button type="button" class="button outline" id="model-refresh">补采模型来源</button>
+          </aside>
           <div id="feed-list" class="articles" aria-live="polite"></div>
           <button type="button" id="load-more" class="button outline" hidden>显示更多</button>
         </div>

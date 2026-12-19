@@ -10,15 +10,18 @@ from hashlib import sha256
 from html.parser import HTMLParser
 import json
 import re
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.ingestion import model_releases
+
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 PAPER_PATH = re.compile(r"/(?:abs|pdf|papers)/(\d{4}\.\d{4,5})(?:v(\d{1,9}))?(?:\.pdf)?/?")
 FEED_ITEM_LIMIT = 36
+MODEL_HISTORY_LIMIT = 200
 CATEGORIES = {"models": "模型发布", "papers": "研究论文", "engineering": "Agent 与工程"}
 TOPICS = {
     "Agent": ("agent", "agents", "agentic", "智能体", "工具调用", "workflow", "mcp"),
@@ -46,9 +49,17 @@ ARXIV_FEEDS = {
        for code in ("cs.CL", "cs.LG", "cs.IR", "cs.MA", "cs.SE", "cs.CV")},
 }
 DEFAULT_SUBSCRIPTIONS = ("cs.AI",)
-SOURCES = (
+MODEL_SOURCES = (
     Source("openai", "OpenAI News", "https://openai.com/news/rss.xml", "models"),
     Source("deepmind", "Google DeepMind", "https://deepmind.google/blog/rss.xml", "models"),
+    Source("deepseek", "DeepSeek 更新日志", "https://api-docs.deepseek.com/zh-cn/updates/", "models", "deepseek"),
+    Source("anthropic", "Anthropic Claude 更新日志", model_releases.CLAUDE_URL + ".md", "models", "claude"),
+    *(Source(key, f"{label} · Hugging Face",
+             f"https://huggingface.co/api/models?author={owner}&sort=createdAt&direction=-1&limit={model_releases.REGISTRY_LIMIT}",
+             "models", "registry") for key, (owner, label) in model_releases.REGISTRIES.items()),
+)
+SOURCES = (
+    *MODEL_SOURCES,
     Source("hf-blog", "Hugging Face Blog", "https://huggingface.co/blog/feed.xml", "engineering"),
     Source("hf-papers", "Hugging Face Papers", "https://huggingface.co/api/daily_papers", "papers", "papers"),
     ARXIV_SOURCE,
@@ -128,12 +139,17 @@ def topics_in(text: str) -> list[str]:
 
 
 def make_article(source: Source, title: str, summary: str, url: str, published: str, *,
-                 updated: str = "", version_link: str = "", plain_text: bool = False) -> dict | None:
+                 updated: str = "", version_link: str = "", plain_text: bool = False, anchor: str = "") -> dict | None:
     normalize = plain if plain_text else clean
     title = normalize(title, 350)
     canonical_url = normalize_url(url)
     if not title or not canonical_url:
         return None
+    # A dated section of a vendor log is an article. Other feeds still strip fragments.
+    if anchor:
+        if source.parser not in ("deepseek", "claude") or not re.fullmatch(r"[\w-]{1,100}", anchor):
+            raise ValueError("Invalid release section")
+        canonical_url += ("/" if url.endswith("/") else "") + "#" + quote(anchor)
     revision = 0
     if canonical_url.startswith("https://arxiv.org/abs/"):
         for link in (url, version_link):
@@ -143,14 +159,11 @@ def make_article(source: Source, title: str, summary: str, url: str, published: 
                     revision = max(revision, int(match[2]))
     summary = normalize(summary, 1800)
     category = source.category
-    if source.key in {"openai", "deepmind"} and not re.search(
-        r"\b(?:introducing|releasing|release[sd]?|launch(?:ing|ed)?|unveils|new|update[sd]?)\b",
-        title, re.I,
-    ):
+    if source.key in {"openai", "deepmind"} and not model_releases.announcement(title):
         category = "engineering"
     return {
         "id": sha256(canonical_url.encode()).hexdigest()[:24],
-        "title_key": re.sub(r"[\W_]+", "", title.lower()),
+        "title_key": re.sub(r"[\W_]+", "", title.lower()) + ("#" + published if anchor else ""),
         "title": title,
         "summary": summary,
         "url": canonical_url,
@@ -178,9 +191,12 @@ def parse_feed(content: bytes, source: Source) -> list[dict]:
     items = root.findall(".//item") or root.findall(".//entry")
     is_arxiv = source in ARXIV_FEEDS.values()
     # A 304 can cover a whole day. Never discard new announcements in the tail.
-    selected = items if is_arxiv else items[:FEED_ITEM_LIMIT]
+    mixed = source.key in {"openai", "deepmind"}
+    selected = items if is_arxiv else items[:MODEL_HISTORY_LIMIT if mixed else FEED_ITEM_LIMIT]
     articles = []
-    for item in selected:
+    for position, item in enumerate(selected):
+        if mixed and position >= FEED_ITEM_LIMIT and not model_releases.announcement(clean(item.findtext("title", ""), 350)):
+            continue
         links = [link.get("href") or link.text or "" for link in item.findall("link")
                  if link.get("rel", "alternate") == "alternate"]
         summary = next((item.findtext(field) for field in ("description", "summary", "content")
@@ -248,6 +264,28 @@ def parse_papers(content: bytes, source: Source) -> list[dict]:
     return articles
 
 
+def parse_releases(content: bytes, source: Source) -> list[dict]:
+    if source.parser == "deepseek":
+        entries = model_releases.deepseek(content, source.url)
+    elif source.parser == "claude":
+        entries = model_releases.claude(content)
+    elif source.parser == "registry":
+        entries = model_releases.registry(content, source.key)
+    else:
+        raise ValueError("Unknown release source")
+    articles = []
+    for item in sorted(entries, key=lambda row: row.published, reverse=True)[:FEED_ITEM_LIMIT]:
+        article = make_article(source, item.title, item.summary, item.url, item.published,
+                               plain_text=True, anchor=item.anchor)
+        if article and article["published_at"]:
+            articles.append(article)
+    # All these sources are populated archives. A consent page or a schema change
+    # must not advance the source's last-success time or cache a bogus ETag.
+    if not articles:
+        raise ValueError("Missing release entries")
+    return articles
+
+
 RETRY_CODES = {429, 502, 503, 504}
 
 
@@ -259,7 +297,8 @@ async def fetch_source(client: httpx.AsyncClient, source: Source, validators=Non
     for attempt in range(2):
         try:
             async with gate or nullcontext(), asyncio.timeout(9):
-                async with client.stream("GET", source.url, headers=headers) as response:
+                options = {} if source.parser in ("feed", "papers") else {"follow_redirects": False}
+                async with client.stream("GET", source.url, headers=headers, **options) as response:
                     current = {"etag": response.headers.get("etag"), "last_modified": response.headers.get("last-modified")}
                     if response.status_code == 304 and headers:
                         known = validators | {key: value for key, value in current.items() if value}
@@ -270,13 +309,13 @@ async def fetch_source(client: httpx.AsyncClient, source: Source, validators=Non
                         payload.extend(chunk)
                         if len(payload) > 4_000_000:
                             raise ValueError("Feed exceeds byte limit")
-            parser = parse_papers if source.parser == "papers" else parse_feed
+            parser = {"feed": parse_feed, "papers": parse_papers}.get(source.parser, parse_releases)
             items = await asyncio.to_thread(parser, bytes(payload), source)
             return dict(status, state="ok", count=len(items), detail="", **current), items
         except httpx.HTTPStatusError as error:
             retry = error.response.status_code in RETRY_CODES
             detail = f"HTTP {error.response.status_code}"
-        except (httpx.TransportError, TimeoutError):
+        except (httpx.RequestError, TimeoutError):
             retry = True
             detail = "连接失败或超时"
         except (ValueError, ET.ParseError, TypeError, AttributeError):

@@ -64,6 +64,7 @@ jobs:
           python -m eval.evaluate_security --transfer
           python -m eval.evaluate_privacy
           python -m eval.evaluate_papers
+          python -m eval.evaluate_model_releases
           python -m eval.evaluate_comparison
           python -m eval.evaluate_real_papers
           python -m eval.evaluate_deep

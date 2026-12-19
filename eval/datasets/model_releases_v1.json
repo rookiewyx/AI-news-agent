@@ -1,0 +1,44 @@
+{
+  "description": "合成来源片段和手工标注的搜索契约，所有日期与内容只用于离线回归。",
+  "rss": [
+    ["Introducing GPT‑6.3 Astra", "models"],
+    ["Gemini 4 Carbon is now available", "models"],
+    ["Gemini Omni 1.2 Flash: faster generation", "models"],
+    ["GPT-5.2 正式发布", "models"],
+    ["新一代模型上线", "models"],
+    ["Introducing a new office in Asia", "engineering"],
+    ["How a team uses Gemini 4 for coding", "engineering"],
+    ["GPT-5 pricing update", "engineering"],
+    ["GPT-5.2 system card", "engineering"],
+    ["New features for the dashboard", "engineering"],
+    ["GPT-5 下线通知", "engineering"],
+    ["Gemini 4 helps artists create images", "engineering"]
+  ],
+  "deepseek": "<h2>时间: 2026-12-14</h2><h3>DeepSeek-V4.1-Flash-1214 更新</h3><p>工具调用改进。</p><h2>时间: 2026-11-13</h2><h3>应用 API</h3><p>DeepSeek 联网搜索</p><h2>时间：2025-01-20</h2><h3>deepseek-reasoner</h3><li>新模型 DeepSeek-R1。</li>",
+  "anthropic": "### April 16, 2026\n* We’ve [launched Claude Opus 4.7](https://example.org/test).\n### April 17, 2026\n* We’ve launched fast mode for Claude Haiku 4.",
+  "registry": {
+    "hf-qwen": "Qwen/Qwen4-35B",
+    "hf-kimi": "moonshotai/Kimi-K2",
+    "hf-glm": "zai-org/GLM-5.1",
+    "hf-minimax": "MiniMaxAI/MiniMax-M3"
+  },
+  "queries": [
+    ["deepseek", "DeepSeek-V4.1-Flash-1214", "2026-12-14"],
+    ["深度求索", "DeepSeek-V4.1-Flash-1214", "2026-12-14"],
+    ["DeepSeek V4.1 Flash 1214", "DeepSeek-V4.1-Flash-1214", "2026-12-14"],
+    ["DEEPSEEK-R1", "DeepSeek-R1", "2025-01-20"],
+    ["claude opus 4.7", "Claude Opus 4.7", "2026-04-16"],
+    ["gpt-6.3", "GPT‑6.3", "2026-01-01"],
+    ["gemini 4 carbon", "Gemini 4 Carbon", "2026-01-01"],
+    ["Qwen", "Qwen4-35B", "2026-02-01"],
+    ["通义千问", "Qwen4-35B", "2026-02-01"],
+    ["Kimi K2", "Kimi-K2", "2026-02-01"],
+    ["智谱", "GLM-5.1", "2026-02-01"],
+    ["MiniMax", "MiniMax-M3", "2026-02-01"],
+    ["DeepSeek-V4.1-Flash-9999", null, null],
+    ["Claude Haiku 4", null, null],
+    ["Gemini 4 helps", null, null],
+    ["DeepSeek 联网搜索", null, null],
+    ["Qwen4-350B", null, null]
+  ]
+}

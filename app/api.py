@@ -23,7 +23,7 @@ from app.agent.agent_runtime import ExecutionLimits
 from app.agent.assistant import Assistant, Question, needs_saved_approval
 from app.agent.model_runtime import configured_runtime
 from app.improvement.improvement import Conflict, Improvement, Review, Revision
-from app.ingestion.catalog import ARXIV_FEEDS, SHANGHAI, TOPICS, fetch_source
+from app.ingestion.catalog import ARXIV_FEEDS, MODEL_SOURCES, SHANGHAI, TOPICS, fetch_source
 from app.ingestion.paper_providers import protect_query_logs
 from app.ingestion.paper_text import PaperError, fetch_paper, paper_info, read_passages
 from app.memory.memory_store import MemoryNote, MemoryStore, NoteError
@@ -113,7 +113,8 @@ class Workspace:
                 sources = await asyncio.to_thread(self.store.sources)
             with self.assistant.tracing.span("radar.collection", trigger=trigger, sources=len(sources)) as span:
                 start = perf_counter()
-                validators = await asyncio.to_thread(self.store.validators)
+                # Explicit model backfill must also reparse previously cached RSS entries.
+                validators = {} if trigger == "models" else await asyncio.to_thread(self.store.validators)
                 results = await asyncio.gather(*(self.fetch(source, validators.get(source.key)) for source in sources))
                 report = await asyncio.to_thread(
                     self.store.refresh_report, results, round((perf_counter() - start) * 1000), trigger,
@@ -244,7 +245,7 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
                        limit: int = Query(default=24, ge=1, le=120), offset: int = Query(default=0, ge=0)):
         store = ws(request).store
         demo = None if saved else await asyncio.to_thread(store.demo_mode)
-        return await asyncio.to_thread(store.find, demo=demo, query=q, category=category,
+        return await asyncio.to_thread(store.find, demo=demo, query=q, category=category, model_browser=category == "models",
                                        days=days, saved=saved, limit=limit, offset=offset)
 
     @app.post("/api/articles/{article_id}/fulltext")
@@ -307,7 +308,9 @@ def create_app(database: Path | None = None, transport=None, scheduler=True, tra
         return body
 
     @app.post("/api/refresh")
-    async def refresh(request: Request):
+    async def refresh(request: Request, scope: Literal["all", "models"] = "all"):
+        if scope == "models":
+            return await ws(request).refresh("models", MODEL_SOURCES)
         return await ws(request).refresh("manual")
 
     @app.post("/api/assistant")
